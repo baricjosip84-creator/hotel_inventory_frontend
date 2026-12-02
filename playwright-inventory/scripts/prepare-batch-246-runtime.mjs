@@ -32,6 +32,30 @@ for(const [file,e] of Object.entries(p.spec_files)){
  const disk='tests/'+file;let str=fs.readFileSync(disk,'utf8');const before=cases(str,file),changes=new Map();
  for(const id of e.selected){
   let body=before.get(id);assert(body&&source.approved.includes(id));
+  // B246-R2: preserve every original assertion while correcting exact locators
+  // against the current Products component markup supplied for review.
+  const productRepairs={
+   'TPROD-065':[
+    ["await section.locator('select').nth(2).selectOption('name');", "await section.locator('select').nth(1).selectOption('name');"],
+    ["await section.locator('select').nth(3).selectOption('asc');", "await section.locator('select').nth(2).selectOption('asc');"]
+   ],
+   'TPROD-071':[
+    ["await section.locator('select').nth(2).selectOption('name');", "await section.locator('select').nth(1).selectOption('name');"],
+    ["await section.locator('select').nth(3).selectOption('asc');", "await section.locator('select').nth(2).selectOption('asc');"]
+   ],
+   'TPROD-076':[
+    ["const governancePanel = page.getByText('Stocked products with cost basis', { exact: true })\n      .locator('xpath=ancestor::section[1]');", "const governancePanel = costSection(page, 'Cost Governance Summary');"]
+   ]
+  };
+  if(productRepairs[id]){
+   for(const [oldCode,newCode] of productRepairs[id]){
+    assert.equal(body.split(oldCode).length,2,'Reviewed Products locator changed '+id);
+    body=body.replace(oldCode,newCode);
+   }
+   assert.equal(str.split(before.get(id)).length,2,'Exact reviewed Products case changed '+id);
+   str=str.replace(before.get(id),body);
+   changes.set(id,body);
+  }
   if(clicks[id]){
    for(const click of clicks[id]){
     assert.equal(body.split(click).length,2,'Exact click changed '+id);
@@ -55,4 +79,4 @@ for(const [file,e] of Object.entries(p.spec_files)){
 assert.deepEqual(sort(entries.flatMap(e=>e.ids)),sort(s));m.approved_groups.BULK_SAFE_17={secret:true,entries};
 fs.writeFileSync('original-suite-approved.json',JSON.stringify(m,null,2)+'\n');
 fs.writeFileSync('batch-246-source-review.json',JSON.stringify({approved:s,sourceUnverified:[]},null,2)+'\n');
-console.log('B246 source verified: 12 originals; 2 exact protected route registrations, 3 fixture confirmation corrections, 1 async request wait; no other test bodies changed.');
+console.log('B246-R2 source verified: 12 originals; Products TPROD-065/071 dropdown indexes and TPROD-076 governing section repaired with exact anchors; TPROD-077 assertions untouched; no other test bodies changed.');

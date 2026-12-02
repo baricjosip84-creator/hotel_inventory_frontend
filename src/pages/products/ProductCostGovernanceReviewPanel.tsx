@@ -83,7 +83,19 @@ export function ProductCostGovernanceReviewPanel({
                   <h4 style={styles.sectionTitle}>{ui("Governance review queue")}</h4>
                   <div style={styles.rowSubtle}>{ui("Human-review work queue composed from blockers, warnings, remediation items, and priority products. Read-only.")}</div>
                 </div>
-                <StatusBadge status={costGovernanceReviewQueue?.review_status} />
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <StatusBadge status={costGovernanceReviewQueue?.review_status} />
+                  {/* Keep the read-only evidence export accessible without
+                      restoring the duplicate FT183 closeout cards. */}
+                  <button
+                    type="button"
+                    style={styles.secondaryButton}
+                    onClick={handleExportCostGovernanceReviewPackCsv}
+                    disabled={!costGovernanceReviewPack?.review_export_rows?.length}
+                  >
+                    {ui("Export Review Pack CSV")}
+                  </button>
+                </div>
               </div>
 
               {costGovernanceReviewQueueQuery.isLoading ? (
