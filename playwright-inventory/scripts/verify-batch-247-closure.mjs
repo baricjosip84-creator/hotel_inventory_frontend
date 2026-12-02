@@ -59,9 +59,17 @@ for(const a of app.files){
   assert.equal(actual,a.after,`Current-source candidate changed unexpectedly: ${a.file}`);
 }
 const wf=fs.readFileSync(path.join(repo,'.github/workflows/inventory-original-suite.yml'),'utf8');
-assert(wf.includes('tenant_closure_247:'));
-assert(wf.includes("inputs.group == 'BULK_SAFE_17' && inputs.tenant_closure_247"));
-assert(wf.includes('PW_B247_DISPOSABLE_ROLE_ACCOUNTS'));
+// R3: Batch 247 runs automatically for BULK_SAFE_17 + ORIGINALTESTS.
+// R2 deliberately removed the extra tenant_closure_247 input, so it must NOT
+// be required by this source audit. Validate the actual active job instead.
+assert(wf.includes("inputs.confirmation == 'ORIGINALTESTS'"), 'ORIGINALTESTS confirmation guard missing');
+assert(/- name: B247 verify exactly the 234 outstanding originals[^\n]*\n\s*if:\s*\$\{\{\s*inputs\.group == 'BULK_SAFE_17'\s*\}\}/.test(wf),
+  'Batch 247 source audit must run automatically for BULK_SAFE_17');
+assert(/- name: B247 one large tenant closure[^\n]*\n\s*if:\s*\$\{\{\s*inputs\.group == 'BULK_SAFE_17'\s*\}\}/.test(wf),
+  'Batch 247 execution must run automatically for BULK_SAFE_17');
+assert(wf.includes('run: node scripts/run-batch-247-closure.mjs'), 'Batch 247 execution command missing');
+assert(!wf.includes('inputs.tenant_closure_247'), 'Obsolete third checkbox must not gate Batch 247');
+assert(wf.includes('PW_B247_DISPOSABLE_ROLE_ACCOUNTS'), 'Isolated role credentials guard missing');
 console.log(`B247 SOURCE AUDIT PASS: 9900 original tests / ${files.length} spec files; 2938 tenant IDs reconciled.`);
 console.log(`B247 EXACT OUTSTANDING 234: 9 production write-guarded; 224 disposable-role; 1 disposable synthetic-token.`);
 console.log(`B247 REQUIRED DISPOSABLE ROLE PROFILES: ${roleNames.size}. Separate credentials and exact isolated origin required.`);
