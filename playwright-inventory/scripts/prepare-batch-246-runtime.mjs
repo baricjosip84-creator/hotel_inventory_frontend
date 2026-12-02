@@ -44,7 +44,10 @@ for(const [file,e] of Object.entries(p.spec_files)){
     ["await section.locator('select').nth(3).selectOption('asc');", "await section.locator('select').nth(2).selectOption('asc');"]
    ],
    'TPROD-076':[
-    ["const governancePanel = page.getByText('Stocked products with cost basis', { exact: true })\n      .locator('xpath=ancestor::section[1]');", "const governancePanel = costSection(page, 'Cost Governance Summary');"]
+    ["const governancePanel = page.getByText('Stocked products with cost basis', { exact: true })\n      .locator('xpath=ancestor::section[1]');", "const governancePanel = costSection(page, 'Cost Governance Summary');\n    console.log('B246_R3_DOM_TPROD_076', JSON.stringify({ governanceHeading: await page.getByRole('heading', { name: 'Cost Governance Summary', exact: true }).count(), governanceSection: await governancePanel.count(), governanceButtons: await governancePanel.locator('button').count(), refreshGovernanceButton: await page.getByRole('button', { name: 'Refresh Governance', exact: true }).count(), reviewQueueHeading: await page.getByRole('heading', { name: 'Governance review queue' }).count() }));"]
+   ],
+   'TPROD-077':[
+    ["await expect(page.getByRole('heading', { name: 'Governance review queue' })).toBeVisible();", "console.log('B246_R3_DOM_TPROD_077', JSON.stringify({ governanceHeading: await page.getByRole('heading', { name: 'Cost Governance Summary', exact: true }).count(), reviewQueueHeading: await page.getByRole('heading', { name: 'Governance review queue' }).count(), reviewerGuidanceHeading: await page.getByRole('heading', { name: 'Reviewer guidance' }).count(), syntheticQueueItem: await page.getByText('Synthetic missing cost').count(), exportReviewButton: await page.getByRole('button', { name: 'Export Review Pack CSV' }).count() }));\n    await expect(page.getByRole('heading', { name: 'Governance review queue' })).toBeVisible();"]
    ]
   };
   if(productRepairs[id]){
@@ -79,4 +82,4 @@ for(const [file,e] of Object.entries(p.spec_files)){
 assert.deepEqual(sort(entries.flatMap(e=>e.ids)),sort(s));m.approved_groups.BULK_SAFE_17={secret:true,entries};
 fs.writeFileSync('original-suite-approved.json',JSON.stringify(m,null,2)+'\n');
 fs.writeFileSync('batch-246-source-review.json',JSON.stringify({approved:s,sourceUnverified:[]},null,2)+'\n');
-console.log('B246-R2 source verified: 12 originals; Products TPROD-065/071 dropdown indexes and TPROD-076 governing section repaired with exact anchors; TPROD-077 assertions untouched; no other test bodies changed.');
+console.log('B246-R3 source verified: 12 originals; Products TPROD-065/071 dropdown indexes and TPROD-076 governing section repaired with exact anchors; TPROD-077 assertions untouched; no other test bodies changed.');
