@@ -29,7 +29,28 @@ const clicks={
 };
 const entries=[];
 for(const [file,e] of Object.entries(p.spec_files)){
- const disk='tests/'+file;let str=fs.readFileSync(disk,'utf8');const before=cases(str,file),changes=new Map();
+ const disk='tests/'+file;let str=fs.readFileSync(disk,'utf8');
+ // B246-R5: Fix incomplete synthetic *read-only* governance API fixtures. The
+ // previous fixture omitted data required by the existing governance renderer;
+ // it could crash the Products tree after the Cost controls intro briefly mounted.
+ // Exact fixture anchors only: test bodies, IDs, assertions, access and URLs stay unchanged.
+ if(file==='tenant/products/products.spec.ts'){
+  const oldSignoff="'cost-governance-signoff-summary': { signoff_status: 'review', totals: {}, checklist: [], approvals: [] },";
+  const newSignoff="'cost-governance-signoff-summary': { signoff_status: 'review', can_sign_off: false, approval_recommendation: 'pending',\n    evidence_summary: { checklist_items: 1 }, signoff_checklist: [], blockers: [], warnings: [],\n    totals: {}, checklist: [], approvals: [] },";
+  assert.equal(str.split(oldSignoff).length,2,'R5 expected one old signoff fixture');
+  str=str.replace(oldSignoff,newSignoff);
+  const oldQueue="queue_items: [{ key: 'pw-review-01', source: 'governance_checklist', label: 'Synthetic missing cost',\n      detail: 'Review synthetic stock valuation', status: 'blocked', priority: 'high' }],";
+  const newQueue="queue_items: [{ key: 'pw-review-01', queue_type: 'governance_checklist', source: 'governance_checklist',\n      label: 'Synthetic missing cost', detail: 'Review synthetic stock valuation',\n      owner_hint: 'Reviewer', evidence: 'governance_checklist', status: 'blocked', priority: 'high' }],";
+  assert.equal(str.split(oldQueue).length,2,'R5 expected one old review queue fixture');
+  str=str.replace(oldQueue,newQueue);
+  // Ensure the R5 source fixture contains every property accessed without a
+  // nullish guard in the existing ProductCostGovernanceAuditSignoffPanel and
+  // ProductCostGovernanceReviewPanel renderers, including empty arrays.
+  for(const field of ['evidence_summary: { checklist_items: 1 }','signoff_checklist: []','blockers: []','warnings: []',
+    'queue_type:','owner_hint:','evidence:']) assert(str.includes(field),'Missing R5 fixture field: '+field);
+  console.log('B246-R5 fixture shapes: governance signoff arrays and evidence; review queue evidence and ownership restored.');
+ }
+ const before=cases(str,file),changes=new Map();
  for(const id of e.selected){
   let body=before.get(id);assert(body&&source.approved.includes(id));
   // B246-R2: preserve every original assertion while correcting exact locators
@@ -82,4 +103,4 @@ for(const [file,e] of Object.entries(p.spec_files)){
 assert.deepEqual(sort(entries.flatMap(e=>e.ids)),sort(s));m.approved_groups.BULK_SAFE_17={secret:true,entries};
 fs.writeFileSync('original-suite-approved.json',JSON.stringify(m,null,2)+'\n');
 fs.writeFileSync('batch-246-source-review.json',JSON.stringify({approved:s,sourceUnverified:[]},null,2)+'\n');
-console.log('B246-R4 source verified: 12 originals; Products TPROD-065/071 dropdown indexes and TPROD-076 governing section repaired with exact anchors; TPROD-077 assertions untouched; no other test bodies changed.');
+console.log('B246-R5 source verified: 12 originals; Products TPROD-065/071 dropdown indexes and TPROD-076 governing section repaired with exact anchors; TPROD-077 assertions untouched; no other test bodies changed.');
