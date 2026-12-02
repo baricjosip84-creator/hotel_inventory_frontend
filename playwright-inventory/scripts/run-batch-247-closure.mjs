@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { URL } from 'node:url';
 import { startBroker } from './b235-session-broker.mjs';
 import { fileURLToPath } from 'node:url';
@@ -43,10 +43,33 @@ function reportPhase(label,ids,resultFile,reason=''){
  summary.push({label,expected:ids.length,pass:pass.length,failed:failed.length,skipped:skipped.length,unrun:unrun.length,reason});
  return pass.length;
 }
-function cli(args,env){
- const result=spawnSync(process.execPath,['node_modules/playwright/cli.js',...args],{cwd:root,env:{...process.env,...env},stdio:'inherit',timeout:285*60*1000});
- if(result.error){console.error(`B247 browser phase could not start: ${result.error.message}`);return 1;}
- return result.status??1;
+// The private session broker is hosted in this Node process. Never use
+// spawnSync while it is serving Playwright workers: doing so blocks the event
+// loop and makes every broker exchange fail after its five-second timeout.
+function cli(args, env) {
+ return new Promise(resolve => {
+  const child = spawn(process.execPath, ['node_modules/playwright/cli.js', ...args], {
+   cwd: root,
+   env: { ...process.env, ...env },
+   stdio: 'inherit',
+   timeout: 285 * 60 * 1000,
+   killSignal: 'SIGTERM',
+  });
+  let settled = false;
+  const finish = code => {
+   if (settled) return;
+   settled = true;
+   resolve(code);
+  };
+  child.once('error', error => {
+   console.error(`B247 browser phase could not start: ${error.message}`);
+   finish(1);
+  });
+  child.once('close', (code, signal) => {
+   if (signal) console.error(`B247 browser phase ended from signal ${signal}`);
+   finish(signal ? 1 : (code ?? 1));
+  });
+ });
 }
 function discover(config,expected,env){
  const run=spawnSync(process.execPath,['node_modules/playwright/cli.js','test',`--config=${config}`,'--list'],{cwd:root,env:{...process.env,...env},encoding:'utf8',timeout:180_000});
@@ -67,7 +90,7 @@ if(fs.existsSync(liveOutput))fs.unlinkSync(liveOutput);
 console.log('B247 Phase A: run 9 original tenant cases with no production writes.');
 let liveCode;
 try {
-  liveCode=cli(['test','--config=playwright.b247-live.config.ts','--workers=1','--timeout=150000','--reporter=list,json'],liveEnv);
+  liveCode=await cli(['test','--config=playwright.b247-live.config.ts','--workers=1','--timeout=150000','--reporter=list,json'],liveEnv);
 } finally { await broker.close(); }
 let passed=reportPhase('B247 GUARDED PRODUCTION',live,liveOutput,liveCode===0?'':`Playwright exit ${liveCode}`);
 // Role tests must never run with the normal production administrator's credentials.
@@ -104,7 +127,7 @@ const roleOutput=path.join(root,'batch-247-role-results.json');
 if(fs.existsSync(roleOutput))fs.unlinkSync(roleOutput);
 if(roleEnv){
  console.log(`B247 Phase B: run ${isolated.length} original role/synthetic-token cases on approved ISOLATED origin only.`);
- const code=cli(['test','--config=playwright.b247-disposable.config.ts','--workers=3','--timeout=150000','--reporter=list,json'],roleEnv);
+ const code=await cli(['test','--config=playwright.b247-disposable.config.ts','--workers=3','--timeout=150000','--reporter=list,json'],roleEnv);
  passed+=reportPhase('B247 ISOLATED TENANT',isolated,roleOutput,code===0?'':`Playwright exit ${code}`);
 }else{
  console.log('B247 Phase B: no genuine disposable role credentials/environment; safe hold, NOT an application PASS.');
