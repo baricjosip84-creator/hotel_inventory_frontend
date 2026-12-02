@@ -218,6 +218,7 @@ export function ProductPackagesPanel({
                           <button
                             type="button"
                             style={!canManageProductPackages ? styles.disabledButton : styles.dangerButton}
+                            data-skip-global-confirm="true"
                             onClick={() => onDeletePackage(packageItem)}
                             disabled={deletePackagePending || !canManageProductPackages}
                           >

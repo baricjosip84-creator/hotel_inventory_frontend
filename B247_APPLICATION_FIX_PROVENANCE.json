@@ -1,0 +1,22 @@
+{
+  "from_verified_ci_artifact": "B246-APPLICATION-CHANGED-FILES",
+  "artifact_commit": "bea2fe3d549957b953173b6ff20b8a0692725f22",
+  "source_sha256_comparison": "ProductPackagesPanel source supplied by user exactly matches B246 pre-change SHA256",
+  "files": [
+    {
+      "file": "src/pages/SessionsPage.tsx",
+      "before": "ea6bb686d73ce5864e65ce2f7e78a31babac6549218d25a14ca98ae4e45d853d",
+      "after": "d285984ccb9b85f39ae17a706a05390a6e9d6ec66c756b92b3e67de60af3b539"
+    },
+    {
+      "file": "src/pages/products/ProductPackagesPanel.tsx",
+      "before": "f9ffa803e396788ba90862e021ba9cc5d3da40e59f232bf1367691e901df50e6",
+      "after": "54cdd57cc1e0b8d58848d4f484799ff4748311faacaf8c611d7867977def9c26"
+    },
+    {
+      "file": "src/pages/ShipmentsPage.tsx",
+      "before": "aacd925951ac76e76b01f554c954508cdb4e9d2a631be81608354a5c047757b1",
+      "after": "0c0c019d12fcf3f487e9132444b188b029ab1e35f21833f752239fa5069a97c6"
+    }
+  ]
+}

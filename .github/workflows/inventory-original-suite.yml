@@ -63,6 +63,12 @@ on:
         required: true
         type: string
 
+      tenant_closure_247:
+        description: 'B247: execute the 234 unresolved tenant originals (isolated role environment required for 225)'
+        required: false
+        type: boolean
+        default: false
+
 permissions:
   contents: read
 
@@ -287,7 +293,7 @@ jobs:
         if: ${{ always() && inputs.group == 'BULK_SAFE_16' }}
         run: node scripts/check-batch-235-executed.mjs
       - name: Batch 246 - corrected guarded originals
-        if: ${{ inputs.group == 'BULK_SAFE_17' }}
+        if: ${{ inputs.group == 'BULK_SAFE_17' && !inputs.tenant_closure_247 }}
         env:
           PW_LIVE_ORIGINAL_READONLY: 'YES'
           PW_ORIGINAL_SUITE_GROUP: ${{ inputs.group }}
@@ -296,8 +302,23 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_FILE: batch-246-results.json
         run: node scripts/run-batch-246.mjs
       - name: Require exact Batch 246 actual pass results and report tenant closure
-        if: ${{ always() && inputs.group == 'BULK_SAFE_17' }}
+        if: ${{ always() && inputs.group == 'BULK_SAFE_17' && !inputs.tenant_closure_247 }}
         run: node scripts/check-batch-246-executed.mjs
+      - name: B247 adopt existing safe network guard for one held Sessions spec
+        if: ${{ inputs.group == 'BULK_SAFE_17' && inputs.tenant_closure_247 }}
+        run: node scripts/prepare-batch-247-runtime.mjs
+      - name: B247 verify exactly the 234 outstanding originals (no assertions changed)
+        if: ${{ inputs.group == 'BULK_SAFE_17' && inputs.tenant_closure_247 }}
+        run: node scripts/verify-batch-247-closure.mjs
+      - name: B247 one large tenant closure — guarded production + isolated roles
+        if: ${{ inputs.group == 'BULK_SAFE_17' && inputs.tenant_closure_247 }}
+        env:
+          PW_TENANT_EMAIL: ${{ secrets.E2E_EMAIL }}
+          PW_TENANT_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+          PW_B247_DISPOSABLE_ORIGIN: ${{ vars.INVENTORY_DISPOSABLE_ORIGIN }}
+          PW_B247_DISPOSABLE_APPROVED: ${{ vars.INVENTORY_DISPOSABLE_APPROVED }}
+          PW_B247_DISPOSABLE_ROLE_ACCOUNTS: ${{ secrets.INVENTORY_DISPOSABLE_ROLE_ACCOUNTS_JSON }}
+        run: node scripts/run-batch-247-closure.mjs
       # No auth snapshots, traces, videos, screenshots, or artifacts uploaded.
       - name: Require every Batch 233 original to have been eligible (no false green)
         if: ${{ always() && inputs.group == 'BULK_SAFE_14' }}
@@ -305,7 +326,7 @@ jobs:
       # One explicitly approved bulk group or single legacy group per run; no unrestricted 9,900-test live execution.
 
   b246-current-source-fix:
-    if: ${{ inputs.group == 'BULK_SAFE_17' && inputs.confirmation == 'ORIGINALTESTS' }}
+    if: ${{ inputs.group == 'BULK_SAFE_17' && inputs.confirmation == 'ORIGINALTESTS' && !inputs.tenant_closure_247 }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:

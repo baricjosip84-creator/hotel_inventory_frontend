@@ -377,6 +377,7 @@ export default function SessionsPage() {
               <button
                 type="button"
                 className="app-button app-button--danger"
+                data-skip-global-confirm="true"
                 onClick={handleRevokeAll}
                 disabled={revokeAllMutation.isPending || summary.active === 0}
                 title={ui("Revokes every active account session, including this browser.")}

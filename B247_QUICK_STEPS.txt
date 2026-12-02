@@ -1,0 +1,11 @@
+B247 — ONE BIG TENANT BATCH
+
+1. Extract the ZIP into hotel_inventory_frontend, preserving folders and replacing matching files.
+2. Commit + push. Check Vercel Ready / GitHub validation green.
+3. GitHub -> Actions -> Inventory - original 9900 Playwright suite -> Run workflow.
+4. Group BULK_SAFE_17. Confirmation ORIGINALTESTS. Tick tenant_closure_247. Click Run workflow.
+5. Upload the NEW run's GitHub logs ZIP.
+
+IMPORTANT: 234 original tenant tests were outstanding after the user-reported green R6.
+Nine can run on production under a no-write guard. 225 require a real isolated disposable tenant and 88 permission-role profiles. Without these, the run correctly records 225 BLOCKED and stays RED. Do not treat this as all 2938 passing.
+See B247_README.md for the exact credential/environment gates and checks.

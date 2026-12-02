@@ -2683,7 +2683,7 @@ export default function ShipmentsPage() {
                 <select
                   style={styles.compactSelect}
                   value={shipmentPageSize}
-                  onChange={(event) => setShipmentPageSize(Number(event.target.value))}
+                  onChange={(event) => { setShipmentPage(1); setShipmentPageSize(Number(event.target.value)); }}
                   aria-label={ui('Shipments per page')}
                 >
                   <option value={25}>{ui('{count} / page').replace('{count}', formatShipmentNumber(25, 0))}</option>
