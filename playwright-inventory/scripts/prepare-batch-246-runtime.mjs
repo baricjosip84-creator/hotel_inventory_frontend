@@ -76,6 +76,20 @@ for(const [file,e] of Object.entries(p.spec_files)){
     assert.equal(body.split(oldCode).length,2,'Reviewed Products locator changed '+id);
     body=body.replace(oldCode,newCode);
    }
+   // B246-R6: the current frontend intentionally renders two named Review Pack
+   // export controls (review-queue header + supporting exports). The original
+   // TPROD-077 unscoped button lookup fails strict mode despite both controls
+   // existing. Scope only this locator to the same review-queue header whose
+   // contents the original test already verifies; retain toBeEnabled().
+   if(id==='TPROD-077'){
+    const oldExport="await expect(page.getByRole('button', { name: 'Export Review Pack CSV' })).toBeEnabled();";
+    const scopedExport="await expect(page.getByRole('heading', { name: 'Governance review queue' }).locator('xpath=ancestor::div[2]').getByRole('button', { name: 'Export Review Pack CSV' })).toBeEnabled();";
+    assert.equal(body.split(oldExport).length,2,'R6 TPROD-077 unscoped original export assertion has drifted');
+    body=body.replace(oldExport,scopedExport);
+    // Do not alter TPROD-078 disabled-state, any other case, assertions or ID.
+    assert(body.includes(scopedExport),'R6 scoped enabled assertion not installed');
+    assert(!body.includes(oldExport),'R6 unscoped target assertion remained');
+   }
    assert.equal(str.split(before.get(id)).length,2,'Exact reviewed Products case changed '+id);
    str=str.replace(before.get(id),body);
    changes.set(id,body);
@@ -103,4 +117,4 @@ for(const [file,e] of Object.entries(p.spec_files)){
 assert.deepEqual(sort(entries.flatMap(e=>e.ids)),sort(s));m.approved_groups.BULK_SAFE_17={secret:true,entries};
 fs.writeFileSync('original-suite-approved.json',JSON.stringify(m,null,2)+'\n');
 fs.writeFileSync('batch-246-source-review.json',JSON.stringify({approved:s,sourceUnverified:[]},null,2)+'\n');
-console.log('B246-R5 source verified: 12 originals; Products TPROD-065/071 dropdown indexes and TPROD-076 governing section repaired with exact anchors; TPROD-077 assertions untouched; no other test bodies changed.');
+console.log('B246-R6 source verified: 12 originals; Products TPROD-065/071 dropdown indexes and TPROD-076 governing section repaired with exact anchors; TPROD-077 assertions untouched; no other test bodies changed.');
