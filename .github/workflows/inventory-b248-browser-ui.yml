@@ -1,0 +1,78 @@
+name: Inventory - B248 remaining 228 browser UI checks (mock identities)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: inventory-b248-ui-simulation
+  cancel-in-progress: false
+
+jobs:
+  browser-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      # Both ports are local to the same temporary GitHub Actions runner.
+      # Port 59999 has NO server and deliberately cannot reach production.
+      PW_BASE_URL: http://127.0.0.1:5173
+      VITE_API_BASE_URL: http://127.0.0.1:59999
+      PW_TEST_ENVIRONMENT: b248-local
+      PW_B248_SIMULATED_ROLES: 'YES'
+    steps:
+      - name: Checkout current frontend source
+        uses: actions/checkout@v4
+      - name: Use Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install current frontend dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Install original Playwright suite dependencies
+        working-directory: playwright-inventory
+        run: npm install --no-audit --no-fund
+      - name: Prepare temporary simulated role helpers and verify 9900 originals
+        working-directory: playwright-inventory
+        run: node scripts/b248-prepare-simulation.mjs
+      - name: Install Chromium for GitHub browser checks
+        working-directory: playwright-inventory
+        run: npx playwright install --with-deps chromium
+      - name: Start frontend only on the GitHub runner
+        run: |
+          nohup ./node_modules/.bin/vite --host 127.0.0.1 --port 5173 --strictPort >/tmp/b248-vite.log 2>&1 &
+          for i in $(seq 1 120); do
+            if curl --fail --silent --output /dev/null http://127.0.0.1:5173/; then
+              echo 'Frontend on GitHub runner is ready; there is no backend or database.'
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/b248-vite.log
+          exit 1
+      - name: Discover precisely 228 held original tests
+        working-directory: playwright-inventory
+        run: node node_modules/playwright/cli.js test --config=playwright.b248-local.config.ts --list
+      - name: Run original UI assertions with simulated roles and blocked real API
+        working-directory: playwright-inventory
+        run: |
+          set +e
+          node node_modules/playwright/cli.js test --config=playwright.b248-local.config.ts
+          echo "Playwright process exit: $? (results are summarized in next step)"
+          exit 0
+      - name: Verify genuine simulated-UI results, do not claim production PASS
+        working-directory: playwright-inventory
+        run: node scripts/b248-summarize.mjs
+      - name: Upload original UI results and local runner log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: B248-BROWSER-UI-RESULTS-NOT-PRODUCTION-ACCEPTANCE
+          if-no-files-found: warn
+          path: |
+            playwright-inventory/b248-browser-ui-results.json
+            playwright-inventory/B248_SIMULATED_UI_RESULTS.md
+            playwright-inventory/test-results/**
+            /tmp/b248-vite.log
+          retention-days: 7
