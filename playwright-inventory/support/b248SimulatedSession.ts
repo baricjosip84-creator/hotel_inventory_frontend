@@ -51,7 +51,8 @@ const specialExclusions: Record<string, string[]> = {
   PW_CROSS_GOVERNOR_SOURCE_READ_ONLY: ['inventory_optimization.create','inventory_optimization.govern'],
   PW_GOVERNOR: ['decision_intelligence.review_override'],
   PW_ET_READ_ONLY: ['execution_tasks.assign','execution_tasks.complete'],
-  PW_ET_ASSIGNEE: ['execution_tasks.create','execution_tasks.assign','execution_tasks.update','execution_tasks.cancel'],
+  // B255: an assigned worker needs update AND complete (TaskActions.canWorkTask).
+  PW_ET_ASSIGNEE: ['execution_tasks.create','execution_tasks.assign','execution_tasks.cancel'],
   PW_REQ_READ_ONLY: ['inventory_requisitions.cancel_own','inventory_requisitions.cancel_any'],
   PW_CROSS_GOVERNOR_NO_SOURCE_READ: ['inventory_optimization.read'],
   PW_COL_NO_READ: ['operational_action_center.read'],
@@ -168,6 +169,8 @@ const json = (route: Route, body: unknown, status=200) => route.fulfill({
   status,contentType:'application/json',headers:{'access-control-allow-origin':HOME,'access-control-allow-credentials':'true','access-control-allow-headers':'authorization,content-type,x-csrf-token','access-control-allow-methods':'GET,POST,PUT,PATCH,DELETE,OPTIONS'},body:JSON.stringify(body)
 });
 const fencedPages = new WeakSet<Page>();
+const b255Remaining = new Set(['TADM-027','TADM-028','TDLF-036','TEI-084','TET-043','TICAP-161','TICAP-043','TICAP-069','TRPT-022','TST-038','TSC-042']);
+const b255CaseId = () => test.info().title.match(/\bT[A-Z0-9]+-\d{3}\b/)?.[0] || 'unknown';
 export async function openSimulatedSession(page:Page, profile='PW_TENANT_DEFAULT'):Promise<void> {
   if(process.env.PW_B248_SIMULATED_ROLES!=='YES' || process.env.PW_BASE_URL!==HOME || process.env.PW_TEST_ENVIRONMENT!=='b248-local')throw new Error('B248 browser mock enabled ONLY on the local GitHub runner');
   // Original multi-role tests can create additional browser contexts. Apply
@@ -199,6 +202,27 @@ export async function openSimulatedSession(page:Page, profile='PW_TENANT_DEFAULT
     return json(route,{scope:'tenant',tenant_id:tenantId,user_id:activeUserId,role,permissions,custom_role_id:null,custom_role_name:null});
   });
   await page.goto('/dashboard');
+  // Wait for the REAL frontend to consume the local /permissions/me response
+  // before the still-failing tests navigate again. Do not inject a permission
+  // snapshot or force an application success. Restrict the change to B255's
+  // outstanding IDs to avoid changing previously passing login flows.
+  const caseId = b255CaseId();
+  if (['TICAP-161','TICAP-069'].includes(caseId)) {
+    try {
+    await page.waitForFunction(({expectedUser,expectedRole,expectedPermissions}) => {
+      try {
+        const snapshot = JSON.parse(localStorage.getItem('inventory_tenant_effective_permissions') || 'null');
+        return snapshot?.tenant_id === 'b248-local-browser-tenant' &&
+          snapshot.user_id === expectedUser && snapshot.role === expectedRole &&
+          Array.isArray(snapshot.permissions) && snapshot.permissions.length === expectedPermissions.length &&
+          expectedPermissions.every(p => snapshot.permissions.includes(p));
+      } catch { return false; }
+    }, {expectedUser:userId,expectedRole:role,expectedPermissions:permissions}, {timeout:5000});
+    console.log(`[B255 ${caseId}] SESSION_READY ${profile} ${permissions.length} permissions`);
+    } catch {
+      console.log(`[B255 ${caseId}] SESSION_SNAPSHOT_NOT_CONFIRMED ${profile}; original test continues`);
+    }
+  }
   // The actual original test will assert each page and permission behavior.
 }
 
@@ -207,20 +231,33 @@ export async function installSimulatedNetworkFence(page:Page):Promise<void>{
   if(process.env.PW_B248_SIMULATED_ROLES!=='YES')throw new Error('Mock fence outside B248 run');
   if(process.env.PW_BASE_URL!==HOME || process.env.VITE_API_BASE_URL!==API)throw new Error('B248 endpoints must be two fixed localhost ports');
   if (fencedPages.has(page)) return;
-  const id = test.info().title.match(/\bT[A-Z0-9]+-\d{3}\b/)?.[0] || 'unknown';
-  const diagnose = new Set(['TADM-027','TADM-028','TCDO-002','TCDO-027','TCDO-045','TDLF-034','TDLF-036',
-    'TDT-048','TEI-057','TEI-084','TET-043','TET-050','TICAP-161','TICAP-043','TICAP-069','TIR-044','TIR-045',
-    'TIR-046','TRSV-046','TOUT-050','TRC-045','TRPT-022','TST-038','TST-039','TSC-042']).has(id);
+  const id = b255CaseId();
+  const diagnose = b255Remaining.has(id);
   if (diagnose) {
-    page.on('pageerror', error => console.log(`[B254 ${id}] PAGE_ERROR ${error.message}`));
+    page.on('pageerror', error => console.log(`[B255 ${id}] PAGE_ERROR ${error.message}`));
+    page.on('console', message => {
+      if (['error','warning'].includes(message.type())) console.log(`[B255 ${id}] CONSOLE ${message.type()} ${message.text().slice(0,600)}`);
+    });
+    page.on('request', request => {
+      const url = new URL(request.url());
+      if (url.origin === API && !['GET','HEAD','OPTIONS'].includes(request.method())) {
+        console.log(`[B255 ${id}] MUTATION_REQUEST ${request.method()} ${url.pathname}`);
+      }
+    });
+    page.on('framenavigated', frame => {
+      if (frame === page.mainFrame()) {
+        const url = new URL(frame.url());
+        if (url.origin === HOME) console.log(`[B255 ${id}] NAVIGATION ${url.pathname}${url.search}`);
+      }
+    });
     page.on('requestfailed', request => {
       const url = new URL(request.url());
-      if (url.origin === API) console.log(`[B254 ${id}] REQUEST_FAILED ${request.method()} ${url.pathname} ${request.failure()?.errorText || ''}`);
+      if (url.origin === API) console.log(`[B255 ${id}] REQUEST_FAILED ${request.method()} ${url.pathname} ${request.failure()?.errorText || ''}`);
     });
     page.on('response', response => {
       const url = new URL(response.url());
       if (url.origin === API && (response.status() >= 400 || response.request().method() !== 'GET')) {
-        console.log(`[B254 ${id}] RESPONSE ${response.request().method()} ${url.pathname} ${response.status()}`);
+        console.log(`[B255 ${id}] RESPONSE ${response.request().method()} ${url.pathname} ${response.status()}`);
       }
     });
   }
@@ -228,7 +265,7 @@ export async function installSimulatedNetworkFence(page:Page):Promise<void>{
     const req=route.request(),method=req.method().toUpperCase(),url=new URL(req.url());
     if (url.origin===HOME && ['GET','HEAD'].includes(method))return route.continue();
     if (url.origin===API) {
-      if(method==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':HOME,'access-control-allow-credentials':'true','access-control-allow-headers':'authorization,content-type,x-csrf-token','access-control-allow-methods':'GET,POST,PUT,PATCH,DELETE,OPTIONS'}});
+      if(method==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':HOME,'access-control-allow-credentials':'true','access-control-allow-headers':'authorization,content-type,x-csrf-token,idempotency-key,x-idempotency-key,if-match-version','access-control-allow-methods':'GET,POST,PUT,PATCH,DELETE,OPTIONS'}});
       if(method==='GET') {
         // B254: the fallback must respect concrete frontend response types.
         // Page-level original fixtures always run before these defaults. All
@@ -317,11 +354,11 @@ export async function installSimulatedNetworkFence(page:Page):Promise<void>{
             items: [], badges: [], sections: [], groups: [],
           });
         }
-        if (diagnose) console.log(`[B254 ${id}] UNMODELED_GET ${url.pathname}`);
+        if (diagnose) console.log(`[B255 ${id}] UNMODELED_GET ${url.pathname}`);
         return json(route,{});
       }
     }
-    if (diagnose && url.origin === API) console.log(`[B254 ${id}] BLOCKED_UNMOCKED ${method} ${url.pathname}`);
+    if (diagnose && url.origin === API) console.log(`[B255 ${id}] BLOCKED_UNMOCKED ${method} ${url.pathname}`);
     return route.abort('blockedbyclient');
   });
   // A page.route() handler may fulfill a locally mocked mutation; an unmocked
@@ -336,9 +373,16 @@ export async function installSimulatedNetworkFence(page:Page):Promise<void>{
     // (for example **/inventory-requisitions**). Never let a JSON fixture
     // replace the frontend HTML; let Vite serve the real local UI instead.
     const request = route.request();
-    if (request.isNavigationRequest() && new URL(request.url()).origin === HOME && request.method()==='GET') {
+    const requestOrigin = new URL(request.url()).origin;
+    // B255: API fixture globs such as **/reports/** also match Vite module
+    // files (src/components/reports/ReportPicker.tsx). Never feed JSON into
+    // the SPA's HTML, script, stylesheet or asset requests. The local Vite
+    // origin and fake API origin are deliberately distinct.
+    if (requestOrigin === HOME && ['GET','HEAD'].includes(request.method())) {
       return route.fallback();
     }
+    // Let the loopback fence handle preflight, not scenario mutation handlers.
+    if (requestOrigin === API && request.method() === 'OPTIONS') return route.fallback();
     const readOnly=['GET','HEAD','OPTIONS'].includes(request.method().toUpperCase());
     const proxied=new Proxy(route,{get(target,prop){
       if(prop==='continue')return async (...args: Parameters<Route['continue']>) => {
