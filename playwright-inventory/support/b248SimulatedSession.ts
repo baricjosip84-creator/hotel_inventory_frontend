@@ -151,6 +151,27 @@ export async function installSimulatedNetworkFence(page:Page):Promise<void>{
     if (url.origin===API) {
       if(method==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':HOME,'access-control-allow-credentials':'true','access-control-allow-headers':'authorization,content-type,x-csrf-token','access-control-allow-methods':'GET,POST,PUT,PATCH,DELETE,OPTIONS'}});
       if(method==='GET') {
+        // B252: the current AppLayout reads tenantSubscriptionAccess?.tenant.name,
+        // tenantSubscriptionAccess.write_access.allowed and the plan limit arrays.
+        // Returning a generic {} from this local mock crashes all three B249
+        // screens. Follow the established original suite's subscription fixture
+        // contract; NEVER call an external server or grant a real account access.
+        if (/\/tenants\/subscription-access\/?$/.test(url.pathname)) {
+          return json(route, {
+            tenant: {
+              id:'b248-local-browser-tenant',
+              name:'B248 GitHub-only simulated tenant',
+              status:'active', billing_status:'active',
+              plan_code:'b248-simulated',
+              trial_ends_at:null, current_period_ends_at:null,
+            },
+            write_access:{allowed:true, blocker:null},
+            plan_usage:[],
+            plan_limit_blocked_resources:[],
+            feature_blocked_resources:[],
+            feature_entitlements:[],
+          });
+        }
         // B250: the real frontend requires structured attention summaries in
         // AppLayout. An untyped {} previously crashed the entire UI before
         // original assertions could run. These are LOCAL read-only fixtures.
