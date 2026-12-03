@@ -35,18 +35,62 @@ const allPermissions: string[] = (() => {
   return result;
 })();
 
+// B253: the first full simulated-role run (177 PASS / 51 FAIL) showed
+// that the original broad all-permissions default accidentally granted
+// actions to several specifically restricted identities. Each entry below
+// models the withheld permission named in its ORIGINAL test scenario.
+// This is *only* a GitHub-local UI fixture, not real authorization proof.
 const specialExclusions: Record<string, string[]> = {
   PW_ADMIN_MANAGE_ALERTS: ['alerts.override'],
   PW_ADMIN_DIAG_ONLY: ['alerts.write','alerts.override'],
   PW_ADMIN_NO_STATUS: ['system_status.read'],
   PW_ADMIN_NO_DIAGNOSTICS: ['tenant_diagnostics.read'],
+  PW_CROSS_READER: ['inventory_optimization.create','inventory_optimization.govern','control_tower.create','control_tower.govern'],
+  // The comparison wizard requires governance; only the separate optimization
+  // source-builder permission is withheld in this original role scenario.
+  PW_CROSS_GOVERNOR_SOURCE_READ_ONLY: ['inventory_optimization.create'],
   PW_CROSS_GOVERNOR_NO_SOURCE_READ: ['inventory_optimization.read'],
-  PW_CROSS_GOVERNOR_SOURCE_READ_ONLY: ['inventory_optimization.create','inventory_optimization.govern'],
+  PW_COL_NO_READ: ['operational_action_center.read'],
+  PW_DT_NO_INTELLIGENCE: ['decision_intelligence.read'],
+  PW_DT_NO_ACTION: ['operational_action_center.read'],
+  PW_RC_NO_ACTION: ['operational_action_center.read'],
+  PW_RC_NO_READ: ['platform_reliability.read'],
+  PW_FORECAST_READER: ['decision_intelligence.govern','tenant_diagnostics.read','operational_action_center.read'],
+  PW_EI_NO_APPROVAL: ['approvals.execute'],
+  PW_EI_CATALOG_READ_ONLY: ['supplier_catalog.write'],
+  PW_EI_INVOICE_NO_MATCH: ['invoices.match'],
+  PW_EI_INVOICE_NO_PAY: ['invoices.mark_paid'],
+  PW_EI_LABEL_READ_ONLY: ['barcode_labels.write'],
+  PW_EI_NOTIFY_READ_ONLY: ['notifications.write'],
+  PW_ICAP_MOBILE_NO_ACTION: ['operational_action_center.read'],
+  PW_ICAP_NO_INTEGRATIONS: ['enterprise_integrations.read'],
+  PW_ICAP_SCOPE_LIMITED: ['suppliers.write','reports.read'],
+  PW_ICAP_NO_ADJUST: ['stock.adjust'],
+  PW_ICAP_CUSTOM_PRODUCT_ONLY: [
+    'suppliers.read','storage_locations.read','stock.read','shipments.read',
+    'customers.read','tenant.read','users.read',
+    'inventory_reservations.read','purchase_orders.read'
+  ],
+  PW_RSV_CANCEL_OWN: ['inventory_reservations.cancel_any'],
+  PW_OUT_NO_CUSTOMER_RETURN: ['customer_returns.read','customer_returns.create','customer_returns.receive'],
+  PW_REPORTS_NO_INSIGHTS: ['insights.read'],
+  PW_SCAN_NO_RECEIVE: ['shipments.receive'],
+  PW_SHP_OPERATIONS: ['shipments.write','shipments.send','shipments.receive','shipments.finalize','shipments.auto_reorder'],
+  PW_SHP_RECEIVE_ONLY: ['shipments.write','shipments.send','shipments.finalize','shipments.auto_reorder'],
+  PW_SC_VIEW_ONLY: ['decision_intelligence.govern'],
+  PW_SC_NO_REVIEW: ['execution_requests.create'],
   PW_STOCK_NO_READ: ['stock.read'],
-  PW_STOCK_READ_ONLY: ['stock.consume','stock.adjust','stock.count'],
-  PW_RESTRICTED: ['decision_intelligence.govern','decision_intelligence.review_override','tenant_diagnostics.read','insights.read'],
-  PW_SC_NO_READ: ['system_context.read'],
+  PW_STOCK_READ_ONLY: ['stock.consume','stock.adjust','stock.count','inventory_usage.read','stock_movements.read'],
+  PW_RESTRICTED: ['decision_intelligence.govern','decision_intelligence.review_override','tenant_diagnostics.read','insights.read','execution_requests.create'],
 };
+// Refuse any typo in a locally modeled permission; failing a CI setup check is
+// preferable to silently testing a user who accidentally has extra rights.
+const missingMockPermissions = [...new Set(Object.values(specialExclusions).flat())]
+  .filter(permission => !allPermissions.includes(permission));
+if (missingMockPermissions.length) {
+  throw new Error(`B253: unknown permission names in simulated role fixture: ${missingMockPermissions.join(', ')}`);
+}
+
 const noCategory: Record<string, string[]> = {
   'DIAGNOSTICS': ['tenant_diagnostics.read'],
   'STATUS': ['system_status.read'],
@@ -57,6 +101,11 @@ const noCategory: Record<string, string[]> = {
   'TRANSFERS': ['stock_transfers.read','stock_transfers.create','stock_transfers.execute'],
   'INTELLIGENCE': ['decision_intelligence.read','decision_intelligence.govern','insights.read'],
   'READ': [],
+  'ADJUST': ['stock.adjust'],
+  'RECEIVE': ['shipments.receive'],
+  'INSIGHTS': ['insights.read'],
+  'PAY': ['invoices.mark_paid'],
+  'MATCH': ['invoices.match'],
   'ACTION': ['execution_requests.execute','execution_requests.submit','stock.consume'],
   'ALERTS': ['alerts.read','alerts.write','alerts.override'],
   'REVIEW': ['decision_intelligence.govern','inventory_usage.review'],
@@ -114,7 +163,9 @@ const json = (route: Route, body: unknown, status=200) => route.fulfill({
 });
 export async function openSimulatedSession(page:Page, profile='PW_TENANT_DEFAULT'):Promise<void> {
   if(process.env.PW_B248_SIMULATED_ROLES!=='YES' || process.env.PW_BASE_URL!==HOME || process.env.PW_TEST_ENVIRONMENT!=='b248-local')throw new Error('B248 browser mock enabled ONLY on the local GitHub runner');
-  const staff = profile.includes('READ_ONLY') || profile.includes('VIEW_ONLY') || profile.includes('_NO_') || profile==='PW_RESTRICTED';
+  const staff = profile.includes('READ_ONLY') || profile.includes('VIEW_ONLY') || profile.includes('_NO_') ||
+    profile.endsWith('_READER') || profile.endsWith('_OPERATIONS') ||
+    profile==='PW_RESTRICTED' || profile==='PW_RSV_CANCEL_OWN' || profile==='PW_SHP_RECEIVE_ONLY';
   const role = staff?'staff':'admin';
   const userId=`b248-${profile.toLowerCase().replace(/[^a-z0-9]/g,'-')}`;
   const jwt=syntheticToken(role,userId);
@@ -220,7 +271,14 @@ export async function installSimulatedNetworkFence(page:Page):Promise<void>{
   // mutation may NEVER bypass the fence with route.continue().
   const original=page.route.bind(page);
   page.route=(async (url: Parameters<Page['route']>[0],handler: Parameters<Page['route']>[1],options?: Parameters<Page['route']>[2])=>original(url,route=>{
-    const readOnly=['GET','HEAD','OPTIONS'].includes(route.request().method().toUpperCase());
+    // B253: some original API fixture globs also match SPA document URLs
+    // (for example **/inventory-requisitions**). Never let a JSON fixture
+    // replace the frontend HTML; let Vite serve the real local UI instead.
+    const request = route.request();
+    if (request.isNavigationRequest() && new URL(request.url()).origin === HOME && request.method()==='GET') {
+      return route.fallback();
+    }
+    const readOnly=['GET','HEAD','OPTIONS'].includes(request.method().toUpperCase());
     const proxied=new Proxy(route,{get(target,prop){
       if(prop==='continue')return async (...args: Parameters<Route['continue']>) => {
         // B250: route.continue() bypasses all other Playwright routes. The
