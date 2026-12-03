@@ -3,7 +3,7 @@
  * NEVER connects to a real API or grants a real user any permissions.
  * These results are NOT proof of actual backend authorization.
  */
-import type { Page, Route } from '@playwright/test';
+import { test, type Page, type Route } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -45,10 +45,14 @@ const specialExclusions: Record<string, string[]> = {
   PW_ADMIN_DIAG_ONLY: ['alerts.write','alerts.override'],
   PW_ADMIN_NO_STATUS: ['system_status.read'],
   PW_ADMIN_NO_DIAGNOSTICS: ['tenant_diagnostics.read'],
-  PW_CROSS_READER: ['inventory_optimization.create','inventory_optimization.govern','control_tower.create','control_tower.govern'],
+  PW_CROSS_READER: ['decision_intelligence.govern','decision_intelligence.review_override','inventory_optimization.create','inventory_optimization.govern','control_tower.create','control_tower.govern'],
   // The comparison wizard requires governance; only the separate optimization
   // source-builder permission is withheld in this original role scenario.
-  PW_CROSS_GOVERNOR_SOURCE_READ_ONLY: ['inventory_optimization.create'],
+  PW_CROSS_GOVERNOR_SOURCE_READ_ONLY: ['inventory_optimization.create','inventory_optimization.govern'],
+  PW_GOVERNOR: ['decision_intelligence.review_override'],
+  PW_ET_READ_ONLY: ['execution_tasks.assign','execution_tasks.complete'],
+  PW_ET_ASSIGNEE: ['execution_tasks.create','execution_tasks.assign','execution_tasks.update','execution_tasks.cancel'],
+  PW_REQ_READ_ONLY: ['inventory_requisitions.cancel_own','inventory_requisitions.cancel_any'],
   PW_CROSS_GOVERNOR_NO_SOURCE_READ: ['inventory_optimization.read'],
   PW_COL_NO_READ: ['operational_action_center.read'],
   PW_DT_NO_INTELLIGENCE: ['decision_intelligence.read'],
@@ -72,7 +76,7 @@ const specialExclusions: Record<string, string[]> = {
     'inventory_reservations.read','purchase_orders.read'
   ],
   PW_RSV_CANCEL_OWN: ['inventory_reservations.cancel_any'],
-  PW_OUT_NO_CUSTOMER_RETURN: ['customer_returns.read','customer_returns.create','customer_returns.receive'],
+  PW_OUT_NO_CUSTOMER_RETURN: ['customers.read','customers.write','customer_returns.read','customer_returns.create','customer_returns.receive','customer_returns.cancel'],
   PW_REPORTS_NO_INSIGHTS: ['insights.read'],
   PW_SCAN_NO_RECEIVE: ['shipments.receive'],
   PW_SHP_OPERATIONS: ['shipments.write','shipments.send','shipments.receive','shipments.finalize','shipments.auto_reorder'],
@@ -137,14 +141,16 @@ const categoryAliases: Record<string, string> = {
 function simulatedPermissions(profile: string): string[] {
   const permissions = new Set(allPermissions);
   if (profile === 'PW_RESTRICTED') for(const p of specialExclusions.PW_RESTRICTED) permissions.delete(p);
-  if (profile.includes('READ_ONLY') || profile.includes('VIEW_ONLY')) {
+  // B254: source-read-only is NOT decision-intelligence-read-only.
+  if ((profile.includes('READ_ONLY') || profile.includes('VIEW_ONLY')) && profile !== 'PW_CROSS_GOVERNOR_SOURCE_READ_ONLY') {
     const prefix = Object.keys(categoryAliases).find(p => profile.startsWith(p+'_'));
     const scope = prefix ? categoryAliases[prefix] : '';
     for (const p of allPermissions) if ((!scope || p.startsWith(scope+'.')) && /\.(?:write|create|update|delete|govern|record|reverse|approve|submit|execute|cancel|dispatch|consume|adjust|count|fulfill|receive|send|override|manage|review|release|allocate|finalize|pause|resume|disable|close_period|bulk_record|run_scheduled|mark_paid|match)$/.test(p)) permissions.delete(p);
   }
   for (const p of specialExclusions[profile]??[]) permissions.delete(p);
   const suffix = profile.split('_NO_')[1];
-  if (suffix) {
+  // The mobile restriction is specifically Action Center read, not unrelated stock/execute grants.
+  if (suffix && profile !== 'PW_ICAP_MOBILE_NO_ACTION') {
     const excluded = noCategory[suffix] ?? [];
     for(const p of excluded)permissions.delete(p);
     if (suffix === 'READ') {
@@ -161,11 +167,15 @@ function syntheticToken(role: 'admin'|'staff', userId: string): string {
 const json = (route: Route, body: unknown, status=200) => route.fulfill({
   status,contentType:'application/json',headers:{'access-control-allow-origin':HOME,'access-control-allow-credentials':'true','access-control-allow-headers':'authorization,content-type,x-csrf-token','access-control-allow-methods':'GET,POST,PUT,PATCH,DELETE,OPTIONS'},body:JSON.stringify(body)
 });
+const fencedPages = new WeakSet<Page>();
 export async function openSimulatedSession(page:Page, profile='PW_TENANT_DEFAULT'):Promise<void> {
   if(process.env.PW_B248_SIMULATED_ROLES!=='YES' || process.env.PW_BASE_URL!==HOME || process.env.PW_TEST_ENVIRONMENT!=='b248-local')throw new Error('B248 browser mock enabled ONLY on the local GitHub runner');
+  // Original multi-role tests can create additional browser contexts. Apply
+  // the same local-only fence before their first navigation, too.
+  await installSimulatedNetworkFence(page);
   const staff = profile.includes('READ_ONLY') || profile.includes('VIEW_ONLY') || profile.includes('_NO_') ||
     profile.endsWith('_READER') || profile.endsWith('_OPERATIONS') ||
-    profile==='PW_RESTRICTED' || profile==='PW_RSV_CANCEL_OWN' || profile==='PW_SHP_RECEIVE_ONLY';
+    profile==='PW_RESTRICTED' || profile==='PW_ET_ASSIGNEE' || profile==='PW_RSV_CANCEL_OWN' || profile==='PW_SHP_RECEIVE_ONLY';
   const role = staff?'staff':'admin';
   const userId=`b248-${profile.toLowerCase().replace(/[^a-z0-9]/g,'-')}`;
   const jwt=syntheticToken(role,userId);
@@ -196,12 +206,57 @@ export async function openSimulatedSession(page:Page, profile='PW_TENANT_DEFAULT
 export async function installSimulatedNetworkFence(page:Page):Promise<void>{
   if(process.env.PW_B248_SIMULATED_ROLES!=='YES')throw new Error('Mock fence outside B248 run');
   if(process.env.PW_BASE_URL!==HOME || process.env.VITE_API_BASE_URL!==API)throw new Error('B248 endpoints must be two fixed localhost ports');
+  if (fencedPages.has(page)) return;
+  const id = test.info().title.match(/\bT[A-Z0-9]+-\d{3}\b/)?.[0] || 'unknown';
+  const diagnose = new Set(['TADM-027','TADM-028','TCDO-002','TCDO-027','TCDO-045','TDLF-034','TDLF-036',
+    'TDT-048','TEI-057','TEI-084','TET-043','TET-050','TICAP-161','TICAP-043','TICAP-069','TIR-044','TIR-045',
+    'TIR-046','TRSV-046','TOUT-050','TRC-045','TRPT-022','TST-038','TST-039','TSC-042']).has(id);
+  if (diagnose) {
+    page.on('pageerror', error => console.log(`[B254 ${id}] PAGE_ERROR ${error.message}`));
+    page.on('requestfailed', request => {
+      const url = new URL(request.url());
+      if (url.origin === API) console.log(`[B254 ${id}] REQUEST_FAILED ${request.method()} ${url.pathname} ${request.failure()?.errorText || ''}`);
+    });
+    page.on('response', response => {
+      const url = new URL(response.url());
+      if (url.origin === API && (response.status() >= 400 || response.request().method() !== 'GET')) {
+        console.log(`[B254 ${id}] RESPONSE ${response.request().method()} ${url.pathname} ${response.status()}`);
+      }
+    });
+  }
   await page.context().route('**/*',async route=>{
     const req=route.request(),method=req.method().toUpperCase(),url=new URL(req.url());
     if (url.origin===HOME && ['GET','HEAD'].includes(method))return route.continue();
     if (url.origin===API) {
       if(method==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':HOME,'access-control-allow-credentials':'true','access-control-allow-headers':'authorization,content-type,x-csrf-token','access-control-allow-methods':'GET,POST,PUT,PATCH,DELETE,OPTIONS'}});
       if(method==='GET') {
+        // B254: the fallback must respect concrete frontend response types.
+        // Page-level original fixtures always run before these defaults. All
+        // values below are empty local-only datasets, not asserted outcomes.
+        if (url.pathname === '/dashboard/summary') return json(route, {
+          master_data:{total_products:0,total_suppliers:0,total_storage_locations:0},
+          shipments:{total_shipments:0,pending_shipments:0,partial_shipments:0,received_shipments:0},
+          alerts:{total_alerts:0,unresolved_alerts:0,critical_unresolved_alerts:0,unacknowledged_alerts:0},
+          stock:{total_stock_rows:0,low_stock_rows:0},
+        });
+        if (url.pathname === '/dashboard/setup-checklist') return json(route, {
+          complete:false,completed_steps:0,total_steps:0,steps:[],
+        });
+        if (url.pathname === '/outbound/summary') return json(route, {
+          open_orders:0,packed_orders:0,partially_dispatched_orders:0,units_waiting:0,pending_customer_returns:0,
+        });
+        if (['/dashboard/low-stock','/dashboard/overdue-shipments','/dashboard/unresolved-alerts',
+             '/dashboard/recent-activity','/dashboard/supplier-performance','/stock/movements','/stock/usage',
+             '/enterprise-inventory/department-options'].includes(url.pathname)) return json(route, []);
+        if (['/inventory-insights/depletion-risk','/reorder-insights/recommendations',
+             '/operational-insights/anomalies'].includes(url.pathname)) return json(route, {rows:[]});
+        // Without evidence, do not manufacture a healthy operational score or
+        // a product's base unit. Let the real UI display its unavailable state.
+        if (url.pathname === '/operational-insights/health-score' ||
+            /^\/inventory-capabilities\/products\/[^/]+\/uom$/.test(url.pathname)) {
+          return json(route, {message:'No matching synthetic reference data'}, 404);
+        }
+
         // B252: the current AppLayout reads tenantSubscriptionAccess?.tenant.name,
         // tenantSubscriptionAccess.write_access.allowed and the plan limit arrays.
         // Returning a generic {} from this local mock crashes all three B249
@@ -262,15 +317,21 @@ export async function installSimulatedNetworkFence(page:Page):Promise<void>{
             items: [], badges: [], sections: [], groups: [],
           });
         }
+        if (diagnose) console.log(`[B254 ${id}] UNMODELED_GET ${url.pathname}`);
         return json(route,{});
       }
     }
+    if (diagnose && url.origin === API) console.log(`[B254 ${id}] BLOCKED_UNMOCKED ${method} ${url.pathname}`);
     return route.abort('blockedbyclient');
   });
   // A page.route() handler may fulfill a locally mocked mutation; an unmocked
   // mutation may NEVER bypass the fence with route.continue().
   const original=page.route.bind(page);
-  page.route=(async (url: Parameters<Page['route']>[0],handler: Parameters<Page['route']>[1],options?: Parameters<Page['route']>[2])=>original(url,route=>{
+  page.route=(async (url: Parameters<Page['route']>[0],handler: Parameters<Page['route']>[1],options?: Parameters<Page['route']>[2])=>original(
+    // TET-043/050 use the dev-proxy /api prefix in their glob. The B248 API
+    // uses a bare loopback origin. Both handlers already normalize /api.
+    url === '**/api/execution-tasks**' ? `${API}/execution-tasks**` : url,
+    route=>{
     // B253: some original API fixture globs also match SPA document URLs
     // (for example **/inventory-requisitions**). Never let a JSON fixture
     // replace the frontend HTML; let Vite serve the real local UI instead.
@@ -297,4 +358,5 @@ export async function installSimulatedNetworkFence(page:Page):Promise<void>{
     }});
     return handler(proxied);
   },options)) as typeof page.route;
+  fencedPages.add(page);
 }
