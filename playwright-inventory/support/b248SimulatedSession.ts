@@ -169,7 +169,7 @@ const json = (route: Route, body: unknown, status=200) => route.fulfill({
   status,contentType:'application/json',headers:{'access-control-allow-origin':HOME,'access-control-allow-credentials':'true','access-control-allow-headers':'authorization,content-type,x-csrf-token','access-control-allow-methods':'GET,POST,PUT,PATCH,DELETE,OPTIONS'},body:JSON.stringify(body)
 });
 const fencedPages = new WeakSet<Page>();
-const b255Remaining = new Set(['TADM-027','TADM-028','TDLF-036','TEI-084','TET-043','TICAP-161','TICAP-043','TICAP-069','TRPT-022','TST-038','TSC-042']);
+const b255Remaining = new Set(['TADM-027','TADM-028','TAS-050','TDLF-036','TEI-084','TET-043','TICAP-161','TICAP-043','TICAP-069','TRPT-022','TST-038','TSC-042']);
 const b255CaseId = () => test.info().title.match(/\bT[A-Z0-9]+-\d{3}\b/)?.[0] || 'unknown';
 export async function openSimulatedSession(page:Page, profile='PW_TENANT_DEFAULT'):Promise<void> {
   if(process.env.PW_B248_SIMULATED_ROLES!=='YES' || process.env.PW_BASE_URL!==HOME || process.env.PW_TEST_ENVIRONMENT!=='b248-local')throw new Error('B248 browser mock enabled ONLY on the local GitHub runner');
@@ -234,6 +234,15 @@ export async function installSimulatedNetworkFence(page:Page):Promise<void>{
   const id = b255CaseId();
   const diagnose = b255Remaining.has(id);
   if (diagnose) {
+    if (['TADM-027','TADM-028','TDLF-036','TET-043','TAS-050','TICAP-069'].includes(id)) {
+      await page.addInitScript(() => {
+        document.addEventListener('click', event => {
+          const element = event.target instanceof Element ? event.target.closest('button') : null;
+          if (element) console.log('[B256 interaction] '+JSON.stringify({button:element.textContent?.trim().slice(0,100),trusted:event.isTrusted,disabled:element.disabled}));
+        }, true);
+      });
+      page.on('console', message => {if (message.text().startsWith('[B256 interaction]')) console.log(`[B256 ${id}] ${message.text()}`);});
+    }
     page.on('pageerror', error => console.log(`[B255 ${id}] PAGE_ERROR ${error.message}`));
     page.on('console', message => {
       if (['error','warning'].includes(message.type())) console.log(`[B255 ${id}] CONSOLE ${message.type()} ${message.text().slice(0,600)}`);

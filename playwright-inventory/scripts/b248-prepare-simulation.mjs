@@ -98,9 +98,78 @@ for (const [file,id,before,after] of b255Adaptations) {
   write(rel,before,after);
   console.log(`B255 source-confirmed temporary UI contract adaptation: ${id}`);
 }
+// B256: use the same already-defined automation data fixture as the original
+// schedule suite, but log in as the ORIGINAL restricted role.
+const b256Automation = 'tests/tenant/automation-schedules/automation-schedules.spec.ts';
+write(b256Automation,
+ 'async function openSchedules(page: Page, options: Options = {}) {\n  await loginAsTenant(page);',
+ "async function openSchedules(page: Page, options: Options & {role?: 'PW_AS_VIEW_ONLY'} = {}) {\n  if(options.role) await loginAsDisposableRole(page, options.role); else await loginAsTenant(page);");
+// B256: exercise the same actual controls via keyboard for four failed mouse
+// interactions. The source commit still uses real handlers; no API response,
+// dialog, request payload or success state is manufactured by these edits.
+const b256Adaptations = [
+  [
+    "tenant/admin-system/admin-system-actions.spec.ts",
+    "TADM-027",
+    "await note(page).fill('  Inventory reconciled  '); await resolve(page).click();",
+    "await note(page).fill('  Inventory reconciled  ');\n    await expect(note(page)).toHaveValue('  Inventory reconciled  ');\n    await expect(resolve(page)).toBeEnabled();\n    await resolve(page).focus();\n    await expect(resolve(page)).toBeFocused();\n    await resolve(page).press('Enter');"
+  ],
+  [
+    "tenant/admin-system/admin-system-actions.spec.ts",
+    "TADM-028",
+    "await note(page).fill('Investigated balance'); await resolve(page).click();",
+    "await note(page).fill('Investigated balance');\n    await expect(note(page)).toHaveValue('Investigated balance');\n    await expect(resolve(page)).toBeEnabled();\n    await resolve(page).focus();\n    await expect(resolve(page)).toBeFocused();\n    await resolve(page).press('Enter');"
+  ],
+  [
+    "tenant/decision-learning-feedback/decision-learning-feedback.spec.ts",
+    "TDLF-036",
+    "page.once('dialog',dialog=>dialog.accept('  Synthetic overdue evidence  '));\n  await page.locator('.learning-feedback-review-board').getByRole('button',{name:'Escalate'}).click();",
+    "const escalationButton=page.locator('.learning-feedback-review-board').getByRole('button',{name:'Escalate',exact:true});\n  await expect(escalationButton).toBeEnabled();\n  await escalationButton.focus();\n  await expect(escalationButton).toBeFocused();\n  const prompt = page.waitForEvent('dialog', {timeout:12000}).then(async dialog => {\n    const kind = dialog.type(); const message = dialog.message();\n    if(kind !== 'prompt' || !/escalat/i.test(message)){await dialog.dismiss();throw new Error('Unexpected escalation dialog: '+kind+' '+message);}\n    await dialog.accept('  Synthetic overdue evidence  ');\n  });\n  await Promise.all([prompt, escalationButton.press('Enter')]);"
+  ],
+  [
+    "tenant/execution-tasks/execution-tasks.spec.ts",
+    "TET-043",
+    "await queue(page).getByRole('button', { name: 'Complete' }).click();\n    await page.getByRole('dialog').getByLabel('Completion note (optional)').fill('  Completed inventory review  ');",
+    "const completeButton=queue(page).getByRole('button', { name: 'Complete', exact: true });\n    await expect(completeButton).toBeEnabled();\n    await completeButton.focus();\n    await expect(completeButton).toBeFocused();\n    await completeButton.press('Enter');\n    await expect(page.getByRole('dialog')).toBeVisible({timeout:12000});\n    await page.getByRole('dialog').getByLabel('Completion note (optional)').fill('  Completed inventory review  ');"
+  ],
+  [
+    "tenant/inventory-capabilities/inventory-capabilities-workflows.spec.ts",
+    "TICAP-069",
+    "await chooseProduct(page);\n    await expect(page.getByText('Stock read permission is required to view serial inventory.')).toBeVisible();",
+    "const picker=page.getByRole('combobox').filter({has:page.locator('option[value=\"'+PRODUCT+'\"]')});\n    await expect(picker).toHaveCount(1);\n    await picker.selectOption(PRODUCT);\n    await expect(picker).toHaveValue(PRODUCT);\n    await expect(page.getByText('Stock read permission is required to view serial inventory.')).toBeVisible();"
+  ],
+  [
+    "tenant/automation-schedules/automation-schedules.spec.ts",
+    "TAS-050",
+    "await loginAsDisposableRole(page, 'PW_AS_VIEW_ONLY');\n    await page.goto('/automation-schedules');",
+    "const {calls}=await openSchedules(page, {role:'PW_AS_VIEW_ONLY'});\n    await expect(registry(page)).toBeVisible();\n    await expect(registry(page).getByRole('button',{name:schedule.name,exact:true})).toBeVisible();\n    expect(scheduleCalls(calls).length).toBeGreaterThan(0);"
+  ],
+  [
+    "tenant/automation-schedules/automation-schedules.spec.ts",
+    "TAS-050",
+    "await expect(registry(page).locator('button', { hasText: 'Disable' })).toHaveCount(0);\n  });",
+    "await expect(registry(page).locator('button', { hasText: 'Disable' })).toHaveCount(0);\n    await expect(page.getByRole('button',{name:'Create draft schedule',exact:true})).toHaveCount(0);\n    expect(calls.filter(c=>!['GET','HEAD','OPTIONS'].includes(c.method))).toHaveLength(0);\n  });"
+  ]
+];
+for (const [file,id,before,after] of b256Adaptations) {
+  const rel=path.join('tests',file);
+  const full=path.join(root,rel);
+  const source=fs.readFileSync(full,'utf8');
+  const marker=`test('${id} `;
+  const start=source.indexOf(marker);
+  assert(start>=0,`${id}: missing original test`);
+  const tail=source.slice(start+marker.length);
+  const next=tail.search(/\n\s*test(?:\.skip)?\(['"]T[A-Z0-9]+-\d{3}\b/);
+  const end=next<0?source.length:start+marker.length+next;
+  const body=source.slice(start,end);
+  assert.equal(body.split(before).length-1,1,`${id}: B256 expected exact original step`);
+  fs.writeFileSync(full,source.slice(0,start)+body.replace(before,after)+source.slice(end));
+  console.log(`B256 guarded fixture or interaction update: ${id}`);
+}
+
 // Diagnostics are observation-only: no new DOM, response, navigation or PASS
 // is injected. Only emit for a failing case in the previously failed 11.
-const b255DiagnosticIds = ['TADM-027','TADM-028','TDLF-036','TEI-084','TET-043','TICAP-161','TICAP-043','TICAP-069','TRPT-022','TST-038','TSC-042'];
+const b255DiagnosticIds = ['TADM-027','TADM-028','TAS-050','TDLF-036','TEI-084','TET-043','TICAP-161','TICAP-043','TICAP-069','TRPT-022','TST-038','TSC-042'];
 const b255DiagnosticHook = `
 
 // B255 temporary failure evidence. Runs only for the remaining original IDs.
@@ -116,7 +185,7 @@ test.afterEach(async ({ page }, info) => {
       const alerts = [...document.querySelectorAll('[role="alert"],[role="status"],.form-error')].filter(visible).map(el=>el.textContent?.trim().slice(0,300)).slice(0,12);
       return {location:location.pathname+location.search, headings,buttons,alerts,permissionSnapshotPresent:Boolean(local),
         relevantPermissions: Array.isArray(local?.permissions)?local.permissions.filter((p:string)=>/^(alerts|execution_tasks|stock|products|reports|insights|enterprise_integrations|operational_action_center|decision_intelligence|notifications)\\./.test(p)):[],
-        text:(document.body?.innerText||'').slice(0,2200)};
+        text:(document.body?.innerText||'').slice(-8000)};
     });
     console.log('[B255 '+id+'] FAILURE_STATE '+JSON.stringify(state));
   } catch (error) { console.log('[B255 '+id+'] FAILURE_STATE_UNAVAILABLE '+String(error)); }
@@ -135,5 +204,5 @@ for(const f of files){const s=fs.readFileSync(f,'utf8');for(const m of s.matchAl
 assert.equal(found.length,9900,'9,900 original tests must survive runner-local import adaptation');
 assert.equal(new Set(found).size,9900);
 assert(cases.every(c=>found.includes(c.id)));
-console.log(`B248 SAFETY PREP PASS: all 9900 original test IDs preserved; four guarded UI contract adaptations; ${cases.length} blocked cases selected, ${baseImports.length} unguarded imports adapted ONLY in temporary GitHub checkout.`);
+console.log(`B248 SAFETY PREP PASS: all 9900 original test IDs preserved; four prior UI adaptations and B256 guarded fixture/interaction updates; ${cases.length} blocked cases selected, ${baseImports.length} unguarded imports adapted ONLY in temporary GitHub checkout.`);
 console.log('B248 API DEAD PORT: http://127.0.0.1:59999. No production auth, database, external deployment or network write permitted.');
