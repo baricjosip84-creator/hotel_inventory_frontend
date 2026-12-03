@@ -9,6 +9,22 @@ import path from 'node:path';
 
 const HOME = 'http://127.0.0.1:5173';
 const API = 'http://127.0.0.1:59999'; // intentionally NO service on this port
+
+// B251: match the current application's operational navigation response contract.
+// A generic {} fixture (or a partial list of section names) makes AppLayout
+// throw before the original UI tests reach the page being checked.
+// Read source shipped in the same GitHub commit: never assume a stale shape.
+const operationalAttentionFields = (() => {
+  const layoutFile = path.resolve(process.cwd(), '../src/layouts/AppLayout.tsx');
+  const layout = fs.readFileSync(layoutFile, 'utf8');
+  const contract = layout.match(/type\s+NavOperationalAttentionSummary\s*=\s*\{([\s\S]*?)^\};/m)?.[1];
+  if (!contract) throw new Error('B251: AppLayout operational attention contract missing; refusing incomplete fixture');
+  const fields = [...contract.matchAll(/^  ([a-z][a-z0-9_]*):\s*\{/gm)].map(match => match[1]);
+  if (fields.length < 10 || !fields.includes('usage_ledger') || !fields.includes('reservations')) {
+    throw new Error(`B251: AppLayout operational attention fields incomplete (${fields.join(',')}); refusing fixture`);
+  }
+  return fields;
+})();
 const allPermissions: string[] = (() => {
   const file = path.resolve(process.cwd(), '../src/lib/permissions.ts');
   const source = fs.readFileSync(file, 'utf8');
@@ -150,7 +166,21 @@ export async function installSimulatedNetworkFence(page:Page):Promise<void>{
             'requests', 'approvals', 'tasks', 'stock', 'shipments', 'outbound', 'workflow',
             'overview', 'operations', 'insights', 'feedback', 'policy', 'adaptive_policy',
           ];
-          const categories = Object.fromEntries(names.map(name => [name, {...idle}]));
+          // Include EVERY current typed operational-summary section, not just
+          // the guessed generic names used by B250. They must be present in
+          // JSON because React renders section.requires_attention directly.
+          const categories = Object.fromEntries(
+            [...new Set([...names, ...operationalAttentionFields])].map(name => [name, {
+              ...idle, actionable_count:0, pending_review_count:0,
+              follow_up_required_count:0, approval_count:0, fulfillment_count:0,
+              expiration_count:0, conflict_requires_attention:false,
+              review_count:0, draft_creation_count:0,
+              replenishment_execute_count:0, submission_count:0,
+              ready_finalize_count:0, due_receive_count:0,
+              update_queue_count:0, dispatch_queue_count:0,
+              approval_queue_count:0,
+            }])
+          );
           return json(route, {
             ...idle, ...categories,
             summary: {...idle, ...categories},
