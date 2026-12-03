@@ -134,7 +134,34 @@ export async function installSimulatedNetworkFence(page:Page):Promise<void>{
     if (url.origin===HOME && ['GET','HEAD'].includes(method))return route.continue();
     if (url.origin===API) {
       if(method==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':HOME,'access-control-allow-credentials':'true','access-control-allow-headers':'authorization,content-type,x-csrf-token','access-control-allow-methods':'GET,POST,PUT,PATCH,DELETE,OPTIONS'}});
-      if(method==='GET')return json(route,{});
+      if(method==='GET') {
+        // B250: the real frontend requires structured attention summaries in
+        // AppLayout. An untyped {} previously crashed the entire UI before
+        // original assertions could run. These are LOCAL read-only fixtures.
+        if (/\/(?:attention-summary|escalation-attention-summary)(?:\/)?$/.test(url.pathname)
+            || /\/navigation-attention\/operational-summary\/?$/.test(url.pathname)) {
+          const idle = {requires_attention:false, attention_count:0, unresolved_count:0,
+            pending_count:0, total_count:0, count:0};
+          const names = [
+            'execution_requests', 'executionRequests', 'recommendations', 'reorder_insights',
+            'reorderRecommendations', 'decision_intelligence_feedback', 'decisionFeedback',
+            'human_in_loop_ai_reviews', 'humanInLoopAiReviews', 'escalations', 'action_center',
+            'actionCenter', 'operational_action_center', 'navigation', 'alerts', 'reviews',
+            'requests', 'approvals', 'tasks', 'stock', 'shipments', 'outbound', 'workflow',
+            'overview', 'operations', 'insights', 'feedback', 'policy', 'adaptive_policy',
+          ];
+          const categories = Object.fromEntries(names.map(name => [name, {...idle}]));
+          return json(route, {
+            ...idle, ...categories,
+            summary: {...idle, ...categories},
+            attention: {...idle, ...categories},
+            data: {...idle, ...categories},
+            operational_summary: {...idle, ...categories},
+            items: [], badges: [], sections: [], groups: [],
+          });
+        }
+        return json(route,{});
+      }
     }
     return route.abort('blockedbyclient');
   });
@@ -142,9 +169,21 @@ export async function installSimulatedNetworkFence(page:Page):Promise<void>{
   // mutation may NEVER bypass the fence with route.continue().
   const original=page.route.bind(page);
   page.route=(async (url: Parameters<Page['route']>[0],handler: Parameters<Page['route']>[1],options?: Parameters<Page['route']>[2])=>original(url,route=>{
-    if(['GET','HEAD','OPTIONS'].includes(route.request().method().toUpperCase()))return handler(route);
+    const readOnly=['GET','HEAD','OPTIONS'].includes(route.request().method().toUpperCase());
     const proxied=new Proxy(route,{get(target,prop){
-      if(prop==='continue')return async()=>{await target.abort('blockedbyclient');throw new Error('B248 refused to send an unmocked write');};
+      if(prop==='continue')return async (...args: Parameters<Route['continue']>) => {
+        // B250: route.continue() bypasses all other Playwright routes. The
+        // original tests' catch-all GET handlers therefore bypassed the
+        // synthetic /permissions/me login route. Use fallback(), which invokes
+        // earlier page handlers and then the context-level network fence.
+        if(readOnly)return target.fallback(...args);
+        await target.abort('blockedbyclient');
+        throw new Error('B248 refused to send an unmocked write');
+      };
+      if(prop==='fetch' && !readOnly)return async()=>{
+        await target.abort('blockedbyclient');
+        throw new Error('B250 refused an unmocked write via route.fetch');
+      };
       const value=Reflect.get(target,prop);return typeof value==='function'?value.bind(target):value;
     }});
     return handler(proxied);

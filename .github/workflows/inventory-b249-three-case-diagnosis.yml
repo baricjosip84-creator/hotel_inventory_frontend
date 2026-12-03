@@ -55,13 +55,15 @@ jobs:
         run: |
           node node_modules/playwright/cli.js test --config=playwright.b248-local.config.ts --grep 'TAPE-013|TADM-021|TUSR-042' --list | tee /tmp/b249-selected-list.txt
           grep -Eq '^Total: 3 tests' /tmp/b249-selected-list.txt
+      - name: B250 show relevant current layout contract on diagnostic failures
+        run: |
+          echo 'B250 current AppLayout attention-access sites (source only, no secrets):'
+          grep -n -C 2 'requires_attention' src/layouts/AppLayout.tsx | head -90 || true
       - name: Run only three representative original UI tests (never production)
         working-directory: playwright-inventory
         run: |
-          set +e
+          echo 'B250: rerunning three ORIGINAL UI assertions with repaired local session routing.'
           node node_modules/playwright/cli.js test --config=playwright.b248-local.config.ts --grep 'TAPE-013|TADM-021|TUSR-042' --workers=1
-          echo "B249 original-assertion diagnostic exit code: $?"
-          exit 0
       - name: Upload small diagnostic files
         if: always()
         uses: actions/upload-artifact@v4
