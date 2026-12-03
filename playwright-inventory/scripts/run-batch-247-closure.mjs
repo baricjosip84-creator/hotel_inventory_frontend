@@ -9,7 +9,7 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const ledger=JSON.parse(fs.readFileSync(path.join(root,'batch-247-closure.json'),'utf8'));
 const live=ledger.remaining.filter(x=>x.surface==='production_guarded');
 const isolated=ledger.remaining.filter(x=>x.surface==='disposable_only');
-assert.equal(live.length,9);assert.equal(isolated.length,225);
+assert.equal(live.length,6);assert.equal(isolated.length,228);
 const origin='https://hotel-inventory-frontend-mauve.vercel.app';
 const ordered=(ids)=>[...ids].sort().join(', ');
 const summary=[];
@@ -81,13 +81,13 @@ function discover(config,expected,env){
 // Live run stays inside the existing, proven B246 worker-session and write-blocking adapter.
 const liveEnv={PW_BASE_URL:origin,PW_LIVE_ORIGINAL_READONLY:'YES',PW_ORIGINAL_SUITE_GROUP:'BULK_SAFE_17',PW_B247_PHASE:'live',PW_TEST_ENVIRONMENT:'',PLAYWRIGHT_JSON_OUTPUT_FILE:'batch-247-live-results.json'};
 assert(process.env.PW_TENANT_EMAIL && process.env.PW_TENANT_PASSWORD,'Existing guarded E2E tenant credentials missing; no tests may be credited');
-discover('playwright.b247-live.config.ts',9,{...liveEnv,PW_B247_PHASE:'discovery'});
-discover('playwright.b247-disposable.config.ts',225,{PW_B247_PHASE:'discovery'});
+discover('playwright.b247-live.config.ts',6,{...liveEnv,PW_B247_PHASE:'discovery'});
+discover('playwright.b247-disposable.config.ts',228,{PW_B247_PHASE:'discovery'});
 const broker=await startBroker(); // Same in-memory session broker proven by the green B246 runner.
 liveEnv.PW_B235_SESSION_SOCKET=broker.socketPath;
 const liveOutput=path.join(root,'batch-247-live-results.json');
 if(fs.existsSync(liveOutput))fs.unlinkSync(liveOutput);
-console.log('B247 Phase A: run 9 original tenant cases with no production writes.');
+console.log('B247 Phase A: run 6 original tenant cases with no production writes.');
 let liveCode;
 try {
   liveCode=await cli(['test','--config=playwright.b247-live.config.ts','--workers=1','--timeout=150000','--reporter=list,json'],liveEnv);

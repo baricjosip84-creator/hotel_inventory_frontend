@@ -2713,8 +2713,8 @@
     "TWKS-050"
   ],
   "remaining_count": 234,
-  "production_guarded_count": 9,
-  "disposable_only_count": 225,
+  "production_guarded_count": 6,
+  "disposable_only_count": 228,
   "remaining": [
     {
       "id": "TADM-021",
@@ -4164,9 +4164,14 @@
       "id": "TIU-032",
       "file": "tenant/inventory-usage/inventory-usage.spec.ts",
       "title": "TIU-032 Loading template into bulk recorder keeps its line and shared department",
-      "surface": "production_guarded",
+      "surface": "disposable_only",
       "historical_status": "BLOCKED_CURRENT_ROLE_CAPABILITY",
-      "required_roles": []
+      "required_roles": [],
+      "required_permissions": [
+        "inventory_usage.record",
+        "inventory_usage.bulk_record"
+      ],
+      "role_auth_requirement": "Use real isolated tenant account with listed capabilities; never substitute production credentials or modify token claims."
     },
     {
       "id": "TIU-038",
@@ -4865,17 +4870,27 @@
       "id": "TST-038",
       "file": "tenant/stock/stock.spec.ts",
       "title": "TST-038 Consume cannot post without selection or positive quantity",
-      "surface": "production_guarded",
+      "surface": "disposable_only",
       "historical_status": "BLOCKED_CURRENT_ROLE_CAPABILITY",
-      "required_roles": []
+      "required_roles": [],
+      "required_permissions": [
+        "stock.consume",
+        "inventory_usage.record"
+      ],
+      "role_auth_requirement": "Use real isolated tenant account with listed capabilities; never substitute production credentials or modify token claims."
     },
     {
       "id": "TST-039",
       "file": "tenant/stock/stock.spec.ts",
       "title": "TST-039 Consume cannot use stock already reserved for other commitments",
-      "surface": "production_guarded",
+      "surface": "disposable_only",
       "historical_status": "BLOCKED_CURRENT_ROLE_CAPABILITY",
-      "required_roles": []
+      "required_roles": [],
+      "required_permissions": [
+        "stock.consume",
+        "inventory_usage.record"
+      ],
+      "role_auth_requirement": "Use real isolated tenant account with listed capabilities; never substitute production credentials or modify token claims."
     },
     {
       "id": "TST-046",
