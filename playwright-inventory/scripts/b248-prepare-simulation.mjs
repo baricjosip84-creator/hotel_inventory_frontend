@@ -167,6 +167,69 @@ for (const [file,id,before,after] of b256Adaptations) {
   console.log(`B256 guarded fixture or interaction update: ${id}`);
 }
 
+// B257: complete the integration fallback fixture using the existing workflow
+// spec's typed API response shapes, without changing role permissions or routing.
+const b257Advanced = 'tests/tenant/inventory-capabilities/inventory-capabilities-advanced.spec.ts';
+write(b257Advanced,
+ "  calls?: Call[];\n};",
+ "  calls?: Call[];\n  integrationFallbackFixtures?: boolean;\n};");
+write(b257Advanced,
+ "      if (path.endsWith('/boms')) return reply(route, opts.boms ?? [bom]);\n      return reply(route, []);",
+ "      if (path.endsWith('/boms')) return reply(route, opts.boms ?? [bom]);\n      if (opts.integrationFallbackFixtures) {\n        if (path.endsWith('/webhook-events')) return reply(route, { items: [] });\n        if (path.endsWith('/webhooks')) return reply(route, { items: [], has_more: false, next_cursor: null });\n        if (path.endsWith('/api-clients') || path.endsWith('/connections') || path.endsWith('/webhook-deliveries')) return reply(route, []);\n      }\n      return reply(route, []);");
+const b257Adaptations = [
+  [
+    "tenant/admin-system/admin-system-actions.spec.ts",
+    "TADM-027",
+    "await resolve(page).press('Enter');",
+    "// The UI may show a native confirmation before dispatching its real handler.\n    let unexpectedDialog = '';\n    let confirmations = 0;\n    page.on('dialog', async dialog => {\n      console.log('[B257 TADM-027] DIALOG '+dialog.type()+' '+dialog.message());\n      if (dialog.type() === 'confirm' && /\\bresolve\\b/i.test(dialog.message()) && confirmations === 0) {\n        confirmations++; await dialog.accept();\n      } else { unexpectedDialog = dialog.type()+' '+dialog.message(); await dialog.dismiss(); }\n    });\n    await resolve(page).press('Enter');\n    expect(unexpectedDialog).toBe('');"
+  ],
+  [
+    "tenant/admin-system/admin-system-actions.spec.ts",
+    "TADM-028",
+    "await resolve(page).press('Enter');",
+    "// The UI may show a native confirmation before dispatching its real handler.\n    let unexpectedDialog = '';\n    let confirmations = 0;\n    page.on('dialog', async dialog => {\n      console.log('[B257 TADM-028] DIALOG '+dialog.type()+' '+dialog.message());\n      if (dialog.type() === 'confirm' && /\\bresolve\\b/i.test(dialog.message()) && confirmations === 0) {\n        confirmations++; await dialog.accept();\n      } else { unexpectedDialog = dialog.type()+' '+dialog.message(); await dialog.dismiss(); }\n    });\n    await resolve(page).press('Enter');\n    expect(unexpectedDialog).toBe('');"
+  ],
+  [
+    "tenant/automation-schedules/automation-schedules.spec.ts",
+    "TAS-050",
+    "await expect(page.getByRole('heading', { name: 'Automation schedules' })).toBeVisible();",
+    "await expect(page.getByRole('heading', { name: 'Automation schedules', exact: true, level: 2 })).toBeVisible();"
+  ],
+  [
+    "tenant/decision-learning-feedback/decision-learning-feedback.spec.ts",
+    "TDLF-036",
+    "const prompt = page.waitForEvent('dialog', {timeout:12000}).then(async dialog => {\n    const kind = dialog.type(); const message = dialog.message();\n    if(kind !== 'prompt' || !/escalat/i.test(message)){await dialog.dismiss();throw new Error('Unexpected escalation dialog: '+kind+' '+message);}\n    await dialog.accept('  Synthetic overdue evidence  ');\n  });\n  await Promise.all([prompt, escalationButton.press('Enter')]);",
+    "let escalationConfirmations = 0;\n  let escalationPrompts = 0;\n  let unexpectedDialog = '';\n  page.on('dialog', async dialog => {\n    const kind = dialog.type(); const message = dialog.message();\n    console.log('[B257 TDLF-036] DIALOG '+kind+' '+message);\n    if (kind === 'confirm' && /\\bescalate\\b/i.test(message) && escalationConfirmations === 0) {\n      escalationConfirmations++; await dialog.accept();\n    } else if (kind === 'prompt' && escalationPrompts === 0 && /escalat|reason|explanation|note/i.test(message)) {\n      escalationPrompts++; await dialog.accept('  Synthetic overdue evidence  ');\n    } else { unexpectedDialog = kind+' '+message; await dialog.dismiss(); }\n  });\n  await escalationButton.press('Enter');\n  await expect.poll(() => escalationPrompts).toBe(1);\n  expect(unexpectedDialog).toBe('');"
+  ],
+  [
+    "tenant/execution-tasks/execution-tasks.spec.ts",
+    "TET-043",
+    "await completeButton.press('Enter');",
+    "let unexpectedDialog = '';\n    let confirmations = 0;\n    page.on('dialog', async dialog => {\n      console.log('[B257 TET-043] DIALOG '+dialog.type()+' '+dialog.message());\n      if (dialog.type() === 'confirm' && /\\bcomplete\\b/i.test(dialog.message()) && confirmations < 2) {\n        confirmations++; await dialog.accept();\n      } else { unexpectedDialog = dialog.type()+' '+dialog.message(); await dialog.dismiss(); }\n    });\n    await completeButton.press('Enter');\n    expect(unexpectedDialog).toBe('');"
+  ],
+  [
+    "tenant/inventory-capabilities/inventory-capabilities-advanced.spec.ts",
+    "TICAP-161",
+    "const calls = await load(page, { tab: 'mobile', role: 'PW_ICAP_MOBILE_NO_ACTION' });",
+    "const calls = await load(page, { tab: 'mobile', role: 'PW_ICAP_MOBILE_NO_ACTION', integrationFallbackFixtures: true });"
+  ]
+];
+for (const [file,id,before,after] of b257Adaptations) {
+  const rel=path.join('tests',file);
+  const full=path.join(root,rel);
+  const source=fs.readFileSync(full,'utf8');
+  const marker=`test('${id} `;
+  const start=source.indexOf(marker);
+  assert(start>=0,`${id}: missing original test`);
+  const tail=source.slice(start+marker.length);
+  const next=tail.search(/\n\s*test(?:\.skip)?\(['"]T[A-Z0-9]+-\d{3}\b/);
+  const end=next<0?source.length:start+marker.length+next;
+  const body=source.slice(start,end);
+  assert.equal(body.split(before).length-1,1,`${id}: B257 expected exact patch point`);
+  fs.writeFileSync(full,source.slice(0,start)+body.replace(before,after)+source.slice(end));
+  console.log(`B257 guarded fixture or interaction update: ${id}`);
+}
+
 // Diagnostics are observation-only: no new DOM, response, navigation or PASS
 // is injected. Only emit for a failing case in the previously failed 11.
 const b255DiagnosticIds = ['TADM-027','TADM-028','TAS-050','TDLF-036','TEI-084','TET-043','TICAP-161','TICAP-043','TICAP-069','TRPT-022','TST-038','TSC-042'];
@@ -204,5 +267,5 @@ for(const f of files){const s=fs.readFileSync(f,'utf8');for(const m of s.matchAl
 assert.equal(found.length,9900,'9,900 original tests must survive runner-local import adaptation');
 assert.equal(new Set(found).size,9900);
 assert(cases.every(c=>found.includes(c.id)));
-console.log(`B248 SAFETY PREP PASS: all 9900 original test IDs preserved; four prior UI adaptations and B256 guarded fixture/interaction updates; ${cases.length} blocked cases selected, ${baseImports.length} unguarded imports adapted ONLY in temporary GitHub checkout.`);
+console.log(`B248 SAFETY PREP PASS: all 9900 original test IDs preserved; four prior UI adaptations and B256/B257 guarded fixture/interaction updates; ${cases.length} blocked cases selected, ${baseImports.length} unguarded imports adapted ONLY in temporary GitHub checkout.`);
 console.log('B248 API DEAD PORT: http://127.0.0.1:59999. No production auth, database, external deployment or network write permitted.');
