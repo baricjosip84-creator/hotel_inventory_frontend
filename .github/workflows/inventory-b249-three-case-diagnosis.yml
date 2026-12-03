@@ -1,0 +1,76 @@
+name: Inventory - B249 3-case UI root cause (no production access)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: inventory-b249-three-case
+  cancel-in-progress: false
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PW_BASE_URL: http://127.0.0.1:5173
+      VITE_API_BASE_URL: http://127.0.0.1:59999
+      PW_TEST_ENVIRONMENT: b248-local
+      PW_B248_SIMULATED_ROLES: 'YES'
+      PW_B249_DIAGNOSTIC: 'YES'
+    steps:
+      - name: Checkout current frontend source
+        uses: actions/checkout@v4
+      - name: Use Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install current frontend dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Install original Playwright suite dependencies
+        working-directory: playwright-inventory
+        run: npm install --no-audit --no-fund
+      - name: Prepare temporary simulated role helpers and verify 9900 originals
+        working-directory: playwright-inventory
+        run: node scripts/b248-prepare-simulation.mjs
+      - name: Add safe diagnostic logging to temporary browser fixture
+        working-directory: playwright-inventory
+        run: node scripts/b249-install-diagnostics.mjs
+      - name: Install Chromium
+        working-directory: playwright-inventory
+        run: npx playwright install --with-deps chromium
+      - name: Start frontend only on GitHub runner
+        run: |
+          nohup ./node_modules/.bin/vite --host 127.0.0.1 --port 5173 --strictPort >/tmp/b249-vite.log 2>&1 &
+          for i in $(seq 1 90); do
+            if curl --fail --silent --output /dev/null http://127.0.0.1:5173/; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/b249-vite.log
+          exit 1
+      - name: Verify the three original tests exist
+        working-directory: playwright-inventory
+        run: |
+          node node_modules/playwright/cli.js test --config=playwright.b248-local.config.ts --grep 'TAPE-013|TADM-021|TUSR-042' --list | tee /tmp/b249-selected-list.txt
+          grep -Eq '^Total: 3 tests' /tmp/b249-selected-list.txt
+      - name: Run only three representative original UI tests (never production)
+        working-directory: playwright-inventory
+        run: |
+          set +e
+          node node_modules/playwright/cli.js test --config=playwright.b248-local.config.ts --grep 'TAPE-013|TADM-021|TUSR-042' --workers=1
+          echo "B249 original-assertion diagnostic exit code: $?"
+          exit 0
+      - name: Upload small diagnostic files
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: B249-3-TEST-ROOT-CAUSE-ONLY
+          if-no-files-found: warn
+          path: |
+            playwright-inventory/b248-browser-ui-results.json
+            playwright-inventory/test-results/**/error-context.md
+            playwright-inventory/test-results/**/test-failed-*.png
+            /tmp/b249-vite.log
+          retention-days: 7
