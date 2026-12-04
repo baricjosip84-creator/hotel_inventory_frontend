@@ -8,6 +8,7 @@ import { useOperationalAttentionItems } from '../../../lib/sidebarAttentionItems
 import { formatLocalizedCurrency, formatLocalizedDate, formatLocalizedDateTime, formatLocalizedNumber } from '../../../i18n/formatters';
 import { InputField, SelectField, TextareaField } from '../EnterpriseInventoryShared';
 import { styles } from '../EnterpriseInventoryStyles';
+import { calculateSupplierInvoiceAmounts } from '../EnterpriseInventoryPayloads';
 import type {
   ProductOption,
   PurchaseOrder,
@@ -68,7 +69,7 @@ export function InvoicesTab({ createSupplierInvoiceMutation, updateSupplierInvoi
 
   const amount = (value: number | string | null | undefined, currency?: string | null) => {
     const parsed = Number(value);
-    return Number.isFinite(parsed) ? formatLocalizedCurrency(parsed, currency || getActiveTenantCurrency(), locale, { maximumFractionDigits: 2 }) : '—';
+    return Number.isFinite(parsed) ? formatLocalizedCurrency(parsed, currency || getActiveTenantCurrency(), locale, { maximumFractionDigits: 4 }) : '—';
   };
   const quantity = (value: number | string | null | undefined) => {
     const parsed = Number(value);
@@ -79,11 +80,13 @@ export function InvoicesTab({ createSupplierInvoiceMutation, updateSupplierInvoi
     return statusLabels[value] ? ui(statusLabels[value]) : value;
   };
 
+  const linkedInvoice = Boolean(supplierInvoiceForm.purchase_order_id || supplierInvoiceForm.shipment_id);
+  const { subtotal, tax, total } = calculateSupplierInvoiceAmounts(supplierInvoiceForm);
   const selectedProductIds = supplierInvoiceForm.items.map((line) => line.product_id).filter(Boolean);
   const invoiceProductsUnique = new Set(selectedProductIds).size === selectedProductIds.length;
   const invoiceLinesValid = supplierInvoiceForm.items.length > 0 && invoiceProductsUnique && supplierInvoiceForm.items.every((line) =>
-    Boolean(line.product_id) && nonNegative(line.quantity, true) && nonNegative(line.unit_cost) && nonNegative(line.expected_quantity) && nonNegative(line.expected_unit_cost));
-  const invoiceHeaderValid = Boolean(supplierInvoiceForm.supplier_id && supplierInvoiceForm.invoice_number.trim() && supplierInvoiceForm.invoice_date && /^[A-Za-z]{3}$/.test(supplierInvoiceForm.currency.trim()) && nonNegative(supplierInvoiceForm.tax_amount));
+    Boolean(line.product_id) && nonNegative(line.quantity, true) && nonNegative(line.unit_cost) && (linkedInvoice || (nonNegative(line.expected_quantity) && nonNegative(line.expected_unit_cost))));
+  const invoiceHeaderValid = Boolean(supplierInvoiceForm.supplier_id && supplierInvoiceForm.invoice_number.trim() && supplierInvoiceForm.invoice_date && /^[A-Za-z]{3}$/.test(supplierInvoiceForm.currency.trim()) && nonNegative(supplierInvoiceForm.tax_amount) && Number.isFinite(total));
   const canSaveInvoice = canWriteInvoices && invoiceHeaderValid && invoiceLinesValid && !invoiceBusy;
 
   const filteredPurchaseOrders = purchaseOrders.filter((po) => !supplierInvoiceForm.supplier_id || po.supplier_id === supplierInvoiceForm.supplier_id);
@@ -92,9 +95,6 @@ export function InvoicesTab({ createSupplierInvoiceMutation, updateSupplierInvoi
     if (supplierInvoiceForm.purchase_order_id && shipment.purchase_order_id !== supplierInvoiceForm.purchase_order_id) return false;
     return true;
   });
-  const subtotal = supplierInvoiceForm.items.reduce((sum, line) => sum + (Number(line.quantity) || 0) * (Number(line.unit_cost) || 0), 0);
-  const tax = Number(supplierInvoiceForm.tax_amount) || 0;
-  const total = subtotal + tax;
 
   const handleSupplierInvoiceSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -103,6 +103,8 @@ export function InvoicesTab({ createSupplierInvoiceMutation, updateSupplierInvoi
     if (editing) updateSupplierInvoiceMutation.mutate({ invoice: editing, form: supplierInvoiceForm, afterSuccess: () => setEditingInvoiceId(null) });
     else createSupplierInvoiceMutation.mutate(supplierInvoiceForm);
   };
+
+  const resetMatchingReferences = (items: SupplierInvoiceLineForm[]) => items.map((line) => ({ ...line, purchase_order_item_id: '', shipment_item_id: '', expected_quantity: '', expected_unit_cost: '' }));
 
   const updateLine = (index: number, patch: Partial<SupplierInvoiceLineForm>) => {
     setSupplierInvoiceForm((current) => ({ ...current, items: current.items.map((line, lineIndex) => lineIndex === index ? { ...line, ...patch } : line) }));
@@ -127,8 +129,8 @@ export function InvoicesTab({ createSupplierInvoiceMutation, updateSupplierInvoi
         shipment_item_id: item.shipment_item_id || '',
         quantity: String(item.quantity ?? ''),
         unit_cost: String(item.unit_cost ?? ''),
-        expected_quantity: item.expected_quantity == null ? '' : String(item.expected_quantity),
-        expected_unit_cost: item.expected_unit_cost == null ? '' : String(item.expected_unit_cost)
+        expected_quantity: invoice.purchase_order_id || invoice.shipment_id || item.expected_quantity == null ? '' : String(item.expected_quantity),
+        expected_unit_cost: invoice.purchase_order_id || invoice.shipment_id || item.expected_unit_cost == null ? '' : String(item.expected_unit_cost)
       })) : [emptyLine()]
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -173,9 +175,9 @@ export function InvoicesTab({ createSupplierInvoiceMutation, updateSupplierInvoi
       >
         <h2 style={styles.cardTitle}>{editingInvoiceId ? ui('Edit supplier invoice draft') : ui('Create supplier invoice draft')}</h2>
         <div style={styles.formGrid}>
-          <SelectField disabled={!canWriteInvoices || invoiceBusy || Boolean(editingInvoiceId)} label={ui('Supplier')} value={supplierInvoiceForm.supplier_id} onChange={(value) => setSupplierInvoiceForm((current) => ({ ...current, supplier_id: value, purchase_order_id: '', shipment_id: '' }))} options={suppliers.map((supplier) => ({ value: supplier.id, label: supplier.name }))} required />
-          <SelectField disabled={!canWriteInvoices || invoiceBusy} label={ui('Purchase order')} value={supplierInvoiceForm.purchase_order_id} onChange={(value) => setSupplierInvoiceForm((current) => ({ ...current, purchase_order_id: value, shipment_id: '' }))} options={filteredPurchaseOrders.map((po) => ({ value: po.id, label: po.po_number || po.id }))} />
-          <SelectField disabled={!canWriteInvoices || invoiceBusy} label={ui('Shipment')} value={supplierInvoiceForm.shipment_id} onChange={(value) => setSupplierInvoiceForm((current) => ({ ...current, shipment_id: value }))} options={filteredShipments.map((shipment) => ({ value: shipment.id, label: `${shipment.linked_purchase_order_number || shipment.po_number || ui('Shipment')} · ${shipment.delivery_date ? formatLocalizedDate(shipment.delivery_date, locale) : '—'}` }))} />
+          <SelectField disabled={!canWriteInvoices || invoiceBusy || Boolean(editingInvoiceId)} label={ui('Supplier')} value={supplierInvoiceForm.supplier_id} onChange={(value) => setSupplierInvoiceForm((current) => ({ ...current, supplier_id: value, purchase_order_id: '', shipment_id: '', items: resetMatchingReferences(current.items) }))} options={suppliers.map((supplier) => ({ value: supplier.id, label: supplier.name }))} required />
+          <SelectField disabled={!canWriteInvoices || invoiceBusy} label={ui('Purchase order')} value={supplierInvoiceForm.purchase_order_id} onChange={(value) => setSupplierInvoiceForm((current) => ({ ...current, purchase_order_id: value, shipment_id: '', items: resetMatchingReferences(current.items) }))} options={filteredPurchaseOrders.map((po) => ({ value: po.id, label: po.po_number || po.id }))} />
+          <SelectField disabled={!canWriteInvoices || invoiceBusy} label={ui('Shipment')} value={supplierInvoiceForm.shipment_id} onChange={(value) => setSupplierInvoiceForm((current) => ({ ...current, shipment_id: value, items: resetMatchingReferences(current.items) }))} options={filteredShipments.map((shipment) => ({ value: shipment.id, label: `${shipment.linked_purchase_order_number || shipment.po_number || ui('Shipment')} · ${shipment.delivery_date ? formatLocalizedDate(shipment.delivery_date, locale) : '—'}` }))} />
           <InputField disabled={!canWriteInvoices || invoiceBusy} label={ui('Invoice number')} value={supplierInvoiceForm.invoice_number} onChange={(value) => setSupplierInvoiceForm((current) => ({ ...current, invoice_number: value }))} required />
           <InputField disabled={!canWriteInvoices || invoiceBusy} label={ui('Invoice date')} type="date" value={supplierInvoiceForm.invoice_date} onChange={(value) => setSupplierInvoiceForm((current) => ({ ...current, invoice_date: value }))} required />
           <InputField disabled={!canWriteInvoices || invoiceBusy} label={ui('Due date')} type="date" value={supplierInvoiceForm.due_date} onChange={(value) => setSupplierInvoiceForm((current) => ({ ...current, due_date: value }))} />
@@ -188,14 +190,17 @@ export function InvoicesTab({ createSupplierInvoiceMutation, updateSupplierInvoi
         <TextareaField disabled={!canWriteInvoices || invoiceBusy} label={ui('Notes')} value={supplierInvoiceForm.notes} onChange={(value) => setSupplierInvoiceForm((current) => ({ ...current, notes: value }))} />
 
         <h3 style={{ marginBottom: 8 }}>{ui('Invoice lines')}</h3>
+        <p style={styles.helper}>{linkedInvoice ? ui('Expected quantities and costs are taken from the linked purchase order and receipt. Missing matching evidence requires approval.') : ui('Manually entered expectations require approval.')}</p>
         {supplierInvoiceForm.items.map((line, index) => (
           <div key={index} style={{ ...styles.metricCard, marginBottom: 10 }}>
             <div style={styles.formGrid}>
               <SelectField disabled={!canWriteInvoices || invoiceBusy} label={ui('Product {number}').replace('{number}', formatLocalizedNumber(index + 1, locale))} value={line.product_id} onChange={(value) => updateLine(index, { product_id: value, purchase_order_item_id: '', shipment_item_id: '' })} options={products.map((product) => ({ value: product.id, label: product.name }))} required />
               <InputField disabled={!canWriteInvoices || invoiceBusy} label={ui('Quantity')} type="number" min="0" value={line.quantity} onChange={(value) => updateLine(index, { quantity: value })} required />
               <InputField disabled={!canWriteInvoices || invoiceBusy} label={ui('Unit cost')} type="number" min="0" value={line.unit_cost} onChange={(value) => updateLine(index, { unit_cost: value })} required />
-              <InputField disabled={!canWriteInvoices || invoiceBusy} label={ui('Expected quantity (optional)')} type="number" min="0" value={line.expected_quantity} onChange={(value) => updateLine(index, { expected_quantity: value })} />
-              <InputField disabled={!canWriteInvoices || invoiceBusy} label={ui('Expected unit cost (optional)')} type="number" min="0" value={line.expected_unit_cost} onChange={(value) => updateLine(index, { expected_unit_cost: value })} />
+              {!linkedInvoice ? <>
+                <InputField disabled={!canWriteInvoices || invoiceBusy} label={ui('Expected quantity (optional)')} type="number" min="0" value={line.expected_quantity} onChange={(value) => updateLine(index, { expected_quantity: value })} />
+                <InputField disabled={!canWriteInvoices || invoiceBusy} label={ui('Expected unit cost (optional)')} type="number" min="0" value={line.expected_unit_cost} onChange={(value) => updateLine(index, { expected_unit_cost: value })} />
+              </> : null}
             </div>
             {supplierInvoiceForm.items.length > 1 ? <button type="button" style={styles.dangerButton} disabled={invoiceBusy} onClick={() => setSupplierInvoiceForm((current) => ({ ...current, items: current.items.filter((_, lineIndex) => lineIndex !== index) }))}>{ui('Remove line')}</button> : null}
           </div>

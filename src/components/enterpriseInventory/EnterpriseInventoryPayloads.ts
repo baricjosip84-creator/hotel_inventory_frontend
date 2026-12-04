@@ -182,21 +182,33 @@ export function buildSupplierCatalogPayload(input: SupplierCatalogForm): Record<
   };
 }
 
+// Match supplierInvoiceService: round every line at four decimal places,
+// sum integer units, then add tax at that same precision.
+export function calculateSupplierInvoiceAmounts(input: SupplierInvoiceForm) {
+  const units = (value: string | number) => Math.round(Number(value || 0) * 10000);
+  const values = input.items.map((item) => [units(item.quantity), units(item.unit_cost)]);
+  const taxUnits = units(input.tax_amount);
+  if (!Number.isSafeInteger(taxUnits) || taxUnits < 0 || values.some((pair) => pair.some((value) => !Number.isSafeInteger(value) || value < 0))) {
+    return { subtotal: NaN, tax: NaN, total: NaN };
+  }
+  const subtotalUnits = values.reduce((sum, [quantity, unitCost]) => sum + (BigInt(quantity) * BigInt(unitCost) + 5000n) / 10000n, 0n);
+  const totalUnits = subtotalUnits + BigInt(taxUnits);
+  if (totalUnits > BigInt(Number.MAX_SAFE_INTEGER)) return { subtotal: NaN, tax: NaN, total: NaN };
+  return { subtotal: Number(subtotalUnits) / 10000, tax: taxUnits / 10000, total: Number(totalUnits) / 10000 };
+}
+
 export function buildSupplierInvoicePayload(input: SupplierInvoiceForm): Record<string, unknown> {
+  const linked = Boolean(input.purchase_order_id || input.shipment_id);
   const items = input.items.map((item) => ({
     product_id: item.product_id,
     purchase_order_item_id: item.purchase_order_item_id || null,
     shipment_item_id: item.shipment_item_id || null,
     quantity: Number(item.quantity || 0),
     unit_cost: Number(item.unit_cost || 0),
-    expected_quantity: item.expected_quantity === '' ? null : Number(item.expected_quantity),
-    expected_unit_cost: item.expected_unit_cost === '' ? null : Number(item.expected_unit_cost)
+    expected_quantity: linked || item.expected_quantity === '' ? null : Number(item.expected_quantity),
+    expected_unit_cost: linked || item.expected_unit_cost === '' ? null : Number(item.expected_unit_cost)
   }));
-  const subtotalAmount = items.reduce(
-    (sum, item) => sum + Number(item.quantity) * Number(item.unit_cost),
-    0
-  );
-  const taxAmount = Number(input.tax_amount || 0);
+  const amounts = calculateSupplierInvoiceAmounts(input);
 
   return {
     supplier_id: input.supplier_id,
@@ -206,9 +218,9 @@ export function buildSupplierInvoicePayload(input: SupplierInvoiceForm): Record<
     invoice_date: input.invoice_date,
     due_date: input.due_date || null,
     currency: input.currency.trim().toUpperCase() || getActiveTenantCurrency(),
-    subtotal_amount: Number(subtotalAmount.toFixed(4)),
-    tax_amount: Number(taxAmount.toFixed(4)),
-    total_amount: Number((subtotalAmount + taxAmount).toFixed(4)),
+    subtotal_amount: amounts.subtotal,
+    tax_amount: amounts.tax,
+    total_amount: amounts.total,
     notes: input.notes.trim() || null,
     items
   };

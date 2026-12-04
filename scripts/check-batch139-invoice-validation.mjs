@@ -60,4 +60,21 @@ check('nonNegative empty optional returns true',()=>assert.equal(nonNegative('')
 check('nonNegative empty required returns false',()=>assert.equal(nonNegative('',true),false));
 check('nonNegative required zero returns false',()=>assert.equal(nonNegative('0',true),false));
 check('nonNegative required positive returns true',()=>assert.equal(nonNegative('1',true),true));
+
+const payloadSource=readFileSync(path.join(root,'src/components/enterpriseInventory/EnterpriseInventoryPayloads.ts'),'utf8');
+const payloadJs=ts.transpileModule(payloadSource,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+const payloadModule={exports:{}};
+new Function('require','exports','module',payloadJs)((name)=>{
+  if(name.includes('tenantCurrency')) return {getActiveTenantCurrency:()=> 'EUR'};
+  if(name.includes('serialNumbers')) return {};
+  throw Error('Unexpected dependency '+name);
+},payloadModule.exports,payloadModule);
+const {calculateSupplierInvoiceAmounts,buildSupplierInvoicePayload}=payloadModule.exports;
+const invoiceForm={supplier_id:'supplier',purchase_order_id:'',shipment_id:'',invoice_number:'ROUND',invoice_date:'2026-12-04',due_date:'',currency:'EUR',tax_amount:'0.1234',notes:'',items:Array.from({length:10},(_,i)=>({product_id:'p'+i,purchase_order_item_id:'',shipment_item_id:'',quantity:'0.1234',unit_cost:'1.2345',expected_quantity:'',expected_unit_cost:''}))};
+check('C03 display uses shared four-decimal totals',()=>{assert.match(source,/calculateSupplierInvoiceAmounts\(supplierInvoiceForm\)/);assert.deepEqual(calculateSupplierInvoiceAmounts(invoiceForm),{subtotal:1.523,tax:0.1234,total:1.6464})});
+check('C03 payload agrees with line-rounded preview and tax',()=>{const p=buildSupplierInvoicePayload(invoiceForm);assert.equal(p.subtotal_amount,1.523);assert.equal(p.tax_amount,0.1234);assert.equal(p.total_amount,1.6464)});
+check('C03 linked manual fields excluded, standalone manual fields preserved',()=>{const input={...invoiceForm,items:[{...invoiceForm.items[0],expected_quantity:'2',expected_unit_cost:'9'}]};let p=buildSupplierInvoicePayload({...input,purchase_order_id:'po'});assert.equal(p.items[0].expected_quantity,null);assert.equal(p.items[0].expected_unit_cost,null);p=buildSupplierInvoicePayload({...input,shipment_id:'receipt'});assert.equal(p.items[0].expected_quantity,null);p=buildSupplierInvoicePayload(input);assert.equal(p.items[0].expected_quantity,2);assert.equal(p.items[0].expected_unit_cost,9)});
+check('C03 smallest half-up line',()=>assert.equal(calculateSupplierInvoiceAmounts({...invoiceForm,tax_amount:'0',items:[{...invoiceForm.items[0],quantity:'0.0001',unit_cost:'0.5'}]}).subtotal,0.0001));
+check('C03 unsafe amount blocks save',()=>assert(Number.isNaN(calculateSupplierInvoiceAmounts({...invoiceForm,items:[{...invoiceForm.items[0],quantity:'1e20'}]}).total)));
+check('C03 source matching guidance has Croatian and other locales',()=>{assert(translations.includes('Očekivane količine i troškovi preuzimaju se'));assert(translations.includes('Ručno unesene očekivane vrijednosti zahtijevaju odobrenje'))});
 console.log(`BATCH139 FOCUSED: ${checks}/${checks} PASS`);
