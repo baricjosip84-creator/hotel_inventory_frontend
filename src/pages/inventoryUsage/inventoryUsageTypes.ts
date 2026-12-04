@@ -648,6 +648,7 @@ export type InventoryUsageTemplateReadiness = {
     ready_count?: number | string | null;
     missing_stock_row_count?: number | string | null;
     insufficient_stock_count?: number | string | null;
+    serial_issue_required_count?: number | string | null;
     stock_lot_desync_count?: number | string | null;
     insufficient_usable_lot_stock_count?: number | string | null;
     reserved_stock_count?: number | string | null;
@@ -702,6 +703,7 @@ export type InventoryUsageScheduledTemplateRow = {
   line_count?: number | string | null;
   missing_stock_row_count?: number | string | null;
   insufficient_stock_count?: number | string | null;
+  serial_issue_required_count?: number | string | null;
   stock_lot_desync_count?: number | string | null;
   insufficient_usable_lot_stock_count?: number | string | null;
   reserved_stock_count?: number | string | null;

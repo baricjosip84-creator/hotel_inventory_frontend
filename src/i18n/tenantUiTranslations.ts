@@ -2,6 +2,10 @@ import type { AppLocale } from './config';
 export type TenantUiCatalog = Record<string, string>;
 type TranslationRow = readonly [string, string, string, string, string];
 const rows: readonly TranslationRow[] = [
+  ["Reviewed opening stock", "Geprüfter Anfangsbestand", "Existencias iniciales revisadas", "Stock initial vérifié", "Pregledano početno stanje"],
+  ["Serial-tracked products must use serial-aware receiving; this CSV cannot register serial identities.", "Für seriennummerngeführte Produkte ist der Wareneingang mit Seriennummern erforderlich; diese CSV kann keine Seriennummern registrieren.", "Los productos con seguimiento de serie deben recibirse con números de serie; este CSV no puede registrarlos.", "Les produits suivis par numéro de série doivent être réceptionnés avec leurs numéros de série ; ce CSV ne peut pas les enregistrer.", "Proizvodi sa serijskim brojevima moraju se zaprimati postupkom koji podržava serijske brojeve; ovaj CSV ih ne može evidentirati."],
+  ["Serial-number evidence required; use the serial-aware issue workflow.", "Seriennummernnachweis erforderlich; verwenden Sie den Ablauf zur seriennummerngestützten Ausgabe.", "Se requieren números de serie; utilice el flujo de salida con números de serie.", "Les numéros de série sont requis ; utilisez le processus de sortie avec numéros de série.", "Potrebni su serijski brojevi; koristite postupak izdavanja sa serijskim brojevima."],
+  ["Readiness not verified", "Bereitschaft nicht geprüft", "Disponibilidad no verificada", "Disponibilité non vérifiée", "Spremnost nije provjerena"],
   // Full requisition activity metadata label coverage.
   ["Minimum approval note length", "Mindestlänge der Genehmigungsnotiz", "Longitud mínima de la nota de aprobación", "Longueur minimale de la note d’approbation", "Najmanja duljina bilješke odobrenja"],
   ["Minimum threshold note length", "Mindestlänge der Schwellenwertnotiz", "Longitud mínima de la nota de umbral", "Longueur minimale de la note de seuil", "Najmanja duljina bilješke praga"],

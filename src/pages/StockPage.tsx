@@ -1591,7 +1591,7 @@ export default function StockPage() {
         <InventoryCsvImportPanel
           importType="opening_stock"
           title={ui("Opening Stock Import")}
-          description={ui("Use this only when onboarding a product/location with no prior stock history. Each row becomes an auditable opening-stock movement and lot balance; it is not a bulk adjustment tool.")}
+          description={`${ui("Use this only when onboarding a product/location with no prior stock history. Each row becomes an auditable opening-stock movement and lot balance; it is not a bulk adjustment tool.")} ${ui("Serial-tracked products must use serial-aware receiving; this CSV cannot register serial identities.")}`}
           templateColumns={['product_sku', 'product_name', 'storage_location', 'quantity', 'lot_number', 'batch_number', 'expiry_date', 'manufactured_at', 'unit_cost']}
           templateExample={{ product_sku: 'BEV-COFFEE-001', product_name: '', storage_location: 'Main Warehouse', quantity: '25', lot_number: 'LOT-001', batch_number: '', expiry_date: '2027-12-31', manufactured_at: '2026-08-01', unit_cost: '18.50' }}
           canImport={canAdjust}

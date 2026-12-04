@@ -251,6 +251,20 @@ export function InventoryCsvImportPanel({
         </div>
       ) : null}
 
+      {importType === 'opening_stock' && batch?.status === 'validated' ? (
+        <div style={{ ...tableWrapper, maxHeight: 320, overflowY: 'auto' }}>
+          <strong>{ui('Reviewed opening stock')}</strong>
+          <table style={table}>
+            <thead><tr>{['CSV row', 'SKU', 'Product', 'Storage location', 'Quantity', 'Base unit', 'Lot number', 'Batch number', 'Expiry date'].map(label => <th key={label} style={cell}>{ui(label)}</th>)}</tr></thead>
+            <tbody>{batch.normalized_rows.map((reviewed, index) => (
+              <tr key={String(reviewed.row_number ?? index)}>
+                {['row_number', 'product_sku', 'product_name', 'storage_location', 'quantity', 'product_unit', 'lot_number', 'batch_number', 'expiry_date'].map(field => <td key={field} style={cell}>{String(reviewed[field] ?? '-')}</td>)}
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      ) : null}
+
       {validationErrors.length ? (
         <div style={tableWrapper}>
           <table style={table}>

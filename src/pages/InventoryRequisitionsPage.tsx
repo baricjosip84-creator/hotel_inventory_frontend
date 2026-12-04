@@ -4012,7 +4012,7 @@ export default function InventoryRequisitionsPage() {
                               setFulfillmentSerialNumbers((current) => ({ ...current, [item.id]: '' }));
                             }}
                           />
-                          {serialTrackingEnabled && !fulfillAllRemaining && fulfillmentQuantity > 0 && (
+                          {selected.target_storage_location_id && serialTrackingEnabled && !fulfillAllRemaining && fulfillmentQuantity > 0 && (
                             <div style={{ marginTop: 8 }}>
                               <label style={styles.muted}>{ui('Serial numbers')} ({formatNumber(selectedSerialNumbers.length)}/{formatNumber(requiredSerialCount)})</label>
                               <textarea

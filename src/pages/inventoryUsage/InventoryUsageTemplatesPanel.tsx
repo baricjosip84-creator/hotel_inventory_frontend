@@ -342,7 +342,8 @@ export function InventoryUsageTemplatesPanel({
             <div style={styles.templateList}>
               {templates.map((template) => {
                 const readiness = templateReadinessById[template.id];
-                const canRecord = readiness?.summary?.can_record !== false;
+                const canRecord = readiness?.summary?.can_record === true;
+                const serialRequiredCount = toNumber(readiness?.summary?.serial_issue_required_count);
                 const reservedStockCount = toNumber(readiness?.summary?.reserved_stock_count);
                 const stockLotDesyncCount = toNumber(readiness?.summary?.stock_lot_desync_count);
                 const insufficientUsableLotStockCount = toNumber(readiness?.summary?.insufficient_usable_lot_stock_count);
@@ -350,7 +351,7 @@ export function InventoryUsageTemplatesPanel({
                   + toNumber(readiness?.summary?.insufficient_stock_count)
                   + stockLotDesyncCount
                   + insufficientUsableLotStockCount
-                  + reservedStockCount;
+                  + reservedStockCount + serialRequiredCount;
                 const warningCount = toNumber(readiness?.summary?.below_minimum_after_use_count);
                 const evidenceAcknowledgementCount = toNumber(readiness?.summary?.evidence_acknowledgement_required_count);
                 const itemCount = template.items?.length || 0;
@@ -369,9 +370,10 @@ export function InventoryUsageTemplatesPanel({
                       </small>
                       <div style={styles.templateMetrics}>
                         <span style={canRecord ? styles.successPill : styles.dangerPill}>
-                          {canRecord ? ui('Stock-ready') : ui('Blocked by stock')}
+                          {!readiness ? ui('Readiness not verified') : canRecord ? ui('Stock-ready') : ui('Blocked')}
                         </span>
                         {blockedCount > 0 ? <span style={styles.dangerPill}>{formatLocalizedNumber(blockedCount, locale)} {ui('blocked lines')}</span> : null}
+                        {serialRequiredCount > 0 ? <span style={styles.dangerPill}>{ui('Serial-number evidence required; use the serial-aware issue workflow.')}</span> : null}
                         {stockLotDesyncCount > 0 ? <span style={styles.dangerPill}>{formatLocalizedNumber(stockLotDesyncCount, locale)} {ui('Stock / lot mismatch')}</span> : null}
                         {insufficientUsableLotStockCount > 0 ? <span style={styles.dangerPill}>{formatLocalizedNumber(insufficientUsableLotStockCount, locale)} {ui('Not enough usable lot stock')}</span> : null}
                         {reservedStockCount > 0 ? <span style={styles.dangerPill}>{formatLocalizedNumber(reservedStockCount, locale)} {ui('use reserved stock')}</span> : null}

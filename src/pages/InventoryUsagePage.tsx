@@ -746,6 +746,7 @@ export default function InventoryUsagePage() {
 
   const handleRecordTemplate = (template: InventoryUsageTemplate) => {
     const readiness = templateReadinessQuery.data?.[template.id];
+    if (readiness?.summary?.can_record !== true) return;
     const evidenceAcknowledgementRequired =
       Number(readiness?.summary?.evidence_acknowledgement_required_count || 0) > 0;
     const templateLineCount = template.items?.length || 0;

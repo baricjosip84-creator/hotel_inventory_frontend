@@ -10,6 +10,7 @@ import type { InventoryUsageBulkLine, InventoryUsageBulkReadinessResponse, Inven
 import { showTenantActionError, showTenantActionSuccess } from '../../lib/actionFeedback';
 
 const formatBulkReadinessReason = (reason: string, ui: (text: string) => string): string => {
+  if (reason === 'serial_issue_workflow_unsupported') return ui('Serial-number evidence required; use the serial-aware issue workflow.');
   switch (reason) {
     case 'reserved_stock':
       return ui('Reserved stock is protected');
