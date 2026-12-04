@@ -254,10 +254,15 @@ test('LIVE-AUTH-TENANT-001: login then read Dashboard, Products and Stock', asyn
     await expect(alerts.getByRole('heading', { name: 'Filter the alert queue', exact: true })).toBeVisible();
     const form = alerts.locator('form').first();
     const search = form.getByPlaceholder('Message, type, or product', { exact: true });
-    const severity = form.getByLabel('Severity', { exact: true });
+    // The wrapping label includes option text in Playwright's getByLabel lookup.
+    // Identify the actual severity select by its unique, language-independent option value.
+    const severity = form.locator('select').filter({ has: page.locator('option[value="critical"]') });
     const token = 'pw-no-alert-match-zz987654321';
     await expect(search).toBeVisible();
-    await severity.selectOption('critical');
+    await expect(severity).toHaveCount(1);
+    await expect(severity).toBeVisible();
+    await expect(severity).toBeEnabled();
+    await severity.selectOption('critical', { timeout: 20_000 });
     await search.fill(token);
     await form.getByRole('button', { name: 'Apply filters', exact: true }).click();
     await expect.poll(() => new URL(page.url()).searchParams.get('severity')).toBe('critical');
