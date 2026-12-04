@@ -58,6 +58,7 @@ type EvidenceItem = {
   external_url_present?: boolean;
   sla_reference_present?: boolean;
   reviewed_at?: string | null;
+  effective_at?: string | null;
   expires_at?: string | null;
   due_at?: string | null;
   review_due_at?: string | null;
@@ -125,7 +126,7 @@ function sourceForItem(item: EvidenceItem): SourceKey {
 function itemDetail(item: EvidenceItem) {
   switch (item.type) {
     case 'legal_document':
-      return `${item.external_url_present ? 'Reference recorded' : 'No external reference'} · reviewed ${dateOnly(item.reviewed_at)} · expires ${dateOnly(item.expires_at)}`;
+      return `${item.external_url_present ? 'Reference recorded' : 'No external reference'} · reviewed ${dateOnly(item.reviewed_at)} · effective ${dateOnly(item.effective_at)} · expires ${dateOnly(item.expires_at)}`;
     case 'privacy_request':
       return `${pretty(item.request_type)} · ${pretty(item.priority)} priority · due ${dateOnly(item.due_at)} · ${item.requester_email_present ? 'requester email recorded' : 'requester email not recorded'}`;
     case 'access_review':

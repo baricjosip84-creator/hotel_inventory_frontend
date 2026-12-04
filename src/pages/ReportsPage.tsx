@@ -42,6 +42,8 @@ type ReportTab =
 type ExportFormat = 'csv' | 'pdf';
 
 type DateRangeFilters = { from: string; to: string };
+type CurrentLocationMatch = 'exact' | 'contains';
+type CurrentLocationFilters = { location: string; location_match: CurrentLocationMatch };
 type TextFilters = { category: string; product: string; location: string; supplier: string };
 
 const MAX_REPORT_FILTER_LENGTH = 120;
@@ -77,8 +79,8 @@ const REQUISITION_STATUS_OPTIONS = [
 ] as const;
 
 
-const DEFAULT_INVENTORY_FILTERS = { category: '', location: '' };
-const DEFAULT_STOCK_FILTERS = { category: '', location: '' };
+const DEFAULT_INVENTORY_FILTERS = { category: '', location: '', location_match: 'exact' as CurrentLocationMatch };
+const DEFAULT_STOCK_FILTERS = { category: '', location: '', location_match: 'exact' as CurrentLocationMatch };
 const DEFAULT_MOVEMENT_FILTERS = { from: '', to: '', category: '', product: '', limit: 50 };
 const DEFAULT_LEDGER_FILTERS = { from: '', to: '', product: '', location: '', movement_type: '', limit: 100 };
 const DEFAULT_VARIANCE_FILTERS = { from: '', to: '', product: '', location: '', limit: 100 };
@@ -91,7 +93,7 @@ const DEFAULT_LOW_STOCK_FILTERS = { category: '', supplier: '', location: '', sc
 const DEFAULT_SLOW_FILTERS = { days: 90, category: '', product: '', limit: 100 };
 const DEFAULT_USAGE_FILTERS = { days: 30, from: '', to: '', category: '', product: '', location: '' };
 const DEFAULT_SUPPLIER_FILTERS = { from: '', to: '', supplier: '', limit: 100 };
-const DEFAULT_EXPIRY_FILTERS = { days: 90, category: '', location: '' };
+const DEFAULT_EXPIRY_FILTERS = { days: 90, category: '', location: '', location_match: 'exact' as CurrentLocationMatch };
 
 const MOVEMENT_TYPE_OPTIONS = [
   ['', 'All movement types'],
@@ -669,10 +671,10 @@ type ForecastRow = {
   avg_daily_usage: number | string;
 };
 
-async function fetchInventoryValuation(filters: Pick<TextFilters, 'category' | 'location'> = { category: '', location: '' }): Promise<InventoryValuationReport> {
+async function fetchInventoryValuation(filters: Pick<TextFilters, 'category' | 'location'> & Partial<Pick<CurrentLocationFilters, 'location_match'>> = { category: '', location: '' }): Promise<InventoryValuationReport> {
   return apiRequest<InventoryValuationReport>(`/reports/inventory-valuation${buildQueryString(filters)}`);
 }
-async function fetchStockByLocation(filters: Pick<TextFilters, 'category' | 'location'>): Promise<StockByLocationRow[]> {
+async function fetchStockByLocation(filters: Pick<TextFilters, 'category' | 'location'> & Partial<Pick<CurrentLocationFilters, 'location_match'>>): Promise<StockByLocationRow[]> {
   return apiRequest<StockByLocationRow[]>(`/reports/stock-by-location${buildQueryString(filters)}`);
 }
 async function fetchProductMovements(filters: DateRangeFilters & Pick<TextFilters, 'category' | 'product'> & { limit: number }): Promise<ProductMovementRow[]> {
@@ -714,7 +716,7 @@ async function fetchUsageSummary(filters: DateRangeFilters & Pick<TextFilters, '
 async function fetchSupplierPerformance(filters: DateRangeFilters & Pick<TextFilters, 'supplier'> & { limit: number }): Promise<SupplierPerformanceRow[]> {
   return apiRequest<SupplierPerformanceRow[]>(`/reports/supplier-performance${buildQueryString(filters)}`);
 }
-async function fetchExpiryRisk(filters: Pick<TextFilters, 'category' | 'location'> & { days: number }): Promise<ExpiryRiskRow[]> {
+async function fetchExpiryRisk(filters: Pick<TextFilters, 'category' | 'location'> & Partial<Pick<CurrentLocationFilters, 'location_match'>> & { days: number }): Promise<ExpiryRiskRow[]> {
   return apiRequest<ExpiryRiskRow[]>(`/reports/expiry-risk${buildQueryString(filters)}`);
 }
 async function fetchForecast(): Promise<ForecastRow[]> {
@@ -786,6 +788,34 @@ function ChoiceFilterField({ label, value, placeholder, options, onChange, disab
     <ReportPicker label={label} value={value} disabled={disabled} onChange={onChange}
       options={[["", placeholder], ...options.map((option): [string, string] => [option, option])]}
       compact={compact} />
+  );
+}
+
+// Current-location reports distinguish an exact dropdown choice from literal manual search.
+function CurrentLocationFilterField({ label, value, mode, placeholder, options, onChange, disabled }: {
+  label: string;
+  value: string;
+  mode: CurrentLocationMatch;
+  placeholder: string;
+  options: string[];
+  onChange: (value: string, mode: CurrentLocationMatch) => void;
+  disabled: boolean;
+}) {
+  const { ui } = useAppTranslation();
+  const manualValue = '__current_location_search__';
+  const manual = mode === 'contains';
+  const choices = value && !manual && !options.includes(value) ? [...options, value] : options;
+  return (
+    <div className="reports-filter-stack">
+      <ReportPicker label={label} value={manual ? manualValue : value ? `location:${value}` : ''} disabled={disabled}
+        options={[["", placeholder], ...choices.map((option): [string, string] => [`location:${option}`, option]),
+          [manualValue, ui('Enter a historical location or search term')]]}
+        onChange={(next) => next === manualValue ? onChange('', 'contains') : onChange(next ? next.slice('location:'.length) : '', 'exact')} />
+      {manual ? <input type="text" className="reports-filter-manual" value={value}
+        maxLength={MAX_REPORT_FILTER_LENGTH} aria-label={ui('Enter a historical location or search term')}
+        placeholder={ui('Enter a historical location or search term')} disabled={disabled}
+        onChange={(event) => onChange(event.target.value, 'contains')} /> : null}
+    </div>
   );
 }
 
@@ -1301,6 +1331,11 @@ export default function ReportsPage() {
     setter((previous) => ({ ...previous, [key]: value }));
   };
 
+  const updateCurrentLocation = <T extends CurrentLocationFilters>(setter: (value: T | ((previous: T) => T)) => void, location: string, location_match: CurrentLocationMatch) => {
+    clearDownloadStatus();
+    setter((previous) => ({ ...previous, location, location_match }));
+  };
+
   if (anyForbidden) {
     return (
       <section className="app-warning-state reports-access-state">
@@ -1422,7 +1457,7 @@ export default function ReportsPage() {
           filters={
             <>
               <ChoiceFilterField label={ui("Category")} value={inventoryFilters.category} placeholder={ui("All categories")} options={filterOptions.categories} disabled={isExporting} onChange={(value) => updateAndClear(setInventoryFilters, 'category', value)} />
-              <ChoiceFilterField label={ui("Location")} value={inventoryFilters.location} placeholder={ui("All locations")} options={filterOptions.current_locations ?? filterOptions.locations} disabled={isExporting} onChange={(value) => updateAndClear(setInventoryFilters, 'location', value)} />
+              <CurrentLocationFilterField label={ui("Location")} value={inventoryFilters.location} mode={inventoryFilters.location_match} placeholder={ui("All locations")} options={filterOptions.current_locations ?? filterOptions.locations} disabled={isExporting} onChange={(value, mode) => updateCurrentLocation(setInventoryFilters, value, mode)} />
               <div className="reports-filter-note">{ui("Filters apply to the on-screen report and PDF/CSV exports.")}</div>
             </>
           }
@@ -1451,7 +1486,7 @@ export default function ReportsPage() {
           filters={
             <>
               <ChoiceFilterField label={ui("Category")} value={stockFilters.category} placeholder={ui("All categories")} options={filterOptions.categories} disabled={isExporting} onChange={(value) => updateAndClear(setStockFilters, 'category', value)} />
-              <ChoiceFilterField label={ui("Location")} value={stockFilters.location} placeholder={ui("All locations")} options={filterOptions.current_locations ?? filterOptions.locations} disabled={isExporting} onChange={(value) => updateAndClear(setStockFilters, 'location', value)} />
+              <CurrentLocationFilterField label={ui("Location")} value={stockFilters.location} mode={stockFilters.location_match} placeholder={ui("All locations")} options={filterOptions.current_locations ?? filterOptions.locations} disabled={isExporting} onChange={(value, mode) => updateCurrentLocation(setStockFilters, value, mode)} />
             </>
           }
         >
@@ -1825,7 +1860,7 @@ export default function ReportsPage() {
             <>
               <ReportPicker label={ui("Expiry horizon")} value={String(expiryFilters.days)} onChange={(nextValue) => updateAndClear(setExpiryFilters, 'days', Number(nextValue))} disabled={isExporting} options={EXPIRY_HORIZON_OPTIONS.map((n): [string, string] => [String(n), ui('Next {days} days').replace('{days}', formatNumber(n, locale, 0))])} />
               <ChoiceFilterField label={ui("Category")} value={expiryFilters.category} placeholder={ui("All categories")} options={filterOptions.categories} disabled={isExporting} onChange={(value) => updateAndClear(setExpiryFilters, 'category', value)} />
-              <ChoiceFilterField label={ui("Location")} value={expiryFilters.location} placeholder={ui("Any location")} options={filterOptions.current_locations ?? filterOptions.locations} disabled={isExporting} onChange={(value) => updateAndClear(setExpiryFilters, 'location', value)} />
+              <CurrentLocationFilterField label={ui("Location")} value={expiryFilters.location} mode={expiryFilters.location_match} placeholder={ui("Any location")} options={filterOptions.current_locations ?? filterOptions.locations} disabled={isExporting} onChange={(value, mode) => updateCurrentLocation(setExpiryFilters, value, mode)} />
               <div className="reports-filter-note">{ui("Already expired positive-balance lots are always included.")}</div>
             </>
           }
