@@ -109,6 +109,12 @@ const requiredLayoutSignals = [
 
 const failures = [];
 
+// CR-029: hidden mobile navigation must be inert and visually hidden;
+// the toggle exposes the same drawer identity and current expanded state.
+for (const signal of ['id="tenant-navigation-drawer"', 'aria-controls="tenant-navigation-drawer"', 'aria-expanded={mobileNavOpen}', 'inert={isMobile && !mobileNavOpen}', 'aria-hidden={isMobile && !mobileNavOpen ? true : undefined}', "visibility: 'hidden'", "mobileNavOpen ? 'common.closeNavigation' : 'common.openNavigation'"]) {
+  if (!layout.includes(signal)) failures.push(`Mobile drawer accessibility contract missing: ${signal}`);
+}
+
 for (const exportName of requiredShellExports) {
   if (!registry.includes(exportName)) {
     failures.push(`navigationRegistry.ts is missing commercial shell export/signal: ${exportName}`);

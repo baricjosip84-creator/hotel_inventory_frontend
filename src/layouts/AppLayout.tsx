@@ -851,6 +851,9 @@ export default function AppLayout() {
       ) : null}
 
       <aside
+        id="tenant-navigation-drawer"
+        aria-hidden={isMobile && !mobileNavOpen ? true : undefined}
+        inert={isMobile && !mobileNavOpen}
         style={{
           ...styles.sidebar,
           ...(isMobile ? styles.sidebarMobile : styles.sidebarDesktop),
@@ -971,7 +974,9 @@ export default function AppLayout() {
             {isMobile ? (
               <button
                 type="button"
-                aria-label={t('common.openNavigation')}
+                aria-label={t(mobileNavOpen ? 'common.closeNavigation' : 'common.openNavigation')}
+                aria-expanded={mobileNavOpen}
+                aria-controls="tenant-navigation-drawer"
                 style={styles.menuButton}
                 onClick={() => setMobileNavOpen((current) => !current)}
               >
@@ -1262,7 +1267,8 @@ const styles: Record<string, CSSProperties> = {
     transform: 'translateX(0)'
   },
   sidebarMobileClosed: {
-    transform: 'translateX(-100%)'
+    transform: 'translateX(-100%)',
+    visibility: 'hidden'
   },
   mobileOverlay: {
     position: 'fixed',
