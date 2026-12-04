@@ -120,6 +120,7 @@ type OfflineOperation = {
   created_at: string;
   last_error?: string | null;
   failure_count?: number;
+  confirmed_failed?: boolean;
 };
 
 type MobileSyncResponse = {
@@ -351,7 +352,7 @@ function dueCopy(task: MobileExecutionTask, locale: AppLocale, ui: (englishText:
 }
 
 function effectiveAssignmentState(task: MobileExecutionTask, pending: OfflineOperation[]): 'mine' | 'unassigned' | 'other' {
-  if (pending.some((operation) => operation.task_id === task.id && operation.action === 'take')) return 'mine';
+  if (pending.some((operation) => operation.task_id === task.id && operation.action === 'take' && !operation.confirmed_failed)) return 'mine';
   return task.assignment_state || (!task.assigned_to ? 'unassigned' : 'other');
 }
 
@@ -508,26 +509,69 @@ export default function MobileExecutionPage() {
   const showingTo = page * PAGE_SIZE + tasks.length;
   const usingOfflineSnapshot = !mobileExecutionQuery.data && Boolean(response);
 
-  const replayPending = async () => {
-    if (!online || syncing || pending.length === 0 || !canRunAnyMobileAction) return;
+  useEffect(() => {
+    if (mobileExecutionQuery.data && page > 0 && !mobileExecutionQuery.data.tasks?.length) {
+      const lastPage = Math.max(0, Math.ceil(total / PAGE_SIZE) - 1);
+      if (lastPage < page) updateQueuePage(lastPage);
+    }
+  }, [mobileExecutionQuery.data, page, total]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const replayPending = async (retryConfirmed = false) => {
+    if (!online || syncing || busyTaskId || pending.length === 0 || !canRunAnyMobileAction) return;
     setSyncing(true); setActionError(null); setMessage(null); setEvidenceMessage(null);
-    const queued = [...pending];
-    const remaining: OfflineOperation[] = [];
-    let applied = 0;
-    let firstFailure: string | null = null;
     try {
+      let queued = [...pending];
+      // Only a definitive failed server row authorizes a fresh idempotency key.
+      // Persist replacement keys BEFORE network I/O; an uncertain response must
+      // always replay the same key. Automatic reconnect never retries a known failure.
+      if (retryConfirmed && queued.some((operation) => operation.confirmed_failed)) {
+        const approved = window.confirm(ui('Review the current task state before retrying failed actions. Continue?'));
+        if (approved) {
+          const refreshed = await mobileExecutionQuery.refetch();
+          if (refreshed.isError) {
+            setActionError(ui('Unable to load the mobile execution queue.'));
+            setSyncing(false);
+            return;
+          }
+          if (queued.some(operation => operation.confirmed_failed && operation.operation_id.length > 198)) {
+            setActionError(ui('Retry limit reached. Review the task and remove the failed queued action.'));
+            return;
+          }
+          const revised = queued.map((operation) => operation.confirmed_failed
+            ? { ...operation, operation_id: `${operation.operation_id}:r`, confirmed_failed: false, last_error: null }
+            : operation);
+          if (!storageKeys || !writeStored(storageKeys.pending, revised)) {
+            setStorageAvailable(false);
+            setActionError(ui('Retry requires available local storage.'));
+            setSyncing(false);
+            return;
+          }
+          setPending(revised);
+          queued = revised;
+        }
+      }
+      const remaining: OfflineOperation[] = [];
+      let applied = 0;
+      let firstFailure: string | null = null;
       for (let index = 0; index < queued.length; index += 1) {
         const operation = queued[index];
+        if (operation.confirmed_failed) {
+          firstFailure ||= operation.last_error || ui('The queued action could not be applied.');
+          remaining.push(operation);
+          continue;
+        }
+        if (remaining.some(item => item.task_id === operation.task_id)) { remaining.push(operation); continue; }
         try {
           const result = await apiRequest<MobileSyncResponse>('/inventory-capabilities/mobile-sync', {
-            method: 'POST', body: JSON.stringify({ device_id: getDeviceId(), request_id: operation.operation_id, operations: [operation] }),
+            method: 'POST', body: JSON.stringify({ device_id: getDeviceId(), request_id: operation.operation_id, operations: [{ operation_id: operation.operation_id, task_id: operation.task_id, action: operation.action, note: operation.note }] }),
             skipMutationFeedback: true // Row-level status, not HTTP success, determines sync outcome.
           });
           const row = result.results?.[0];
+          if (row?.operation_id !== operation.operation_id || row.task_id !== operation.task_id || row.action !== operation.action) throw new Error('Mobile synchronization response did not confirm whether the action was applied.');
           if (row?.status === 'applied') { applied += 1; continue; }
           const errorMessage = row?.error || ui('The queued action could not be applied.');
           firstFailure ||= errorMessage;
-          remaining.push({ ...operation, last_error: errorMessage, failure_count: (operation.failure_count || 0) + 1 });
+          remaining.push({ ...operation, confirmed_failed: row?.status === 'failed', last_error: errorMessage, failure_count: (operation.failure_count || 0) + 1 });
         } catch (error) {
           const errorMessage = error instanceof Error ? error.message : ui('The queued action could not be applied.');
           firstFailure ||= errorMessage;
@@ -549,7 +593,7 @@ export default function MobileExecutionPage() {
   useEffect(() => { if (online && pending.length > 0 && canRunAnyMobileAction) void replayPending(); }, [online]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const runAction = async (task: MobileExecutionTask, action: MobileAction, note?: string) => {
-    if (!task.id || !canRunAction(action)) return;
+    if (syncing || !task.id || !canRunAction(action)) return;
     const normalizedNote = note?.trim() || undefined;
     if (action === 'block' && !normalizedNote) { setActionError(ui('Enter a reason before blocking this task.')); return; }
     const operation: OfflineOperation = { operation_id: makeId('op'), task_id: task.id, task_label: task.title || null, action, note: normalizedNote, created_at: new Date().toISOString() };
@@ -565,10 +609,11 @@ export default function MobileExecutionPage() {
     setBusyTaskId(task.id);
     try {
       const result = await apiRequest<MobileSyncResponse>('/inventory-capabilities/mobile-sync', {
-        method: 'POST', body: JSON.stringify({ device_id: getDeviceId(), request_id: operation.operation_id, operations: [operation] }),
+        method: 'POST', body: JSON.stringify({ device_id: getDeviceId(), request_id: operation.operation_id, operations: [{ operation_id: operation.operation_id, task_id: operation.task_id, action: operation.action, note: operation.note }] }),
         skipMutationFeedback: true // Page displays 'Task assigned to you' after an applied row.
       });
       const first = result.results?.[0];
+      if (first?.operation_id !== operation.operation_id || first.task_id !== operation.task_id || first.action !== operation.action) throw new Error('Mobile synchronization response did not confirm whether the action was applied.');
       if (first?.status === 'failed') { setActionError(first.error || ui('The task action could not be applied.')); return; }
       if (first?.status !== 'applied') throw new Error('Mobile synchronization response did not confirm whether the action was applied.');
       // A Take Task confirmation must be visible in the standard green viewport
@@ -582,7 +627,7 @@ export default function MobileExecutionPage() {
       if (action === 'block') { setBlockReasonTaskId(null); setBlockReason(''); }
       await mobileExecutionQuery.refetch();
     } catch (error) {
-      if (!(error instanceof ApiError)) {
+      if (!(error instanceof ApiError) || error.status >= 500 || error.status === 408) {
         const persisted = pending.some((queued) => queued.operation_id === operation.operation_id) || persistPending([...pending, operation]);
         setMessage(persisted
           ? ui('Task action queued because synchronization could not be confirmed. It will retry safely without repeating a confirmed action.')
@@ -672,7 +717,7 @@ export default function MobileExecutionPage() {
           </div>
           <div className="mobile-execution-toolbar mobile-execution-toolbar--actions">
             <button className="button button--secondary mobile-execution-control-button" type="button" onClick={() => mobileExecutionQuery.refetch()} disabled={mobileExecutionQuery.isFetching || !online}>{mobileExecutionQuery.isFetching ? ui('Refreshing…') : ui('Refresh mobile queue')}</button>
-            {pending.length > 0 ? <button className="button button--secondary mobile-execution-control-button" type="button" onClick={() => void replayPending()} disabled={!online || syncing || !canRunAnyMobileAction}>{syncing ? ui('Synchronizing…') : `${ui('Sync pending')} (${formatLocalizedNumber(pending.length, locale)})`}</button> : <span className="mobile-execution-sync-state">{ui('No pending sync')}</span>}
+            {pending.length > 0 ? <button className="button button--secondary mobile-execution-control-button" type="button" onClick={() => void replayPending(true)} disabled={!online || syncing || Boolean(busyTaskId) || !canRunAnyMobileAction}>{syncing ? ui('Synchronizing…') : `${ui('Sync pending')} (${formatLocalizedNumber(pending.length, locale)})`}</button> : <span className="mobile-execution-sync-state">{ui('No pending sync')}</span>}
             <Link className="button mobile-execution-control-button mobile-execution-control-button--open" to="/execution-tasks">{ui('Open execution tasks')}</Link>
           </div>
           {!storageAvailable ? <p className="form-error">{ui('Offline storage is unavailable. Mobile Execution will continue, but cached queue pages and queued actions are kept only while this page remains open.')}</p> : null}
@@ -712,7 +757,7 @@ export default function MobileExecutionPage() {
         </details>
       </section>
 
-      {pending.length > 0 ? <section className="section mobile-execution-section"><div className="section__title mobile-execution-section-title">{ui('Queued offline actions')}<span className="mobile-execution-section-count">{formatLocalizedNumber(pending.length, locale)}</span></div><div className="mobile-execution-pending-list">{pending.map((operation) => <div className="card mobile-execution-pending-row" key={operation.operation_id}><div><div className="mobile-execution-pending-title">{ui(ACTION_LABELS[operation.action])} · {operation.task_label || ui('Execution task')}</div><div className="card__subtext">{ui('Queued:')} {formatDateTime(operation.created_at, locale, ui)}</div>{operation.note ? <div className="card__subtext"><strong>{ui('Reason:')}</strong> {operation.note}</div> : null}{operation.last_error ? <div className="form-error">{operation.last_error}</div> : null}</div><button className="button button--secondary" type="button" onClick={() => persistPending(pending.filter((item) => item.operation_id !== operation.operation_id))}>{ui('Remove queued action')}</button></div>)}</div></section> : null}
+      {pending.length > 0 ? <section className="section mobile-execution-section"><div className="section__title mobile-execution-section-title">{ui('Queued offline actions')}<span className="mobile-execution-section-count">{formatLocalizedNumber(pending.length, locale)}</span></div><div className="mobile-execution-pending-list">{pending.map((operation) => <div className="card mobile-execution-pending-row" key={operation.operation_id}><div><div className="mobile-execution-pending-title">{ui(ACTION_LABELS[operation.action])} · {operation.task_label || ui('Execution task')}</div><div className="card__subtext">{ui('Queued:')} {formatDateTime(operation.created_at, locale, ui)}</div>{operation.note ? <div className="card__subtext"><strong>{ui('Reason:')}</strong> {operation.note}</div> : null}{operation.last_error ? <div className="form-error">{operation.last_error}</div> : null}{operation.confirmed_failed ? <Link to={`/execution-tasks?task_id=${encodeURIComponent(operation.task_id)}`}>{ui('Open task details')}</Link> : null}</div><button className="button button--secondary" type="button" disabled={syncing} onClick={() => persistPending(pending.filter((item) => item.operation_id !== operation.operation_id))}>{ui('Remove queued action')}</button></div>)}</div></section> : null}
 
       <section className="section mobile-execution-section">
         <div className="section__title mobile-execution-section-title"><span className="mobile-execution-section-icon"><TenantNavIcon path="/execution-tasks" size={16} /></span>{ui('Touch-first task queue')}{total > 0 ? <span className="mobile-execution-section-count">{ui('Showing {from}-{to} of {total}').replace('{from}', String(showingFrom)).replace('{to}', String(showingTo)).replace('{total}', String(total))}</span> : null}</div>
@@ -745,10 +790,10 @@ export default function MobileExecutionPage() {
 
               {task.compact_payload?.product_name || task.compact_payload?.quantity ? <div className="mobile-execution-task-detail"><div className="card__label">{ui('Work context')}</div><p className="card__subtext">{[task.compact_payload.product_name, task.compact_payload.quantity ? `${formatLocalizedNumber(task.compact_payload.quantity, locale)} ${ui('unit(s)')}` : null].filter(Boolean).join(' · ')}</p></div> : null}
 
-              {blockReasonTaskId === task.id ? <div className="mobile-execution-block-reason"><label className="card__label" htmlFor={`mobile-block-reason-${task.id}`}>{ui('Why is this task blocked?')}</label><textarea id={`mobile-block-reason-${task.id}`} className="mobile-execution-block-reason-input" value={blockReason} maxLength={1000} rows={3} onChange={(event) => setBlockReason(event.target.value)} placeholder={ui('Enter the reason another person needs to know before this task can continue.')} /><div className="mobile-execution-task-actions"><button className="button mobile-execution-task-button mobile-execution-task-button--primary" type="button" disabled={busyTaskId === task.id || blockReason.trim().length === 0} onClick={() => void runAction(task, 'block', blockReason)}>{ui('Confirm block')}</button><button className="button button--secondary mobile-execution-task-button" type="button" onClick={() => { setBlockReasonTaskId(null); setBlockReason(''); }}>{ui('Cancel')}</button></div></div> : null}
+              {blockReasonTaskId === task.id ? <div className="mobile-execution-block-reason"><label className="card__label" htmlFor={`mobile-block-reason-${task.id}`}>{ui('Why is this task blocked?')}</label><textarea id={`mobile-block-reason-${task.id}`} className="mobile-execution-block-reason-input" value={blockReason} maxLength={1000} rows={3} onChange={(event) => setBlockReason(event.target.value)} placeholder={ui('Enter the reason another person needs to know before this task can continue.')} /><div className="mobile-execution-task-actions"><button className="button mobile-execution-task-button mobile-execution-task-button--primary" type="button" disabled={syncing || busyTaskId === task.id || blockReason.trim().length === 0} onClick={() => void runAction(task, 'block', blockReason)}>{ui('Confirm block')}</button><button className="button button--secondary mobile-execution-task-button" type="button" onClick={() => { setBlockReasonTaskId(null); setBlockReason(''); }}>{ui('Cancel')}</button></div></div> : null}
 
               <div className="mobile-execution-task-actions">
-                {actions.map((action) => <button key={action} className={actionButtonClass(action)} type="button" disabled={busyTaskId === task.id} onClick={() => { if (action === 'block') { setBlockReasonTaskId(task.id); setBlockReason(''); setActionError(null); return; } void runAction(task, action); }}>{ui(ACTION_LABELS[action])}</button>)}
+                {actions.map((action) => <button key={action} className={actionButtonClass(action)} type="button" disabled={syncing || busyTaskId === task.id} onClick={() => { if (action === 'block') { setBlockReasonTaskId(task.id); setBlockReason(''); setActionError(null); return; } void runAction(task, action); }}>{ui(ACTION_LABELS[action])}</button>)}
                 {task.scan_supported && canUseScanner ? <Link className="button button--secondary mobile-execution-source-button" to={`/scanner?mode=task&executionTaskId=${encodeURIComponent(task.id)}`}><TenantNavIcon path="/scanner" size={14} />{ui('Scan/verify task item')}</Link> : null}
                 {sourceLink ? <Link className="button button--secondary mobile-execution-source-button" to={sourceLink}><TenantNavIcon path={task.source_type === 'manual' ? '/execution-tasks' : task.source_route || '/execution-tasks'} size={14} />{ui(task.source_type === 'manual' ? 'Open task details' : 'Open source workflow')}</Link> : null}
                 {canUploadEvidence ? <button className="button button--secondary mobile-execution-source-button" type="button" disabled={evidenceUploading} onClick={() => beginEvidence(task, 'photo')}><TenantNavIcon path="/mobile-execution" size={14} />{ui('Add photo')}</button> : null}
