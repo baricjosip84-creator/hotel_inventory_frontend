@@ -74,7 +74,14 @@ function readableError(error: unknown): string {
 }
 
 function asBoolean(value: unknown): boolean {
-  return value === true || value === 'true' || value === 1;
+  return value === true || value === 'true' || value === 'enabled' || value === 'on' || value === 1;
+}
+
+function entitlementFlagChecked(flags: FeatureFlags, key: string): boolean {
+  if ((key === 'purchase_orders' || key === 'requisitions') && !Object.prototype.hasOwnProperty.call(flags, key)) {
+    return asBoolean(flags.procurement);
+  }
+  return asBoolean(flags[key]);
 }
 
 function humanize(value: string | null | undefined) {
@@ -253,8 +260,9 @@ export default function PlatformTenantsPage() {
     }
   });
 
+  const entitlementPlanChanging = Boolean(detailsQuery.data && entitlements.plan_code !== detailsQuery.data.tenant.plan_code);
   const saveEntitlements = useMutation({
-    mutationFn: () => platformApiRequest(`/platform/tenants/${selected}/entitlements`, { method: 'PATCH', body: JSON.stringify(entitlements) }),
+    mutationFn: () => platformApiRequest(`/platform/tenants/${selected}/entitlements`, { method: 'PATCH', body: JSON.stringify(entitlementPlanChanging ? { plan_code: entitlements.plan_code } : entitlements) }),
     onSuccess: async () => {
       setFeedback({ tone: 'good', text: 'Tenant entitlements saved.' });
       await invalidateSelectedTenant();
@@ -336,7 +344,7 @@ export default function PlatformTenantsPage() {
         ? 'Tenant user password must be at least 10 characters.'
         : '';
   const entitlementsDirty = Boolean(detailsQuery.data) && (
-    entitlements.plan_code !== (detailsQuery.data?.tenant.plan_code || 'standard')
+    entitlements.plan_code !== detailsQuery.data?.tenant.plan_code
     || !sameJson(entitlements.feature_flags, detailsQuery.data?.tenant.feature_flags)
     || !sameJson(entitlements.limits, detailsQuery.data?.tenant.limits)
   );
@@ -552,9 +560,9 @@ export default function PlatformTenantsPage() {
             </div>
 
             {canUpdate ? <div className="platform-tenants__subsection"><OperationalSectionHeader iconPath="/platform/license-plan-enforcement" title="Entitlements" description="Plan changes apply the commercial plan catalog defaults; explicit feature flags and limits are tenant entitlement controls." />
-              <div className="platform-tenants__form-grid platform-tenants__form-grid--compact"><label><span>Plan</span><select value={entitlements.plan_code} onChange={(event) => setEntitlements({ ...entitlements, plan_code: event.target.value })}>{planOptions.map((plan) => <option key={plan.code} value={plan.code}>{plan.label} ({plan.code}) · {plan.description}</option>)}</select></label>{defaultLimitKeys.map((key) => <label key={key}><span>{humanize(key)}</span><input type="number" min={0} value={String(entitlements.limits[key] ?? '')} placeholder="Unlimited" onChange={(event) => setEntitlements({ ...entitlements, limits: { ...entitlements.limits, [key]: event.target.value === '' ? null : Number(event.target.value) } })} /></label>)}</div>
-              <div className="platform-tenants__checkbox-grid">{featureFlagKeys.map((key) => <label key={key} className="platform-tenants__checkbox"><input type="checkbox" checked={asBoolean(entitlements.feature_flags[key])} onChange={(event) => setEntitlements({ ...entitlements, feature_flags: { ...entitlements.feature_flags, [key]: event.target.checked } })} /><span>{humanize(key)}</span></label>)}</div>
-              <div className="platform-tenants__action-row"><button type="button" className="app-button app-button--primary" onClick={() => saveEntitlements.mutate()} disabled={saveEntitlements.isPending || !entitlementsDirty}>{saveEntitlements.isPending ? 'Saving…' : 'Save entitlements'}</button><span className="platform-tenants__muted">{entitlementsDirty ? 'Unsaved entitlement changes.' : 'No entitlement changes.'}</span></div>{saveEntitlements.error ? <div className="platform-tenants__inline-error">{readableError(saveEntitlements.error)}</div> : null}
+              <div className="platform-tenants__form-grid platform-tenants__form-grid--compact"><label><span>Plan</span><select value={entitlements.plan_code} onChange={(event) => setEntitlements({ ...entitlements, plan_code: event.target.value })}>{planOptions.map((plan) => <option key={plan.code} value={plan.code}>{plan.label} ({plan.code}) · {plan.description}</option>)}</select></label>{defaultLimitKeys.map((key) => <label key={key}><span>{humanize(key)}</span><input type="number" min={0} disabled={entitlementPlanChanging} value={String(entitlements.limits[key] ?? '')} placeholder="Unlimited" onChange={(event) => setEntitlements({ ...entitlements, limits: { ...entitlements.limits, [key]: event.target.value === '' ? null : Number(event.target.value) } })} /></label>)}</div>
+              <div className="platform-tenants__checkbox-grid">{featureFlagKeys.map((key) => <label key={key} className="platform-tenants__checkbox"><input type="checkbox" disabled={entitlementPlanChanging} checked={entitlementFlagChecked(entitlements.feature_flags, key)} onChange={(event) => setEntitlements({ ...entitlements, feature_flags: { ...entitlements.feature_flags, [key]: event.target.checked } })} /><span>{humanize(key)}</span></label>)}</div>
+              <div className="platform-tenants__action-row"><button type="button" className="app-button app-button--primary" onClick={() => saveEntitlements.mutate()} disabled={saveEntitlements.isPending || !entitlementsDirty}>{saveEntitlements.isPending ? 'Saving…' : 'Save entitlements'}</button><span className="platform-tenants__muted">{entitlementPlanChanging ? 'Saving the new plan applies catalog defaults. Review and edit overrides after saving.' : entitlementsDirty ? 'Unsaved entitlement changes.' : 'No entitlement changes.'}</span></div>{saveEntitlements.error ? <div className="platform-tenants__inline-error">{readableError(saveEntitlements.error)}</div> : null}
             </div> : null}
 
             {canUpdate ? <div className="platform-tenants__subsection"><OperationalSectionHeader iconPath="/platform/support-operations-cockpit" title="Support access policy" description="Controls how platform support sessions may enter this tenant. These rules are enforced when a support session starts." />
