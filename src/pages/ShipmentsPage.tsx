@@ -1,3 +1,4 @@
+import { quantitySubtract, receiptBaseQuantity } from '../utils/inventoryQuantity';
 import { resolveShipmentForHandoff } from '../utils/resolveShipmentForHandoff';
 import { formatCurrencyAmount, getActiveTenantCurrency, normalizeCurrencyCode } from '../lib/tenantCurrency';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -64,6 +65,8 @@ type ShipmentItem = {
   shipment_id: string;
   product_id: string;
   product_name?: string;
+  base_uom?: string | null;
+  uom_conversions?: { uom_code: string; factor_to_base: number | string }[];
   product_retired?: boolean;
   quantity: number | string;
   received_quantity?: number | string;
@@ -541,7 +544,7 @@ function emptyItemForm(): ItemFormState {
 function makeDefaultReceiveDraft(item: ShipmentItem): ReceiveDraft {
   const ordered = toNumber(item.quantity);
   const received = toNumber(item.received_quantity);
-  const remaining = Math.max(ordered - received, 0);
+  const remaining = Math.max(quantitySubtract(ordered, received), 0);
 
   return {
     quantity_received: remaining > 0 ? String(remaining) : '0',
@@ -552,8 +555,8 @@ function makeDefaultReceiveDraft(item: ShipmentItem): ReceiveDraft {
     batch_number: item.batch_number || '',
     expiry_date: item.expiry_date ? String(item.expiry_date).slice(0, 10) : '',
     manufactured_at: item.manufactured_at ? String(item.manufactured_at).slice(0, 10) : '',
-    shortage_quantity: String(item.shortage_quantity || 0),
-    overage_quantity: String(item.overage_quantity || 0),
+    shortage_quantity: '0',
+    overage_quantity: '0',
     damaged_quantity: '0',
     rejected_quantity: '0',
     quarantine_quantity: '0',
@@ -657,14 +660,14 @@ export default function ShipmentsPage() {
   };
 
   const formatShipmentQuantity = (value: number | string | null | undefined): string =>
-    formatLocalizedNumber(toNumber(value), locale, { maximumFractionDigits: 2 });
+    formatLocalizedNumber(toNumber(value), locale, { maximumFractionDigits: 10 });
 
   const formatShipmentCurrency = (value: number | string | null | undefined, currency?: string | null): string => {
     if (value === null || value === undefined || value === '') return '-';
     const amount = Number(value);
     if (!Number.isFinite(amount)) return String(value);
     try {
-      return formatLocalizedCurrency(amount, normalizeCurrencyCode(currency || getActiveTenantCurrency()), locale, { maximumFractionDigits: 4 });
+      return formatLocalizedCurrency(amount, normalizeCurrencyCode(currency || getActiveTenantCurrency()), locale, { maximumFractionDigits: 2 });
     } catch {
       return formatCurrency(value, currency);
     }
@@ -879,7 +882,7 @@ export default function ShipmentsPage() {
     onSuccess: async (data, variables) => {
       setPageError(null);
 
-      const matchedItem = shipmentItems.find((item) => item.product_id === variables.item.product_id);
+      const matchedItem = shipmentItems.find((item) => item.shipment_id === variables.shipmentId && item.product_id === variables.item.product_id);
       const quantityLabel = variables.item.package_count_received
         ? ui('{count} package(s)').replace('{count}', formatShipmentQuantity(variables.item.package_count_received))
         : formatShipmentQuantity(variables.item.quantity_received ?? 0);
@@ -908,7 +911,12 @@ export default function ShipmentsPage() {
       // Shipment lifecycle changes can affect sidebar, tab, and record attention.
       // Refresh the server-derived signals; do not hide warnings by status alone.
       await queryClient.invalidateQueries({ queryKey: ['tenant-sidebar', 'operational-navigation-attention'] });
-      await queryClient.refetchQueries({ queryKey: ['shipment-items', selectedShipmentId] });
+      await queryClient.refetchQueries({ queryKey: ['shipment-items', variables.shipmentId] });
+      if (matchedItem) setReceiveDrafts((current) => {
+        const next = { ...current };
+        delete next[matchedItem.id];
+        return next;
+      });
 
       const linkedPurchaseOrderId = data.purchase_order_id || selectedShipment?.purchase_order_id;
       if (linkedPurchaseOrderId) {
@@ -1545,7 +1553,7 @@ export default function ShipmentsPage() {
             ? barcodeLabelIdFromQuery
               ? ui('Inventory label {barcode} matched inside selected shipment{traceability}.').replace('{barcode}', labelBarcodeFromQuery || scannedBarcode).replace('{traceability}', labelTraceability ? ` · ${labelTraceability}` : '')
               : packageNameFromQuery && unitsPerPackageFromQuery
-                ? ui('Package barcode {barcode} matched: {package} ({units} units/package).').replace('{barcode}', scannedBarcode).replace('{package}', packageNameFromQuery).replace('{units}', formatLocalizedNumber(Number(unitsPerPackageFromQuery), locale, { maximumFractionDigits: 2 }))
+                ? ui('Package barcode {barcode} matched: {package} ({units} units/package).').replace('{barcode}', scannedBarcode).replace('{package}', packageNameFromQuery).replace('{units}', formatLocalizedNumber(Number(unitsPerPackageFromQuery), locale, { maximumFractionDigits: 4 }))
                 : ui('Product barcode {barcode} matched inside selected shipment.').replace('{barcode}', scannedBarcode)
             : ui('Shipment item matched from scanner.')
         );
@@ -1594,7 +1602,7 @@ export default function ShipmentsPage() {
 
     const ordered = toNumber(matchedItem.quantity);
     const received = toNumber(matchedItem.received_quantity);
-    const remaining = Math.max(ordered - received, 0);
+    const remaining = Math.max(quantitySubtract(ordered, received), 0);
 
     setReceiveDrafts((current) => {
       const existing = current[matchedItem.id] ?? makeDefaultReceiveDraft(matchedItem);
@@ -1621,7 +1629,7 @@ export default function ShipmentsPage() {
       shipmentItems.forEach((item) => {
         const ordered = toNumber(item.quantity);
         const received = toNumber(item.received_quantity);
-        const remaining = Math.max(ordered - received, 0);
+        const remaining = Math.max(quantitySubtract(ordered, received), 0);
 
         if (remaining <= 0) {
           return;
@@ -1701,7 +1709,7 @@ export default function ShipmentsPage() {
 
     const ordered = toNumber(matchedItem.quantity);
     const received = toNumber(matchedItem.received_quantity);
-    const remaining = Math.max(ordered - received, 0);
+    const remaining = Math.max(quantitySubtract(ordered, received), 0);
 
     if (remaining <= 0) {
       autoReceiveAttemptKeyRef.current = attemptKey;
@@ -1735,7 +1743,7 @@ export default function ShipmentsPage() {
       autoReceiveAttemptKeyRef.current = attemptKey;
       setPendingAutoReceive(null);
       setPageError(
-        ui('{package} contains {packageUnits} base units, but only {remaining} remain on this shipment line.').replace('{package}', pendingAutoReceive.packageName || ui('Scanned package')).replace('{packageUnits}', formatLocalizedNumber(baseQuantityToReceive, locale, { maximumFractionDigits: 2 })).replace('{remaining}', formatLocalizedNumber(remaining, locale, { maximumFractionDigits: 2 }))
+        ui('{package} contains {packageUnits} base units, but only {remaining} remain on this shipment line.').replace('{package}', pendingAutoReceive.packageName || ui('Scanned package')).replace('{packageUnits}', formatLocalizedNumber(baseQuantityToReceive, locale, { maximumFractionDigits: 10 })).replace('{remaining}', formatLocalizedNumber(remaining, locale, { maximumFractionDigits: 10 }))
       );
       setPageMessage(null);
       return;
@@ -1786,12 +1794,12 @@ export default function ShipmentsPage() {
 
     setPageMessage(
       shouldReceiveByPackage
-        ? ui('{package} matched. Auto receiving 1 package ({quantity} base units)...').replace('{package}', pendingAutoReceive.packageName || ui('Scanned package')).replace('{quantity}', formatLocalizedNumber(baseQuantityToReceive, locale, { maximumFractionDigits: 2 }))
+        ? ui('{package} matched. Auto receiving 1 package ({quantity} base units)...').replace('{package}', pendingAutoReceive.packageName || ui('Scanned package')).replace('{quantity}', formatLocalizedNumber(baseQuantityToReceive, locale, { maximumFractionDigits: 10 }))
         : pendingAutoReceive.barcodeLabelId
-          ? ui('Inventory label {barcode} matched. Auto receiving {quantity} unit(s)...').replace('{barcode}', pendingAutoReceive.labelBarcode || pendingAutoReceive.scannedBarcode || '').replace('{quantity}', formatLocalizedNumber(baseQuantityToReceive, locale, { maximumFractionDigits: 2 }))
+          ? ui('Inventory label {barcode} matched. Auto receiving {quantity} unit(s)...').replace('{barcode}', pendingAutoReceive.labelBarcode || pendingAutoReceive.scannedBarcode || '').replace('{quantity}', formatLocalizedNumber(baseQuantityToReceive, locale, { maximumFractionDigits: 10 }))
           : pendingAutoReceive.scannedBarcode
-            ? ui('Barcode {barcode} matched. Auto receiving {quantity} unit(s)...').replace('{barcode}', pendingAutoReceive.scannedBarcode).replace('{quantity}', formatLocalizedNumber(baseQuantityToReceive, locale, { maximumFractionDigits: 2 }))
-            : ui('Scanner matched item. Auto receiving {quantity} unit(s)...').replace('{quantity}', formatLocalizedNumber(baseQuantityToReceive, locale, { maximumFractionDigits: 2 }))
+            ? ui('Barcode {barcode} matched. Auto receiving {quantity} unit(s)...').replace('{barcode}', pendingAutoReceive.scannedBarcode).replace('{quantity}', formatLocalizedNumber(baseQuantityToReceive, locale, { maximumFractionDigits: 10 }))
+            : ui('Scanner matched item. Auto receiving {quantity} unit(s)...').replace('{quantity}', formatLocalizedNumber(baseQuantityToReceive, locale, { maximumFractionDigits: 10 }))
     );
 
     receiveShipmentMutation.mutate({
@@ -2134,11 +2142,10 @@ export default function ShipmentsPage() {
     const safeStorageLocationId = draft.storage_location_id || selectedLocation;
     const ordered = toNumber(item.quantity);
     const received = toNumber(item.received_quantity);
-    const remaining = Math.max(ordered - received, 0);
+    const remaining = Math.max(quantitySubtract(ordered, received), 0);
     const draftQuantity = Number(draft.quantity_received || 0);
-    const quantityReceived = Number.isFinite(draftQuantity) && draftQuantity >= 0
-      ? Math.min(draftQuantity, remaining || draftQuantity)
-      : 0;
+    const quantityReceived = draftQuantity;
+    const baseQuantity = receiptBaseQuantity(quantityReceived, draft.uom_code, item.base_uom, item.uom_conversions);
     const damagedQuantity = Math.max(Number(draft.damaged_quantity || 0), 0);
     const rejectedQuantity = Math.max(Number(draft.rejected_quantity || 0), 0);
     const quarantineQuantity = Math.max(Number(draft.quarantine_quantity || 0), 0);
@@ -2165,7 +2172,7 @@ export default function ShipmentsPage() {
       return;
     }
 
-    if (!Number.isFinite(quantityReceived) || quantityReceived < 0 || !hasPhysicalReceipt) {
+    if (!Number.isFinite(baseQuantity) || baseQuantity < 0 || baseQuantity > remaining || !hasPhysicalReceipt) {
       setPageError(ui('Enter a usable, damaged, rejected, or quarantine quantity before receiving this line.'));
       setPageMessage(null);
       return;
@@ -3515,7 +3522,7 @@ export default function ShipmentsPage() {
                   {shipmentItems.map((item) => {
                     const ordered = toNumber(item.quantity);
                     const received = toNumber(item.received_quantity);
-                    const remaining = Math.max(ordered - received, 0);
+                    const remaining = Math.max(quantitySubtract(ordered, received), 0);
                     const draft = getReceiveDraft(item);
                     const isHighlighted = item.id === highlightedItemId;
                     const hasSavedShortageReason = Boolean(item.discrepancy_reason?.trim());
@@ -3524,7 +3531,7 @@ export default function ShipmentsPage() {
                       selectedScannerLocationId ||
                       item.storage_location_id ||
                       (storageLocations.length === 1 ? storageLocations[0].id : '');
-                    const parsedReceiveQuantity = Number(draft.quantity_received || 0);
+                    const parsedReceiveQuantity = receiptBaseQuantity(Number(draft.quantity_received || 0), draft.uom_code, item.base_uom, item.uom_conversions);
                     // A planned full receipt does not need a shortage reason. Preserve the
                     // separate, optional zero-delivery shortage-recording action below.
                     const draftLeavesShortage =
@@ -3556,7 +3563,7 @@ export default function ShipmentsPage() {
                           : !effectiveReceiveLocationId
                             ? ui('Select a storage location before receiving this line.')
                             : !receiveQuantityIsValid
-                              ? ui('Enter usable quantity up to {quantity}, or record damaged, rejected, or quarantine quantity.').replace('{quantity}', formatLocalizedNumber(remaining, locale, { maximumFractionDigits: 2 }))
+                              ? ui('Enter usable quantity up to {quantity}, or record damaged, rejected, or quarantine quantity.').replace('{quantity}', formatLocalizedNumber(remaining, locale, { maximumFractionDigits: 10 }))
                               : null;
 
                     return (
@@ -3582,7 +3589,7 @@ export default function ShipmentsPage() {
                                 remaining <= 0 ? styles.mobileDoneBadge : styles.mobilePendingBadge
                               }
                             >
-                              {remaining <= 0 ? ui('Received') : ui('{quantity} remaining').replace('{quantity}', formatLocalizedNumber(remaining, locale, { maximumFractionDigits: 2 }))}
+                              {remaining <= 0 ? ui('Received') : ui('{quantity} remaining').replace('{quantity}', formatLocalizedNumber(remaining, locale, { maximumFractionDigits: 10 }))}
                             </span>
 
                             {remaining > 0 && hasSavedShortageReason ? (
@@ -3602,7 +3609,7 @@ export default function ShipmentsPage() {
                           </div>
                           <div>
                             <strong>{ui('Remaining')}</strong>
-                            <div>{formatLocalizedNumber(remaining, locale, { maximumFractionDigits: 2 })}</div>
+                            <div>{formatLocalizedNumber(remaining, locale, { maximumFractionDigits: 10 })}</div>
                           </div>
                           <div>
                             <strong>{ui('Unit Cost')}</strong>
@@ -3703,7 +3710,7 @@ export default function ShipmentsPage() {
                                 style={styles.input}
                                 type="number"
                                 min="0"
-                                step="0.01"
+                                step="0.0001"
                                 value={draft.quantity_received}
                                 onChange={(event) =>
                                   updateReceiveDraft(item.id, (current) => ({
@@ -3722,6 +3729,7 @@ export default function ShipmentsPage() {
                                 placeholder={ui('Leave blank for base unit; e.g. CASE')}
                                 onChange={(event) => updateReceiveDraft(item.id, (current) => ({ ...current, uom_code: event.target.value }))}
                               />
+                              <div style={styles.fieldHelp}>{Number.isFinite(parsedReceiveQuantity) ? `${formatShipmentQuantity(parsedReceiveQuantity)} ${item.base_uom || ''} / ${formatShipmentQuantity(remaining)} ${item.base_uom || ''}` : ui('Unit is not configured for this product.')}</div>
                             </div>
 
                             <div style={styles.receiveLineField}>
@@ -3752,23 +3760,23 @@ export default function ShipmentsPage() {
                             </div>
                             <div style={styles.receiveLineField}>
                               <label style={styles.label}>{ui('Shortage Quantity')}</label>
-                              <input style={styles.input} type="number" min="0" step="0.01" value={draft.shortage_quantity} onChange={(event) => updateReceiveDraft(item.id, (current) => ({ ...current, shortage_quantity: event.target.value }))} />
+                              <input style={styles.input} type="number" min="0" step="0.0001" value={draft.shortage_quantity} onChange={(event) => updateReceiveDraft(item.id, (current) => ({ ...current, shortage_quantity: event.target.value }))} />
                             </div>
                             <div style={styles.receiveLineField}>
                               <label style={styles.label}>{ui('Overage Quantity')}</label>
-                              <input style={styles.input} type="number" min="0" step="0.01" value={draft.overage_quantity} onChange={(event) => updateReceiveDraft(item.id, (current) => ({ ...current, overage_quantity: event.target.value }))} />
+                              <input style={styles.input} type="number" min="0" step="0.0001" value={draft.overage_quantity} onChange={(event) => updateReceiveDraft(item.id, (current) => ({ ...current, overage_quantity: event.target.value }))} />
                             </div>
                             <div style={styles.receiveLineField}>
                               <label style={styles.label}>{ui('Damaged Quantity')}</label>
-                              <input style={styles.input} type="number" min="0" step="0.01" value={draft.damaged_quantity} onChange={(event) => updateReceiveDraft(item.id, (current) => ({ ...current, damaged_quantity: event.target.value }))} />
+                              <input style={styles.input} type="number" min="0" step="0.0001" value={draft.damaged_quantity} onChange={(event) => updateReceiveDraft(item.id, (current) => ({ ...current, damaged_quantity: event.target.value }))} />
                             </div>
                             <div style={styles.receiveLineField}>
                               <label style={styles.label}>{ui('Rejected Quantity')}</label>
-                              <input style={styles.input} type="number" min="0" step="0.01" value={draft.rejected_quantity} onChange={(event) => updateReceiveDraft(item.id, (current) => ({ ...current, rejected_quantity: event.target.value }))} />
+                              <input style={styles.input} type="number" min="0" step="0.0001" value={draft.rejected_quantity} onChange={(event) => updateReceiveDraft(item.id, (current) => ({ ...current, rejected_quantity: event.target.value }))} />
                             </div>
                             <div style={styles.receiveLineField}>
                               <label style={styles.label}>{ui('Quarantine Quantity')}</label>
-                              <input style={styles.input} type="number" min="0" step="0.01" value={draft.quarantine_quantity} onChange={(event) => updateReceiveDraft(item.id, (current) => ({ ...current, quarantine_quantity: event.target.value }))} />
+                              <input style={styles.input} type="number" min="0" step="0.0001" value={draft.quarantine_quantity} onChange={(event) => updateReceiveDraft(item.id, (current) => ({ ...current, quarantine_quantity: event.target.value }))} />
                             </div>
 
                             <div style={styles.receiveLineFieldWide}>

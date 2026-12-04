@@ -927,7 +927,7 @@ export default function InsightsPage() {
     if (reorderTop && canOpenProducts) {
       nextActions.push({
         title: ui('Reorder highest urgency product'),
-        detail: ui('{product} currently recommends a reorder quantity of {quantity}.').replace('{product}', reorderTop.product_name).replace('{quantity}', formatNumber(reorderTop.recommended_reorder_quantity)),
+        detail: ui('{product} currently recommends a reorder quantity of {quantity}.').replace('{product}', reorderTop.product_name).replace('{quantity}', formatNumber(reorderTop.recommended_reorder_quantity, 4)),
         route: `/products?product_id=${encodeURIComponent(reorderTop.product_id)}`,
         linkLabel: ui('Open Products'),
         tone: reorderTop.urgency === 'critical' ? 'bad' : 'warn'
@@ -2331,7 +2331,7 @@ export default function InsightsPage() {
                   >
                     <span className="insights-stock-review-product">{row.product_name}</span>
                     <span className="insights-stock-review-risk">{formatReadableStatus(row.urgency)}</span>
-                    <span className="insights-stock-review-location">{formatNumber(row.recommended_reorder_quantity)}</span>
+                    <span className="insights-stock-review-location">{formatNumber(row.recommended_reorder_quantity, 4)}</span>
                     <span className="insights-stock-review-view">{ui('Details')}</span>
                   </button>
                 ))}
@@ -2353,7 +2353,7 @@ export default function InsightsPage() {
                 <article key={`${selectedReorderRow.product_id}-reorder-detail`} className="insights-stock-review-detail" aria-label={ui('Selected reorder recommendation')}>
                   <div style={styles.itemTitle}>{selectedReorderRow.product_name}</div>
                   <div style={styles.itemMeta}>
-                    {ui('Urgency {urgency} · Reorder {quantity}').replace('{urgency}', formatReadableStatus(selectedReorderRow.urgency)).replace('{quantity}', formatNumber(selectedReorderRow.recommended_reorder_quantity))}
+                    {ui('Urgency {urgency} · Reorder {quantity}').replace('{urgency}', formatReadableStatus(selectedReorderRow.urgency)).replace('{quantity}', formatNumber(selectedReorderRow.recommended_reorder_quantity, 4))}
                   </div>
                   <div style={styles.itemText}>
                     {ui('Current {current} · Min {min} · Avg Daily Usage {usage}').replace('{current}', formatNumber(selectedReorderRow.current_quantity)).replace('{min}', formatNumber(selectedReorderRow.min_stock)).replace('{usage}', formatNumber(selectedReorderRow.average_daily_usage))}

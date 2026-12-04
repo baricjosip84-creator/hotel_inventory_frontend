@@ -1,3 +1,4 @@
+import { quantityMultiply } from '../../../utils/inventoryQuantity';
 import type { Dispatch, FormEvent, SetStateAction } from 'react';
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -188,8 +189,8 @@ export function StockTransfersTab({
     ? Number(uomQuery.data?.conversions.find((row) => row.uom_code.toUpperCase() === selectedUomCode)?.factor_to_base ?? (uomQuery.data?.base_uom?.toUpperCase() === selectedUomCode ? 1 : NaN))
     : uomEvidenceReady ? 1 : NaN;
   const uomSelectionValid = Number.isFinite(uomFactor);
-  const selectedBaseQuantity = uomSelectionValid ? selectedQuantity * uomFactor : NaN;
-  const quantityWithinSourceStock = Boolean(selectedSourceProduct && selectedAvailableQuantity !== null && Number.isFinite(selectedBaseQuantity) && selectedBaseQuantity <= selectedAvailableQuantity + 0.0000001);
+  const selectedBaseQuantity = uomSelectionValid ? quantityMultiply(selectedQuantity, uomFactor) : NaN;
+  const quantityWithinSourceStock = Boolean(selectedSourceProduct && selectedAvailableQuantity !== null && Number.isFinite(selectedBaseQuantity) && selectedBaseQuantity <= selectedAvailableQuantity);
   const serialTrackingEnabled = Boolean(selectedSourceProduct?.serial_tracking_enabled);
   const serialQuery = useQuery({
     queryKey: ['stock-transfer-serials', stockTransferForm.product_id, stockTransferForm.from_storage_location_id],

@@ -1,3 +1,4 @@
+import { quantitySubtract } from '../utils/inventoryQuantity';
 import { csvSpreadsheetCell } from '../lib/spreadsheetCsv';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, FormEvent } from 'react';
@@ -1273,7 +1274,7 @@ export default function StockTransfersPage() {
               const available = selectedProduct?.available_quantity === null || selectedProduct?.available_quantity === undefined
                 ? null
                 : Number(selectedProduct.available_quantity || 0);
-              const remaining = available === null || !quantityIsInBaseUnit ? null : available - requested;
+              const remaining = available === null || !quantityIsInBaseUnit ? null : quantitySubtract(available, requested);
 
               return (
                 <div key={`${index}-${item.product_id}`} style={styles.itemRow}>

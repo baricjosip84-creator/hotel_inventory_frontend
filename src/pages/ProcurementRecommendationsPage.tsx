@@ -2363,7 +2363,7 @@ export default function ProcurementRecommendationsPage() {
                   </td>
                   <td>
                     <div className="procurement-recommendations-cell-main">
-                      {ui("{quantity} {unit} on hand").replace("{quantity}", formatUiNumber(row.current_quantity)).replace("{unit}", row.unit || "")}
+                      {ui("{quantity} {unit} on hand").replace("{quantity}", formatUiNumber(row.current_quantity, 4)).replace("{unit}", row.unit || "")}
                     </div>
                     <div className="procurement-recommendations-cell-note">
                       {row.estimated_days_of_coverage === null
@@ -2372,17 +2372,17 @@ export default function ProcurementRecommendationsPage() {
                     </div>
                     {toNumber(row.reliable_open_inbound_quantity) > 0 ? (
                       <div className="procurement-recommendations-cell-note">
-                        + {ui("{quantity} reliable inbound").replace("{quantity}", formatUiNumber(row.reliable_open_inbound_quantity))}
+                        + {ui("{quantity} reliable inbound").replace("{quantity}", formatUiNumber(row.reliable_open_inbound_quantity, 4))}
                       </div>
                     ) : null}
                   </td>
                   <td>
                     <div className="procurement-recommendations-cell-main">
-                      {formatUiNumber(row.recommended_reorder_quantity)} {row.unit || ""}
+                      {formatUiNumber(row.recommended_reorder_quantity, 4)} {row.unit || ""}
                     </div>
                     <div className="procurement-recommendations-cell-note">
-                      {ui("Target {quantity}").replace("{quantity}", formatUiNumber(row.target_stock_quantity))}
-                      {toNumber(row.min_order_quantity) > 0 ? ` · ${ui("MOQ {quantity}").replace("{quantity}", formatUiNumber(row.min_order_quantity))}` : ""}
+                      {ui("Target {quantity}").replace("{quantity}", formatUiNumber(row.target_stock_quantity, 4))}
+                      {toNumber(row.min_order_quantity) > 0 ? ` · ${ui("MOQ {quantity}").replace("{quantity}", formatUiNumber(row.min_order_quantity, 4))}` : ""}
                     </div>
                     {row.package_rounding_applied ? (
                       <div className="procurement-recommendations-cell-warning">{ui("Package rounding applied")}</div>
@@ -2885,7 +2885,7 @@ export default function ProcurementRecommendationsPage() {
                       <td style={styles.td}>
                         <div>{ui("{count} item(s)").replace("{count}", formatUiNumber(po.item_count, 0))}</div>
                         <div style={styles.mutedText}>
-                          {ui("Qty {quantity}").replace("{quantity}", formatUiNumber(po.total_quantity))}
+                          {ui("Qty {quantity}").replace("{quantity}", formatUiNumber(po.total_quantity, 4))}
                         </div>
                         <ul style={styles.reasonList}>
                           {po.items.slice(0, 3).map((item) => (
@@ -2893,7 +2893,7 @@ export default function ProcurementRecommendationsPage() {
                               key={`${po.purchase_order_id}-${item.product_id}`}
                             >
                               {item.product_name || item.product_id}:{" "}
-                              {formatUiNumber(item.quantity)} @{" "}
+                              {formatUiNumber(item.quantity, 4)} @{" "}
                               {formatUiMoney(item.unit_cost, po.currency)}
                             </li>
                           ))}
@@ -3071,7 +3071,7 @@ export default function ProcurementRecommendationsPage() {
               <div style={styles.metricLine}>
                 <strong>{ui("ADU:")}</strong>{" "}
                 {ui("{value} {unit}/day")
-                  .replace("{value}", formatUiNumber(selectedDetail.average_daily_usage))
+                  .replace("{value}", formatUiNumber(selectedDetail.average_daily_usage, 4))
                   .replace("{unit}", selectedDetail.unit || ui("unit"))}
               </div>
               <div style={styles.metricLine}>
@@ -3103,24 +3103,24 @@ export default function ProcurementRecommendationsPage() {
 
             <div style={styles.detailCard}>
               <div style={styles.statLabel}>{ui("Threshold and supply position")}</div>
-              <div style={styles.metricLine}><strong>{ui("Current stock:")}</strong> {formatUiNumber(selectedDetail.current_quantity)} {selectedDetail.unit || ""}</div>
-              <div style={styles.metricLine}><strong>{ui("Current product minimum:")}</strong> {formatUiNumber(selectedDetail.product_min_stock ?? selectedDetail.min_stock)} {selectedDetail.unit || ""}</div>
-              <div style={styles.metricLine}><strong>{ui("Calculated threshold:")}</strong> {formatUiNumber(selectedDetail.system_recommended_min_stock ?? selectedDetail.calculated_min_stock)} {selectedDetail.unit || ""}</div>
-              <div style={styles.metricLine}><strong>{ui("Governed threshold:")}</strong> {formatUiNumber(selectedDetail.governed_min_stock ?? selectedDetail.min_stock)} {selectedDetail.unit || ""}</div>
+              <div style={styles.metricLine}><strong>{ui("Current stock:")}</strong> {formatUiNumber(selectedDetail.current_quantity, 4)} {selectedDetail.unit || ""}</div>
+              <div style={styles.metricLine}><strong>{ui("Current product minimum:")}</strong> {formatUiNumber(selectedDetail.product_min_stock ?? selectedDetail.min_stock, 4)} {selectedDetail.unit || ""}</div>
+              <div style={styles.metricLine}><strong>{ui("Calculated threshold:")}</strong> {formatUiNumber(selectedDetail.system_recommended_min_stock ?? selectedDetail.calculated_min_stock, 4)} {selectedDetail.unit || ""}</div>
+              <div style={styles.metricLine}><strong>{ui("Governed threshold:")}</strong> {formatUiNumber(selectedDetail.governed_min_stock ?? selectedDetail.min_stock, 4)} {selectedDetail.unit || ""}</div>
               <div style={styles.metricLine}><strong>{ui("Threshold evidence:")}</strong> {formatUiNumber(toNumber(selectedDetail.min_stock_confidence_score) * 100, 0)}% · {canonicalDisplayLabel(selectedDetail.min_stock_recommendation_status)}</div>
-              <div style={styles.metricLine}><strong>{ui("Gross open inbound:")}</strong> {formatUiNumber(selectedDetail.gross_open_inbound_quantity)} {selectedDetail.unit || ""}</div>
-              <div style={styles.metricLine}><strong>{ui("Reliable inbound counted:")}</strong> {formatUiNumber(selectedDetail.reliable_open_inbound_quantity)} {selectedDetail.unit || ""}</div>
-              <div style={styles.metricLine}><strong>{ui("At-risk inbound excluded:")}</strong> {formatUiNumber(selectedDetail.at_risk_open_inbound_quantity)} {selectedDetail.unit || ""}</div>
-              <div style={styles.metricLine}><strong>{ui("Inventory position:")}</strong> {formatUiNumber(selectedDetail.current_inventory_position)} {selectedDetail.unit || ""}</div>
+              <div style={styles.metricLine}><strong>{ui("Gross open inbound:")}</strong> {formatUiNumber(selectedDetail.gross_open_inbound_quantity, 4)} {selectedDetail.unit || ""}</div>
+              <div style={styles.metricLine}><strong>{ui("Reliable inbound counted:")}</strong> {formatUiNumber(selectedDetail.reliable_open_inbound_quantity, 4)} {selectedDetail.unit || ""}</div>
+              <div style={styles.metricLine}><strong>{ui("At-risk inbound excluded:")}</strong> {formatUiNumber(selectedDetail.at_risk_open_inbound_quantity, 4)} {selectedDetail.unit || ""}</div>
+              <div style={styles.metricLine}><strong>{ui("Inventory position:")}</strong> {formatUiNumber(selectedDetail.current_inventory_position, 4)} {selectedDetail.unit || ""}</div>
             </div>
 
             <div style={styles.detailCard}>
               <div style={styles.statLabel}>{ui("Separate reorder plan")}</div>
               <div style={styles.metricLine}><strong>{ui("Target coverage:")}</strong> {ui("{count} days").replace("{count}", formatUiNumber(selectedDetail.target_coverage_days ?? detailQuery.data?.target_coverage_days, 0))}</div>
-              <div style={styles.metricLine}><strong>{ui("Target stock:")}</strong> {formatUiNumber(selectedDetail.target_stock_quantity)} {selectedDetail.unit || ""}</div>
-              <div style={styles.metricLine}><strong>{ui("Need before MOQ:")}</strong> {formatUiNumber(selectedDetail.base_reorder_quantity)} {selectedDetail.unit || ""}</div>
-              <div style={styles.metricLine}><strong>{ui("MOQ-adjusted need:")}</strong> {formatUiNumber(selectedDetail.moq_adjusted_reorder_quantity)} {selectedDetail.unit || ""}</div>
-              <div style={styles.metricLine}><strong>{ui("Recommended order:")}</strong> {formatUiNumber(selectedDetail.recommended_reorder_quantity)} {selectedDetail.unit || ""}</div>
+              <div style={styles.metricLine}><strong>{ui("Target stock:")}</strong> {formatUiNumber(selectedDetail.target_stock_quantity, 4)} {selectedDetail.unit || ""}</div>
+              <div style={styles.metricLine}><strong>{ui("Need before MOQ:")}</strong> {formatUiNumber(selectedDetail.base_reorder_quantity, 4)} {selectedDetail.unit || ""}</div>
+              <div style={styles.metricLine}><strong>{ui("MOQ-adjusted need:")}</strong> {formatUiNumber(selectedDetail.moq_adjusted_reorder_quantity, 4)} {selectedDetail.unit || ""}</div>
+              <div style={styles.metricLine}><strong>{ui("Recommended order:")}</strong> {formatUiNumber(selectedDetail.recommended_reorder_quantity, 4)} {selectedDetail.unit || ""}</div>
               <p style={styles.riskText}>{ui("Package size and MOQ affect this order quantity only; they do not inflate the minimum-stock threshold.")}</p>
             </div>
 
@@ -3360,7 +3360,7 @@ export default function ProcurementRecommendationsPage() {
               </div>
               <div style={styles.metricLine}>
                 <strong>{ui("MOQ:")}</strong>{" "}
-                {formatUiNumber(selectedDetail.min_order_quantity)}{" "}
+                {formatUiNumber(selectedDetail.min_order_quantity, 4)}{" "}
                 {selectedDetail.unit || ""}
               </div>
               <div style={styles.metricLine}>
@@ -3373,13 +3373,13 @@ export default function ProcurementRecommendationsPage() {
                   selectedDetail.recommended_order_package_count,
                   0,
                 )}{" "}
-                × {formatUiNumber(selectedDetail.units_per_order_package || 1)}{" "}
+                × {formatUiNumber(selectedDetail.units_per_order_package || 1, 4)}{" "}
                 {selectedDetail.unit || ui("unit(s)")}
               </div>
               {selectedDetail.package_rounding_applied ? (
                 <div style={styles.metricLine}>
                   <strong>{ui("Package rounding:")}</strong> +
-                  {formatUiNumber(selectedDetail.package_rounding_added_quantity)}{" "}
+                  {formatUiNumber(selectedDetail.package_rounding_added_quantity, 4)}{" "}
                   {selectedDetail.unit || ""}
                 </div>
               ) : null}
@@ -3428,7 +3428,7 @@ export default function ProcurementRecommendationsPage() {
               </p>
               <p style={styles.riskText}>
                 {ui("Recommend {quantity} {unit} from {supplier}.")
-                  .replace("{quantity}", formatUiNumber(row.recommended_reorder_quantity))
+                  .replace("{quantity}", formatUiNumber(row.recommended_reorder_quantity, 4))
                   .replace("{unit}", row.unit || ui("units"))
                   .replace("{supplier}", row.recommended_supplier_name || ui("unassigned supplier"))}
               </p>
@@ -3861,7 +3861,7 @@ export default function ProcurementRecommendationsPage() {
                       <td style={styles.td}>{row.product_name || row.product_id}</td>
                       <td style={styles.td}>{row.supplier_name || "-"}</td>
                       <td style={styles.td}>{canonicalDisplayLabel(row.urgency)}</td>
-                      <td style={styles.td}>{formatUiNumber(row.recommended_reorder_quantity)}</td>
+                      <td style={styles.td}>{formatUiNumber(row.recommended_reorder_quantity, 4)}</td>
                       <td style={styles.td}>{formatUiMoney(row.estimated_total_cost, row.currency)}</td>
                       <td style={styles.td}>{(row.warnings ?? []).map((warning) => warning.code).join(", ") || "-"}</td>
                     </tr>
@@ -4038,16 +4038,16 @@ export default function ProcurementRecommendationsPage() {
                         </Badge>
                       </td>
                       <td style={styles.td}>
-                        {formatUiNumber(row.recommended_reorder_quantity)} / {formatUiNumber(row.ordered_quantity)} {row.unit || ""}
+                        {formatUiNumber(row.recommended_reorder_quantity, 4)} / {formatUiNumber(row.ordered_quantity, 4)} {row.unit || ""}
                       </td>
                       <td style={styles.td}>
-                        {formatUiNumber(row.received_quantity)} {row.unit || ""}
+                        {formatUiNumber(row.received_quantity, 4)} {row.unit || ""}
                         {row.fulfillment_ratio !== null && row.fulfillment_ratio !== undefined ? (
                           <div style={styles.mutedText}>{ui("{percent}% fulfilled").replace("{percent}", formatUiNumber(toNumber(row.fulfillment_ratio) * 100, 0))}</div>
                         ) : null}
                       </td>
                       <td style={styles.td}>
-                        {formatUiNumber(row.current_quantity)} / {formatUiNumber(row.governed_min_stock_at_decision)} {row.unit || ""}
+                        {formatUiNumber(row.current_quantity, 4)} / {formatUiNumber(row.governed_min_stock_at_decision, 4)} {row.unit || ""}
                         <div style={row.threshold_met ? styles.mutedText : styles.warningText}>
                           {row.threshold_met ? ui("Threshold met") : ui("Below governed threshold")}
                         </div>
@@ -4210,7 +4210,7 @@ export default function ProcurementRecommendationsPage() {
                         <div style={styles.mutedText}>{canonicalDisplayLabel(exception.urgency || "unknown")}</div>
                         <div style={styles.mutedText}>
                           {ui("Recommend {quantity} · {cost}")
-                            .replace("{quantity}", formatUiNumber(exception.recommended_reorder_quantity))
+                            .replace("{quantity}", formatUiNumber(exception.recommended_reorder_quantity, 4))
                             .replace("{cost}", formatUiMoney(exception.estimated_total_cost, exception.currency || exception.row?.currency))}
                         </div>
                       </td>
