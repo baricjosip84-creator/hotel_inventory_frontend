@@ -53,8 +53,18 @@ check('Other shipment mutations remain independently governed', () => assert.mat
 function makeHarness() {
   const events = [], queries = [], banners = [], errors = [];
   class ApiError extends Error {}
+  const initialDrafts = {
+    'line-1': { discrepancy_reason: 'old shortage', quantity_received: '1' },
+    'line-2': { discrepancy_reason: 'other line', quantity_received: '2' },
+    'line-other-shipment': { discrepancy_reason: 'other shipment', quantity_received: '3' }
+  };
+  let drafts = { ...initialDrafts };
   const env = {
-    shipmentItems: [{ product_id: 'product-1', product_name: 'Mineral Water 0.50L' }],
+    shipmentItems: [
+      { id: 'line-other-shipment', shipment_id: 'shipment-2', product_id: 'product-1', product_name: 'Other shipment product' },
+      { id: 'line-1', shipment_id: 'shipment-1', product_id: 'product-1', product_name: 'Mineral Water 0.50L' },
+      { id: 'line-2', shipment_id: 'shipment-1', product_id: 'product-2', product_name: 'Other product' }
+    ],
     selectedShipmentId: 'shipment-1', selectedShipment: { purchase_order_id: 'po-1' },
     formatShipmentQuantity: (x) => String(x),
     ui: (text) => text,
@@ -63,6 +73,7 @@ function makeHarness() {
     showTenantActionError: (message) => events.push({ type: 'error', message }),
     setPageMessage: (message) => banners.push(message),
     setPageError: (message) => errors.push(message),
+    setReceiveDrafts: (updater) => { drafts = updater(drafts); },
     queryClient: {
       refetchQueries: async (value) => queries.push(['refetch', ...value.queryKey]),
       invalidateQueries: async (value) => queries.push(['invalidate', ...value.queryKey])
@@ -70,11 +81,11 @@ function makeHarness() {
   };
   const success = vm.runInNewContext(`(${config.onSuccess})`, env);
   const failure = vm.runInNewContext(`(${config.onError})`, env);
-  return { success, failure, events, queries, banners, errors, ApiError };
+  return { success, failure, events, queries, banners, errors, ApiError, initialDrafts, getDrafts: () => drafts };
 }
 
 const response = { purchase_order_id: 'po-1', linked_purchase_order_receiving_summary: { received_quantity: 1, ordered_quantity: 36 } };
-const variables = { item: { product_id: 'product-1', quantity_received: 1 } };
+const variables = { shipmentId: 'shipment-1', item: { product_id: 'product-1', quantity_received: 1 } };
 const h = makeHarness();
 await h.success(response, variables);
 check('Actual successful receiving shows exactly one global toast', () => assert.equal(h.events.filter((x) => x.type === 'success').length, 1));
@@ -87,8 +98,14 @@ check('Receipt refreshes both shipment and PO reads', () => {
   assert(h.queries.some((x) => x.includes('purchase-orders')));
   assert(h.queries.some((x) => x.includes('stock')));
 });
+check('Confirmed receipt removes only its own stale draft', () => {
+  assert.equal(Object.hasOwn(h.getDrafts(), 'line-1'), false);
+  assert.equal(h.getDrafts()['line-2'], h.initialDrafts['line-2']);
+  assert.equal(h.getDrafts()['line-other-shipment'], h.initialDrafts['line-other-shipment']);
+  assert.equal(h.initialDrafts['line-1'].discrepancy_reason, 'old shortage');
+});
 const h2 = makeHarness();
-await h2.success({ purchase_order_id: null, linked_purchase_order_receiving_summary: null }, { item: { product_id: 'product-1', quantity_received: 2 } });
+await h2.success({ purchase_order_id: null, linked_purchase_order_receiving_summary: null }, { shipmentId: 'shipment-1', item: { product_id: 'product-1', quantity_received: 2 } });
 check('Unlinked shipment also toasts correctly, without invented PO progress', () => {
   assert.equal(h2.events.length, 1);
   assert.match(h2.events[0].message, /\+2 received into stock/);
@@ -102,6 +119,7 @@ check('Backend receive failure shows one error toast, not success', () => {
   assert.equal(h3.errors.at(-1), 'A saved quantity conflicts with this receipt');
   assert.equal(h3.banners.at(-1), null);
 });
+check('Failed receipt preserves all existing drafts', () => assert.deepEqual(h3.getDrafts(), h3.initialDrafts));
 const h4 = makeHarness();
 await h4.failure(new Error('connection lost'));
 check('Unexpected receive failure emits truthful generic error, not success', () => {
@@ -109,4 +127,7 @@ check('Unexpected receive failure emits truthful generic error, not success', ()
   assert.equal(h4.events[0].type, 'error');
   assert.equal(h4.events[0].message, 'Failed to receive shipment item.');
 });
+const h5 = makeHarness();
+await h5.success(response, { shipmentId: 'unknown-shipment', item: { product_id: 'product-1', quantity_received: 1 } });
+check('Unmatched receipt does not discard another shipment draft', () => assert.deepEqual(h5.getDrafts(), h5.initialDrafts));
 console.log(`FT165 receiving success/error visible toast regression: ${count}/${count} PASS`);

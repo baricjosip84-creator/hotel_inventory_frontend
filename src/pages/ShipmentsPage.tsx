@@ -667,7 +667,7 @@ export default function ShipmentsPage() {
     const amount = Number(value);
     if (!Number.isFinite(amount)) return String(value);
     try {
-      return formatLocalizedCurrency(amount, normalizeCurrencyCode(currency || getActiveTenantCurrency()), locale, { maximumFractionDigits: 2 });
+      return formatLocalizedCurrency(amount, normalizeCurrencyCode(currency || getActiveTenantCurrency()), locale, { maximumFractionDigits: 4 });
     } catch {
       return formatCurrency(value, currency);
     }
