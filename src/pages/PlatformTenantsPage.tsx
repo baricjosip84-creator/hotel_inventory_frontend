@@ -108,6 +108,7 @@ export default function PlatformTenantsPage() {
   });
   const [entitlements, setEntitlements] = useState({ plan_code: 'standard', feature_flags: {} as FeatureFlags, limits: {} as TenantLimits });
   const [tenantUserForm, setTenantUserForm] = useState({ email: '', name: '', role: 'admin' as TenantRole, password: '' });
+  const [supportPolicyBaseline, setSupportPolicyBaseline] = useState<{ tenantId: string; policy: SupportPolicy } | null>(null);
   const [supportPolicy, setSupportPolicy] = useState<SupportPolicy>({
     support_enabled: true,
     require_ticket_reference: true,
@@ -163,14 +164,16 @@ export default function PlatformTenantsPage() {
       feature_flags: detailsQuery.data.tenant.feature_flags || {},
       limits: detailsQuery.data.tenant.limits || {}
     });
-    setSupportPolicy({
+    const loadedSupportPolicy = {
       support_enabled: detailsQuery.data.tenant.support_policy?.support_enabled !== false,
       require_ticket_reference: detailsQuery.data.tenant.support_policy?.require_ticket_reference !== false,
       require_customer_consent: detailsQuery.data.tenant.support_policy?.require_customer_consent === true,
       emergency_admin_requires_approval: detailsQuery.data.tenant.support_policy?.emergency_admin_requires_approval !== false,
       max_duration_minutes: detailsQuery.data.tenant.support_policy?.max_duration_minutes || 120,
       allowed_access_levels: detailsQuery.data.tenant.support_policy?.allowed_access_levels || supportAccessLevels
-    });
+    };
+    setSupportPolicy(loadedSupportPolicy);
+    setSupportPolicyBaseline({ tenantId: detailsQuery.data.tenant.id, policy: loadedSupportPolicy });
   }, [detailsQuery.data]);
 
   const invalidateSelectedTenant = async () => {
@@ -259,7 +262,7 @@ export default function PlatformTenantsPage() {
   });
 
   const saveSupportPolicy = useMutation({
-    mutationFn: () => platformApiRequest(`/platform/tenants/${selected}/support-policy`, { method: 'PATCH', body: JSON.stringify(supportPolicy) }),
+    mutationFn: () => platformApiRequest(`/platform/tenants/${selected}/support-policy`, { method: 'PATCH', body: JSON.stringify({ ...supportPolicy, expected_policy: supportPolicyBaseline?.policy }) }),
     onSuccess: async () => {
       setFeedback({ tone: 'good', text: 'Support access policy saved.' });
       await invalidateSelectedTenant();
@@ -528,6 +531,7 @@ export default function PlatformTenantsPage() {
 
           {detailsQuery.data ? <>
             <div className="platform-tenants__detail-summary">
+              <div><strong>Organization ID (for sign-in)</strong><span>{detailsQuery.data.tenant.id}</span></div>
               <div><strong>Lifecycle</strong><span>{humanize(detailsQuery.data.tenant.status)}</span></div>
               <div><strong>Billing</strong><span>{humanize(detailsQuery.data.tenant.billing_status)} {canReadBilling ? <Link to={`/platform/billing?tenant_id=${encodeURIComponent(selected)}`}>Open Billing</Link> : null}</span></div>
               <div><strong>Plan</strong><span>{detailsQuery.data.tenant.plan_code || 'Not set'}</span></div>
@@ -557,7 +561,7 @@ export default function PlatformTenantsPage() {
               <div className="platform-tenants__checkbox-grid"><label className="platform-tenants__checkbox"><input type="checkbox" checked={supportPolicy.support_enabled !== false} onChange={(event) => setSupportPolicy({ ...supportPolicy, support_enabled: event.target.checked })} /><span>Support access enabled</span></label><label className="platform-tenants__checkbox"><input type="checkbox" checked={supportPolicy.require_ticket_reference !== false} onChange={(event) => setSupportPolicy({ ...supportPolicy, require_ticket_reference: event.target.checked })} /><span>Require ticket/reference</span></label><label className="platform-tenants__checkbox"><input type="checkbox" checked={supportPolicy.require_customer_consent === true} onChange={(event) => setSupportPolicy({ ...supportPolicy, require_customer_consent: event.target.checked })} /><span>Require customer consent note</span></label><label className="platform-tenants__checkbox"><input type="checkbox" checked={supportPolicy.emergency_admin_requires_approval !== false} onChange={(event) => setSupportPolicy({ ...supportPolicy, emergency_admin_requires_approval: event.target.checked })} /><span>Emergency admin requires approval</span></label></div>
               <div className="platform-tenants__form-grid platform-tenants__form-grid--compact"><label><span>Max support duration, minutes</span><input type="number" min={15} max={480} value={supportPolicy.max_duration_minutes || 120} onChange={(event) => setSupportPolicy({ ...supportPolicy, max_duration_minutes: Number(event.target.value) })} /></label></div>
               <div className="platform-tenants__checkbox-grid">{supportAccessLevels.map((level) => { const selectedLevels = supportPolicy.allowed_access_levels || supportAccessLevels; const checked = selectedLevels.includes(level); return <label key={level} className="platform-tenants__checkbox"><input type="checkbox" checked={checked} onChange={(event) => { const next = event.target.checked ? Array.from(new Set([...selectedLevels, level])) : selectedLevels.filter((item) => item !== level); setSupportPolicy({ ...supportPolicy, allowed_access_levels: next.length ? next : [level] }); }} /><span>Allow {humanize(level)}</span></label>; })}</div>
-              <div className="platform-tenants__action-row"><button type="button" className="app-button app-button--primary" onClick={() => saveSupportPolicy.mutate()} disabled={saveSupportPolicy.isPending || !supportPolicyDirty}>{saveSupportPolicy.isPending ? 'Saving…' : 'Save support policy'}</button><span className="platform-tenants__muted">{supportPolicyDirty ? 'Unsaved support-policy changes.' : 'No support-policy changes.'}</span></div>{saveSupportPolicy.error ? <div className="platform-tenants__inline-error">{readableError(saveSupportPolicy.error)}</div> : null}
+              <div className="platform-tenants__action-row"><button type="button" className="app-button app-button--primary" onClick={() => saveSupportPolicy.mutate()} disabled={saveSupportPolicy.isPending || !supportPolicyDirty || supportPolicyBaseline?.tenantId !== selected}>{saveSupportPolicy.isPending ? 'Saving…' : 'Save support policy'}</button><span className="platform-tenants__muted">{supportPolicyDirty ? 'Unsaved support-policy changes.' : 'No support-policy changes.'}</span></div>{saveSupportPolicy.error ? <div className="platform-tenants__inline-error">{readableError(saveSupportPolicy.error)} <button type="button" className="app-button app-button--secondary" onClick={() => { saveSupportPolicy.reset(); void detailsQuery.refetch(); }}>Reload current policy</button></div> : null}
             </div> : null}
 
             <div className="platform-tenants__subsection"><OperationalSectionHeader iconPath="/platform/tenant-timeline" title="Supporting tenant operations" description="Open related platform pages with the selected tenant carried in the URL where supported." /><div className="platform-tenants__link-row"><Link to={`/platform/tenant-health?tenant_id=${encodeURIComponent(selected)}`}>Tenant health</Link><Link to={`/platform/tenant-lifecycle?tenant_id=${encodeURIComponent(selected)}`}>Lifecycle</Link><Link to={`/platform/tenant-contacts?tenant_id=${encodeURIComponent(selected)}`}>Contacts</Link><Link to={`/platform/tenant-tasks?tenant_id=${encodeURIComponent(selected)}`}>Tasks</Link>{canReadBilling ? <Link to={`/platform/billing?tenant_id=${encodeURIComponent(selected)}`}>Billing</Link> : null}{canExport ? <Link to={`/platform/tenant-exports?tenant_id=${encodeURIComponent(selected)}`}>Tenant exports</Link> : null}</div></div>

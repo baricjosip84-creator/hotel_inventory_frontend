@@ -26,6 +26,7 @@ export function LoginPage() {
   const { t } = useAppTranslation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [tenantId, setTenantId] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -51,7 +52,7 @@ export function LoginPage() {
     try {
       const response = await apiRequest<AuthTokens>('/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ email: email.trim(), password })
+        body: JSON.stringify({ email: email.trim(), password, ...(tenantId.trim() ? { tenant_id: tenantId.trim() } : {}) })
       });
       saveAuthTokens(response);
       navigate('/dashboard');
@@ -89,6 +90,7 @@ export function LoginPage() {
             <form onSubmit={submit} style={styles.form} data-auth-form="true">
               <label style={styles.field}><span style={styles.label}>{t('tenantLogin.email')}</span><input id="login-email" type="email" placeholder={t('tenantLogin.emailPlaceholder')} value={email} onChange={(e) => setEmail(e.target.value)} style={styles.input} autoComplete="email" required /></label>
               <label style={styles.field}><span style={styles.label}>{t('tenantLogin.password')}</span><input id="login-password" type="password" placeholder={t('tenantLogin.passwordPlaceholder')} value={password} onChange={(e) => setPassword(e.target.value)} style={styles.input} autoComplete="current-password" required /></label>
+              <label style={styles.field}><span style={styles.label}>{t('tenantLogin.organizationId', 'Organization ID (optional)')}</span><input id="login-tenant-id" type="text" placeholder={t('tenantLogin.organizationIdPlaceholder', 'Ask your administrator if you use multiple organizations')} value={tenantId} onChange={(e) => setTenantId(e.target.value)} style={styles.input} autoComplete="off" /></label>
               <button type="submit" disabled={busy} style={{ ...styles.button, ...(busy ? styles.disabled : {}) }}>{busy ? t('tenantLogin.signingIn') : t('tenantLogin.signIn')}</button>
             </form>
             <div style={styles.help}>{t('tenantLogin.help')}</div>

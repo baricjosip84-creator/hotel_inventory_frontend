@@ -92,6 +92,7 @@ export default function PlatformPrivacyRequestsPage() {
   const [form,setForm]=useState<FormState>(()=>emptyForm());
   const [originalForm,setOriginalForm]=useState<FormState | null>(null);
   const [editingId,setEditingId]=useState('');
+  const [editingVerified,setEditingVerified]=useState(false);
   const [actionNotes,setActionNotes]=useState<Record<string,string>>({});
   const [rejectReasons,setRejectReasons]=useState<Record<string,string>>({});
   const [message,setMessage]=useState('');
@@ -109,8 +110,8 @@ export default function PlatformPrivacyRequestsPage() {
   const pageNumber=Math.floor(offset/PAGE_SIZE)+1;
   const setFilter=(key:string,value:string)=>{ const next=new URLSearchParams(searchParams); if(value)next.set(key,value);else next.delete(key); setSearchParams(next,{replace:true}); };
   const refresh=()=>requests.refetch();
-  const resetForm=()=>{setForm(emptyForm());setOriginalForm(null);setEditingId('');};
-  const buildPayload=()=>{ const body:Record<string,unknown>={request_type:form.request_type,priority:form.priority,requester_name:clean(form.requester_name),requester_email:form.requester_email.trim(),subject_identifier:clean(form.subject_identifier),summary:form.summary.trim(),due_at:toIsoDateTimeOrNull(form.due_at)}; if(canReadTenants)body.tenant_id=form.tenant_id||null; if(canReadUsers)body.assigned_platform_user_id=form.assigned_platform_user_id||null; return body; };
+  const resetForm=()=>{setForm(emptyForm());setOriginalForm(null);setEditingId('');setEditingVerified(false);};
+  const buildPayload=()=>{ const body:Record<string,unknown>={request_type:form.request_type,priority:form.priority,requester_name:clean(form.requester_name),requester_email:form.requester_email.trim(),subject_identifier:clean(form.subject_identifier),summary:form.summary.trim(),due_at:toIsoDateTimeOrNull(form.due_at)}; if(canReadTenants)body.tenant_id=form.tenant_id||null; if(canReadUsers)body.assigned_platform_user_id=form.assigned_platform_user_id||null; if(editingVerified){for(const key of ["tenant_id","request_type","requester_name","requester_email","subject_identifier","summary"])delete body[key];} return body; };
   const invalidate=()=>queryClient.invalidateQueries({queryKey:['platform','privacy-requests']});
 
   const save=useMutation({ mutationFn:()=>platformApiRequest(editingId?`/platform/privacy-requests/${editingId}`:'/platform/privacy-requests',{method:editingId?'PATCH':'POST',body:JSON.stringify(buildPayload())}), onSuccess:()=>{setMessage(editingId?'Privacy request details saved.':'Privacy request created in Intake.');setMutationError('');resetForm();invalidate();}, onError:(error)=>setMutationError(readableError(error)) });
@@ -118,7 +119,7 @@ export default function PlatformPrivacyRequestsPage() {
   const verify=useMutation({ mutationFn:(id:string)=>platformApiRequest(`/platform/privacy-requests/${id}/verify`,{method:'POST',body:JSON.stringify({notes:clean(actionNotes[id]||'')})}), onSuccess:(_,id)=>{setMessage('Verification action recorded.');setMutationError('');setActionNotes((current)=>({...current,[id]:''}));invalidate();}, onError:(error)=>setMutationError(readableError(error)) });
   const close=useMutation({ mutationFn:({id,nextStatus}:{id:string;nextStatus:string})=>platformApiRequest(`/platform/privacy-requests/${id}/close`,{method:'POST',body:JSON.stringify({status:nextStatus,resolution_notes:clean(actionNotes[id]||''),rejection_reason:nextStatus==='rejected'?clean(rejectReasons[id]||''):null})}), onSuccess:(_,variables)=>{setMessage(`Privacy request recorded as ${pretty(variables.nextStatus)}.`);setMutationError('');setActionNotes((current)=>({...current,[variables.id]:''}));setRejectReasons((current)=>({...current,[variables.id]:''}));invalidate();}, onError:(error)=>setMutationError(readableError(error)) });
 
-  const beginEdit=(row:PrivacyRequest)=>{const next=toForm(row);setEditingId(row.id);setForm(next);setOriginalForm(next);setMessage('');setMutationError('');scrollToFormSection('platform-privacy-requests-form');};
+  const beginEdit=(row:PrivacyRequest)=>{const next=toForm(row);setEditingId(row.id);setEditingVerified(Boolean(row.verified_at));setForm(next);setOriginalForm(next);setMessage('');setMutationError('');scrollToFormSection('platform-privacy-requests-form');};
   const validForm=Boolean(form.requester_email.trim()&&form.summary.trim()&&validEmail(form.requester_email)&&(!form.due_at||toIsoDateTimeOrNull(form.due_at)));
   const canSave=canWrite&&validForm&&!save.isPending&&(!editingId||!sameForm(originalForm,form));
 
@@ -154,16 +155,17 @@ export default function PlatformPrivacyRequestsPage() {
     {canWrite?<section id="platform-privacy-requests-form" className="io-workspace-panel platform-privacy-requests__section">
       <OperationalSectionHeader iconPath="/platform/privacy-requests" title={editingId?'Edit request details':'Create privacy request'} description={editingId?'Workflow status, verification and closure evidence are intentionally excluded from ordinary edits. Closed records are immutable.':'New records always enter Intake. Use the explicit workflow actions below to record later state changes.'} actions={editingId?<button type="button" className="app-button app-button--secondary" onClick={resetForm}>Cancel edit</button>:undefined}/>
       <div className="platform-privacy-requests__form-grid">
-        <label>Request type<select value={form.request_type} onChange={(e)=>setForm({...form,request_type:e.target.value})}>{requestTypes.map((item)=><option key={item} value={item}>{pretty(item)}</option>)}</select></label>
+        <label>Request type<select disabled={editingVerified} value={form.request_type} onChange={(e)=>setForm({...form,request_type:e.target.value})}>{requestTypes.map((item)=><option key={item} value={item}>{pretty(item)}</option>)}</select></label>
         <label>Priority<select value={form.priority} onChange={(e)=>setForm({...form,priority:e.target.value})}>{priorities.map((item)=><option key={item} value={item}>{pretty(item)}</option>)}</select></label>
-        {canReadTenants?<label>Tenant<select value={form.tenant_id} onChange={(e)=>setForm({...form,tenant_id:e.target.value})}><option value="">Platform-wide / none</option>{(tenants.data||[]).map((tenant)=><option key={tenant.id} value={tenant.id}>{tenant.name}</option>)}</select></label>:<div className="platform-privacy-requests__restricted"><strong>Tenant linkage preserved</strong><span>{editingId?'Existing restricted linkage is not changed by this edit.':'TENANTS_READ is required to link a tenant.'}</span></div>}
+        {canReadTenants?<label>Tenant<select disabled={editingVerified} value={form.tenant_id} onChange={(e)=>setForm({...form,tenant_id:e.target.value})}><option value="">Platform-wide / none</option>{(tenants.data||[]).map((tenant)=><option key={tenant.id} value={tenant.id}>{tenant.name}</option>)}</select></label>:<div className="platform-privacy-requests__restricted"><strong>Tenant linkage preserved</strong><span>{editingId?'Existing restricted linkage is not changed by this edit.':'TENANTS_READ is required to link a tenant.'}</span></div>}
         {canReadUsers?<label>Assignee<select value={form.assigned_platform_user_id} onChange={(e)=>setForm({...form,assigned_platform_user_id:e.target.value})}><option value="">Unassigned</option>{(users.data||[]).filter((user)=>user.is_active!==false).map((user)=><option key={user.id} value={user.id}>{user.email}</option>)}</select></label>:<div className="platform-privacy-requests__restricted"><strong>Assignee linkage preserved</strong><span>{editingId?'Existing restricted linkage is not changed by this edit.':'PLATFORM_USERS_READ is required to assign a Platform user.'}</span></div>}
-        <label>Requester name<input value={form.requester_name} maxLength={200} onChange={(e)=>setForm({...form,requester_name:e.target.value})} /></label>
-        <label>Requester email<input type="email" value={form.requester_email} onChange={(e)=>setForm({...form,requester_email:e.target.value})} /></label>
-        <label>Subject identifier<input value={form.subject_identifier} maxLength={255} onChange={(e)=>setForm({...form,subject_identifier:e.target.value})} /></label>
+        <label>Requester name<input readOnly={editingVerified} value={form.requester_name} maxLength={200} onChange={(e)=>setForm({...form,requester_name:e.target.value})} /></label>
+        <label>Requester email<input readOnly={editingVerified} type="email" value={form.requester_email} onChange={(e)=>setForm({...form,requester_email:e.target.value})} /></label>
+        <label>Subject identifier<input readOnly={editingVerified} value={form.subject_identifier} maxLength={255} onChange={(e)=>setForm({...form,subject_identifier:e.target.value})} /></label>
         <label>Recorded due at<input type="datetime-local" value={form.due_at} onChange={(e)=>setForm({...form,due_at:e.target.value})} /></label>
-        <label className="platform-privacy-requests__span-all">Request summary<textarea value={form.summary} maxLength={4000} onChange={(e)=>setForm({...form,summary:e.target.value})} /></label>
+        <label className="platform-privacy-requests__span-all">Request summary<textarea readOnly={editingVerified} value={form.summary} maxLength={4000} onChange={(e)=>setForm({...form,summary:e.target.value})} /></label>
       </div>
+      {editingVerified?<div role="status">Verified identity and scope are locked. For a corrected requester, tenant or scope, create a new request and verify it.</div>:null}
       {!validForm&&Boolean(form.requester_email||form.summary)?<div className="platform-privacy-requests__validation">Requester email and summary are required. Email and recorded due date must be valid.</div>:null}
       <div className="platform-privacy-requests__actions"><button type="button" className="app-button app-button--primary" disabled={!canSave} onClick={()=>save.mutate()}>{save.isPending?'Saving…':editingId?'Save details':'Create Intake request'}</button></div>
     </section>:null}
