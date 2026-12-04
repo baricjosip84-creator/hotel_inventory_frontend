@@ -465,7 +465,7 @@ export default function PlatformTenantCommunicationsPage() {
               </select>
             </label>
             <label>Occurred at
-              <input type="datetime-local" value={form.occurred_at} onChange={(event) => setForm({ ...form, occurred_at: event.target.value })} disabled={saving} />
+              <input type="datetime-local" max={toLocalDateTimeInput(new Date().toISOString())} value={form.occurred_at} onChange={(event) => setForm({ ...form, occurred_at: event.target.value })} disabled={saving} />
             </label>
             <label>Contact name
               <input maxLength={180} value={form.contact_name} onChange={(event) => setForm({ ...form, contact_name: event.target.value })} placeholder="Person or team" disabled={saving} />

@@ -23,7 +23,8 @@ check(intelligence.includes("ui(item.feature_label || 'Intelligence feature')"),
 
 // Learning Feedback: business evidence is readable/editable without JSON; raw structures are diagnostics-only.
 check(learning.includes('function businessEvidenceEntries(') && learning.includes('function businessEvidenceObject('), 'Learning Feedback has business-safe structured-evidence adapters');
-check(learning.includes("expected: formBusinessEvidence(expected, locale, ui)") && learning.includes("observed: formBusinessEvidence(observed, locale, ui)"), 'editing stored expected/observed evidence uses business text rather than serialized JSON');
+check(learning.includes("expected: nextMode === 'forecast-accuracy' ? formText(expected) : formBusinessEvidence(expected, locale, ui)") && learning.includes(": formBusinessEvidence(observed, locale, ui)"), 'editing non-forecast expected/observed evidence uses business text rather than serialized JSON');
+check(learning.includes("nextMode === 'forecast-accuracy' ? full.source_predicted_value") && learning.includes('value={form.expected} readOnly') && learning.includes("nextMode === 'forecast-accuracy' ? formText(observed") && !learning.includes('predicted_value: Number.isFinite(Number(form.expected))'), 'forecast editing uses the canonical read-only prediction and numeric observation, without sending a substituted prediction');
 check(learning.includes("<summary>{ui('Technical structured evidence')}</summary>") && /\{canViewDiagnostics \? \([\s\S]*?<pre>\{JSON\.stringify\(\{ expected, observed \}, null, 2\)\}<\/pre>[\s\S]*?\) : null\}/.test(learning), 'raw expected/observed JSON is available only inside the diagnostics-only disclosure');
 for (const forbidden of [
   'Outcome review reason JSON', 'Business impact evidence JSON', 'Target evidence JSON', 'Counterfactual reference JSON',

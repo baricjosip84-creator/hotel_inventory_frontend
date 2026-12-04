@@ -2090,7 +2090,7 @@ function buildPayload(mode: FeedbackMode, form: FeedbackFormState, sourceId: str
       accuracy_type: form.subtype || 'forecast_error',
       forecast_reference: reference,
       observed_value: Number.isFinite(Number(form.observed)) ? Number(form.observed) : undefined,
-      predicted_value: Number.isFinite(Number(form.expected)) ? Number(form.expected) : undefined,
+      // Original prediction is resolved by the server from source_id.
       observed_at: toIsoDateTime(form.observedAt)
     };
   }
@@ -5691,7 +5691,7 @@ export default function DecisionLearningFeedbackPage() {
       const status = String(full.outcome_status ?? full.calibration_status ?? full.effectiveness_status ?? full.result_status ?? 'observed');
       const subtype = String(full.outcome_type ?? full.accuracy_type ?? full.effectiveness_type ?? defaultSubtypeForMode(nextMode));
       const score = full.outcome_score ?? full.effectiveness_score ?? full.realized_value_score ?? '';
-      const expected = full.expected_result ?? full.baseline_reference ?? full.expected_tradeoff ?? full.predicted_value ?? {};
+      const expected = nextMode === 'forecast-accuracy' ? full.source_predicted_value ?? null : full.expected_result ?? full.baseline_reference ?? full.expected_tradeoff ?? full.predicted_value ?? {};
       const observed = full.observed_result ?? full.measured_result ?? full.observed_tradeoff ?? full.observed_value ?? {};
       const reference = full.source_reference ?? full.forecast_reference ?? full.policy_reference ?? full.optimization_reference ?? {};
       const refObject = reference && typeof reference === 'object' && !Array.isArray(reference) ? reference as Record<string, unknown> : {};
@@ -5730,8 +5730,8 @@ export default function DecisionLearningFeedbackPage() {
         score: score === null || score === undefined ? '' : String(score),
         reference: typeof reference === 'object' ? JSON.stringify(reference) : String(reference || ''),
         optimizationOptionId: nextMode === 'optimization-results' && typeof refObject.option_id === 'string' ? refObject.option_id : '',
-        expected: formBusinessEvidence(expected, locale, ui),
-        observed: formBusinessEvidence(observed, locale, ui),
+        expected: nextMode === 'forecast-accuracy' ? formText(expected) : formBusinessEvidence(expected, locale, ui),
+        observed: nextMode === 'forecast-accuracy' ? formText(observed === null || typeof observed === 'object' ? null : observed) : formBusinessEvidence(observed, locale, ui),
         observedAt: toLocalDateTimeValue(full.observed_at),
         measurementWindowStart: toLocalDateTimeValue(full.measurement_window_start),
         measurementWindowEnd: toLocalDateTimeValue(full.measurement_window_end),
@@ -5939,7 +5939,7 @@ export default function DecisionLearningFeedbackPage() {
           </label>
           <label>
             <span className="form-label">{ui('Source record')}</span>
-            <select className="input" value={sourceId} onChange={(event) => handleSourceChange(event.target.value)} disabled={sourceQuery.isLoading || sourceQuery.isError}>
+            <select className="input" value={sourceId} onChange={(event) => handleSourceChange(event.target.value)} disabled={sourceQuery.isLoading || sourceQuery.isError || (mode === 'forecast-accuracy' && Boolean(form.recordKey) && Boolean(sourceId))}>
               <option value="">{sourceQuery.isLoading ? ui('Loading sources…') : sourceQuery.isError ? ui('Sources unavailable') : ui('Choose a source record')}</option>
               {(sourceQuery.data?.sources || []).map((source) => <option key={source.id} value={source.id}>{feedbackSourceDisplayLabel(source, mode, locale, ui)} · {ui(formatLabel(source.status))}</option>)}
             </select>
@@ -6438,7 +6438,7 @@ export default function DecisionLearningFeedbackPage() {
             </label>
           ) : null}
           {mode === 'forecast-accuracy' ? <>
-            <label><span className="form-label">{ui('Predicted value')}</span><input className="input" type="number" step="any" value={form.expected} onChange={(event) => updateForm('expected', event.target.value)} /></label>
+            <label><span className="form-label">{ui('Predicted value')}</span><input className="input" type="number" step="any" value={form.expected} readOnly /></label>
             <label><span className="form-label">{ui('Actual observed value')}</span><input className="input" type="number" step="any" value={form.observed} onChange={(event) => updateForm('observed', event.target.value)} /></label>
           </> : <>
             {showTenantFeedbackTechnicalFields ? <label><span className="form-label">{ui('Expected result')}</span><textarea className="input" rows={4} value={form.expected} onChange={(event) => updateForm('expected', event.target.value)} placeholder={ui('What did we expect to happen?')} /></label> : null}

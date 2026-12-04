@@ -9122,6 +9122,8 @@ const rows: readonly TranslationRow[] = [
   ["Why this feed is safe to use", "Warum dieser Feed sicher verwendet werden kann", "Por qué es seguro usar este feed", "Pourquoi ce flux peut être utilisé en toute sécurité", "Zašto je ovaj tok siguran za upotrebu"],
   ["Window:", "Fenster:", "Ventana:", "Fenêtre :", "Razdoblje:"],
   ["Within allowed range", "Im zulässigen Bereich", "Dentro del rango permitido", "Dans la plage autorisée", "Unutar dopuštenog raspona"],
+  ["Budget unknown — missing prices", "Budget unbekannt — fehlende Preise", "Presupuesto indeterminado — faltan precios", "Budget indéterminé — prix manquants", "Proračun nepoznat — nedostaju cijene"],
+  ["Priced subtotal; {count} unpriced recommendations", "Zwischensumme bekannter Preise; {count} Empfehlungen ohne Preis", "Subtotal con precios; {count} recomendaciones sin precio", "Sous-total chiffré ; {count} recommandations sans prix", "Međuzbroj poznatih cijena; {count} preporuka bez cijene"],
   ["Within budget", "Im Budget", "Dentro del presupuesto", "Dans le budget", "Unutar proračuna"],
   ["Work area", "Arbeitsbereich", "Área de trabajo", "Zone de travail", "Područje rada"],
   ["Work not yet completed or cancelled", "Noch nicht abgeschlossene oder abgebrochene Arbeit", "Trabajo aún no completado ni cancelado", "Travail pas encore terminé ou annulé", "Rad koji još nije dovršen ni otkazan"],

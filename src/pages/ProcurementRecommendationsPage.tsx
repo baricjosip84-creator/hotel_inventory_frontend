@@ -23,6 +23,7 @@ import "./ProcurementRecommendationsPage.css";
 type CurrencyTotal = { currency_code: string; amount: number | string };
 
 type RecommendationSummary = {
+  unpriced_recommendation_count?: number | string;
   total_products?: number | string;
   recommended_count?: number | string;
   critical_count?: number | string;
@@ -639,6 +640,7 @@ type ReplenishmentRecommendationBulkReadinessResponse = {
   status: "approved" | "rejected" | "deferred";
   lookback_days: number | string;
   summary: {
+    unpriced_recommendation_count?: number | string;
     requested_count: number | string;
     ready_count: number | string;
     blocked_count: number | string;
@@ -761,7 +763,7 @@ function isRecommendationRowApprovalReady(row: ReplenishmentRecommendation): boo
       row.supplier_selection_confidence !== "blocked" &&
       toNumber(row.recommended_reorder_quantity) > 0 &&
       toNumber(row.lead_time_days) >= 0 &&
-      row.budget_status !== "over_budget" &&
+      !["over_budget", "currency_mismatch", "unknown_cost"].includes(row.budget_status || "") &&
       !row.converted_purchase_order_id,
   );
 }
@@ -1476,7 +1478,7 @@ export default function ProcurementRecommendationsPage() {
       approved: "Approved", rejected: "Rejected", deferred: "Deferred", pending: "Pending",
       draft: "Draft", submitted: "Submitted", cancelled: "Cancelled", completed: "Completed",
       ready: "Ready", blocked: "Blocked", unknown: "Unknown",
-      not_configured: "Not configured", within_budget: "Within budget", over_budget: "Over budget", under_budget: "Under budget",
+      unknown_cost: "Budget unknown — missing prices", not_configured: "Not configured", within_budget: "Within budget", over_budget: "Over budget", under_budget: "Under budget",
       high_confidence: "High confidence", medium_confidence: "Medium confidence", low_confidence: "Low confidence",
       product_replenishment: "Product replenishment",
       needs_review: "Needs review", needs_cost_review: "Needs cost review", submitted_for_approval: "Submitted for approval", linked: "Linked",
@@ -2031,7 +2033,7 @@ export default function ProcurementRecommendationsPage() {
         <OperationalWorkspaceStatCard
           label={ui("Recommendation spend")}
           value={formatUiMoneyBreakdown(summary.estimated_total_cost_by_currency, summary.estimated_total_cost, summary.currency)}
-          helper={ui("Estimated value of the filtered recommendations")}
+          helper={toNumber(summary.unpriced_recommendation_count) > 0 ? ui("Priced subtotal; {count} unpriced recommendations").replace("{count}", formatUiNumber(summary.unpriced_recommendation_count, 0)) : ui("Estimated value of the filtered recommendations")}
           tone="neutral"
           iconPath="/purchase-orders"
           loading={recommendationsQuery.isLoading}
@@ -2040,7 +2042,7 @@ export default function ProcurementRecommendationsPage() {
           label={ui("Budget status")}
           value={canonicalDisplayLabel(summary.budget_status || "not_configured")}
           helper={summary.budget_status === "not_configured" ? ui("No procurement budget limit is configured") : ui("Budget check for the current recommendation scope")}
-          tone={summary.budget_status === "over_budget" ? "danger" : summary.budget_status === "within_budget" ? "good" : "neutral"}
+          tone={summary.budget_status === "over_budget" ? "danger" : summary.budget_status === "within_budget" ? "good" : summary.budget_status === "unknown_cost" ? "warn" : "neutral"}
           iconPath="/reports"
           loading={recommendationsQuery.isLoading}
         />
@@ -2404,7 +2406,7 @@ export default function ProcurementRecommendationsPage() {
                       {formatUiMoney(row.estimated_total_cost, row.currency)}
                     </div>
                     <div className="procurement-recommendations-cell-note">
-                      {ui("{status} budget").replace("{status}", canonicalDisplayLabel(row.budget_status || "not_configured"))}
+                      {row.budget_status === "unknown_cost" ? canonicalDisplayLabel(row.budget_status) : ui("{status} budget").replace("{status}", canonicalDisplayLabel(row.budget_status || "not_configured"))}
                     </div>
                   </td>
                   <td>
@@ -2564,6 +2566,7 @@ export default function ProcurementRecommendationsPage() {
               .replace("{failed}", formatUiNumber(bulkReadiness.summary.failed_count, 0))
               .replace("{warnings}", formatUiNumber(bulkReadiness.summary.warning_count, 0))
               .replace("{spend}", formatUiMoneyBreakdown(bulkReadiness.summary.estimated_total_cost_by_currency, bulkReadiness.summary.estimated_total_cost, bulkReadiness.summary.budget_currency))}
+            {toNumber(bulkReadiness.summary.unpriced_recommendation_count) > 0 ? ` · ${ui("Priced subtotal; {count} unpriced recommendations").replace("{count}", formatUiNumber(bulkReadiness.summary.unpriced_recommendation_count, 0))}` : null}
             {bulkReadiness.summary.budget_status &&
             bulkReadiness.summary.budget_status !== "not_configured" ? (
               <>
