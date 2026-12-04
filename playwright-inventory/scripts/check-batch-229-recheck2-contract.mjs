@@ -111,7 +111,7 @@ assert(workflow.includes("inputs.confirmation == 'ORIGINALTESTS'")&&workflow.inc
 assert(!workflow.includes('continue-on-error: true'));
 const choices=workflow.match(/^\s{8}options:\s*$([\s\S]*?)(?=^\s{6}confirmation:)/m);
 assert(choices);
-assert.deepEqual([...choices[1].matchAll(/^\s{10}-\s+([A-Z0-9_]+)\s*$/gm)].map(m=>m[1]),['DISCOVER_ALL',...Object.keys(approved.approved_groups)]);
+assert.deepEqual([...choices[1].matchAll(/^\s{10}-\s+([A-Z0-9_]+)\s*$/gm)].map(m=>m[1]),['DISCOVER_ALL',...Object.keys(approved.approved_groups),'BULK_SAFE_12','BULK_SAFE_13','BULK_SAFE_14','BULK_SAFE_14_RECHECK','BULK_SAFE_15','BULK_SAFE_16','BULK_SAFE_17']);
 const csv=read('INVENTORY_PLAYWRIGHT_BATCH_229_RECHECK2_2_IDS.csv').trim().split(/\r?\n/);
 assert.equal(csv.length,3);assert.deepEqual(csv.slice(1).map(x=>x.split(',')[0]),selected);
 console.log('PASS B229 R2: 9900 original bodies, 152 specs, 357 scenario skips; exactly 2 failed-only bodies changed.');

@@ -243,6 +243,7 @@ const runnerOnly = [
   { group: 'BULK_SAFE_14_RECHECK', batch: '233-recheck', count: 40 },
   { group: 'BULK_SAFE_15', batch: 234, count: 86 },
   { group: 'BULK_SAFE_16', batch: 235, count: 209 },
+  { group: 'BULK_SAFE_17', batch: 236, count: 150 },
 ];
 assert.deepEqual(
   declared,
@@ -260,7 +261,7 @@ for (const { group, batch, count } of runnerOnly) {
   // Verify that only the named input triggers the pinned review / mutation.
   assert(workflowBody.includes(`if: \${{ inputs.group == '${group}' }}`), `${group}: CI group gate missing`);
   for (const script of [
-    `check-batch-${batch}-contract.mjs`,
+    batch === 236 ? 'check-batch-236-fixtures.mjs' : `check-batch-${batch}-contract.mjs`,
     `prepare-batch-${batch}-runtime.mjs`,
   ]) {
     assert(fs.existsSync(path.join(root, 'scripts', script)), `${group}: missing reviewed runner script ${script}`);

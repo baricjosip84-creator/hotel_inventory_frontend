@@ -62,7 +62,7 @@ const guard=read('support/liveOriginalSafeTest.ts');for(const marker of ["page.c
 const config=read('playwright.live-original.config.ts');assert(config.includes(`'${group}'`));assert(config.includes('target.origin !== approvedOrigin'));assert(config.includes("trace: 'off', screenshot: 'off', video: 'off'"));
 const workflow=fs.readFileSync(path.join(repo,'.github/workflows/inventory-original-suite.yml'),'utf8');assert(workflow.includes(`          - ${group}`));assert(workflow.includes('node scripts/check-batch-229-recheck6-contract.mjs'));assert(workflow.includes("inputs.confirmation == 'ORIGINALTESTS'"));assert(workflow.includes('secrets.E2E_EMAIL')&&workflow.includes('secrets.E2E_PASSWORD'));assert(!workflow.includes('continue-on-error: true'));
 const choices=workflow.match(/^\s{8}options:\s*$([\s\S]*?)(?=^\s{6}confirmation:)/m);
-assert.deepEqual([...choices[1].matchAll(/^\s{10}-\s+([A-Z0-9_]+)\s*$/gm)].map(x=>x[1]),['DISCOVER_ALL',...Object.keys(approved)]);
+assert.deepEqual([...choices[1].matchAll(/^\s{10}-\s+([A-Z0-9_]+)\s*$/gm)].map(x=>x[1]),['DISCOVER_ALL',...Object.keys(approved),'BULK_SAFE_12','BULK_SAFE_13','BULK_SAFE_14','BULK_SAFE_14_RECHECK','BULK_SAFE_15','BULK_SAFE_16','BULK_SAFE_17']);
 console.log('PASS B229 RECHECK6: 9900 original IDs, 152 specs, 357 original skips');
 console.log('PASS B229 RECHECK6: exact one-test correction, all 1381 GREEN and 120 held/deferred unchanged');
 console.log('PASS B229 RECHECK6: anchored to visible StatCard and nearest section, first section button; no chained :scope, GET refetch assertion preserved');

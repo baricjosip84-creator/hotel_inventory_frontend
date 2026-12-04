@@ -28,8 +28,8 @@ for (const [batch, group, count] of [[231, 'BULK_SAFE_12', 180], [232, 'BULK_SAF
   assert(wf.includes("if: ${{ inputs.group == '" + group + "' }}"), `Missing gated group: ${group}`);
 }
 // Exactly these 10 older assertions assumed no additional future groups.
-// Pin the exact previous expression; abort if it differs, rather than replacing
-// arbitrary source code or weakening other checks.
+// Their seven-group extension is now committed. Verify the exact expression
+// without rewriting source in CI.
 const files = [
   'check-batch-228-recheck-contract.mjs',
   'check-batch-229-contract.mjs',
@@ -43,33 +43,25 @@ const files = [
   'check-batch-230-recheck-contract.mjs',
 ];
 const matcher = /\['DISCOVER_ALL',\.\.\.Object\.keys\((?:manifest\.approved_groups|approved\.approved_groups|approved)\)\]/g;
-let patched = 0;
+let verified = 0;
 for (const file of files) {
   const filename = path.join(root, 'scripts', file);
   const original = fs.readFileSync(filename, 'utf8');
-  const matches = [...original.matchAll(matcher)];
-  assert.equal(matches.length, 1, `${file}: expected exactly one frozen historical menu assertion`);
-  const oldExpression = matches[0][0];
-  const extended = `${oldExpression.slice(0, -1)},${runnerGroups.map(g=>`'${g}'`).join(',')}]`;
-  const updated = original.replace(oldExpression, extended);
-  assert.equal(updated.replace(extended, oldExpression), original, `${file}: unrelated source was modified`);
-  fs.writeFileSync(filename, updated, 'utf8');
-  patched++;
+  const expectedSuffix = runnerGroups.map(g=>`'${g}'`).join(',');
+  const extendedMatcher = new RegExp(matcher.source.slice(0,-2) + ',' + expectedSuffix + '\\]', 'g');
+  assert.equal([...original.matchAll(matcher)].length, 0, `${file}: obsolete historical menu assertion`);
+  assert.equal([...original.matchAll(extendedMatcher)].length, 1, `${file}: expected exactly one committed extended menu assertion`);
+  verified++;
 }
-assert.equal(patched, 10);
+assert.equal(verified, 10);
 // The principal baseline verifier independently pins the runner-only review
-// catalogue. Extend that catalogue as well, preserving all unrelated tests
-// and checks in the installed verifier, including its historical manifest.
+// catalogue. Verify the committed extension; historical manifest is unchanged.
 const mainPath = path.join(root, 'scripts', 'verify-original-suite.mjs');
 const main = fs.readFileSync(mainPath, 'utf8');
 const entry = "  { group: 'BULK_SAFE_16', batch: 235, count: 209 },";
 const expandedEntry = entry + "\n  { group: 'BULK_SAFE_17', batch: 236, count: 150 },";
 const contract = '`check-batch-${batch}-contract.mjs`,';
 const expandedContract = "batch === 236 ? 'check-batch-236-fixtures.mjs' : " + contract;
-assert.equal(main.split(entry).length - 1, 1, 'Main verifier B235 catalogue anchor changed');
-assert.equal(main.split(contract).length - 1, 1, 'Main verifier contract script anchor changed');
-assert(!main.includes("group: 'BULK_SAFE_17'"), 'Main verifier already includes B236');
-const updatedMain = main.replace(entry, expandedEntry).replace(contract, expandedContract);
-assert.equal(updatedMain.replace(expandedEntry, entry).replace(expandedContract, contract), main, 'Unrelated main verifier edit');
-fs.writeFileSync(mainPath, updatedMain, 'utf8');
-console.log('PASS B236 main verifier and 10 historical menu assertions: exactly 7 reviewed runner-only groups; fail-closed checks preserved.');
+assert.equal(main.split(expandedEntry).length - 1, 1, 'Main verifier B236 catalogue missing');
+assert.equal(main.split(expandedContract).length - 1, 1, 'Main verifier B236 contract missing');
+console.log('PASS B236 main verifier and 10 committed historical menu assertions: exactly 7 reviewed runner-only groups; no source mutations.');

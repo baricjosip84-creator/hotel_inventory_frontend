@@ -71,7 +71,7 @@ assert(workflow.includes("inputs.confirmation == 'ORIGINALTESTS'"));
 assert(!workflow.includes('continue-on-error: true'));
 assert(cfg.includes("trace: 'off', screenshot: 'off', video: 'off'"));
 const menu=workflow.match(/^\s{8}options:\s*$([\s\S]*?)(?=^\s{6}confirmation:)/m);
-assert(menu);assert.deepEqual([...menu[1].matchAll(/^\s{10}-\s+([A-Z0-9_]+)\s*$/gm)].map(m=>m[1]),['DISCOVER_ALL',...Object.keys(manifest.approved_groups)]);
+assert(menu);assert.deepEqual([...menu[1].matchAll(/^\s{10}-\s+([A-Z0-9_]+)\s*$/gm)].map(m=>m[1]),['DISCOVER_ALL',...Object.keys(manifest.approved_groups),'BULK_SAFE_12','BULK_SAFE_13','BULK_SAFE_14','BULK_SAFE_14_RECHECK','BULK_SAFE_15','BULK_SAFE_16','BULK_SAFE_17']);
 const csv=read('INVENTORY_PLAYWRIGHT_BATCH_228_RECHECK_15_IDS.csv').trim().split(/\r?\n/);
 assert.equal(csv.length,16);
 assert.deepEqual(csv.slice(1).map(line=>line.split(',')[0]),retry.recheck_ids);

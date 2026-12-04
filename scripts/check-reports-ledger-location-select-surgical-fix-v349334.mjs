@@ -9,7 +9,7 @@ const source = fs.readFileSync(path.join(root, 'src/pages/ReportsPage.tsx'), 'ut
 const backend = fs.readFileSync(path.join(root, '../hotel-inventory-backend/src/services/analytics/reportService.js'), 'utf8');
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const ledger = source.slice(source.indexOf("{activeTab === 'movement-ledger' ? ("), source.indexOf("{activeTab === 'inventory-variance' ? ("));
-const helper = source.slice(source.indexOf('function ChoiceFilterField('), source.indexOf('function AutocompleteFilterField('));
+const helper = source.slice(source.indexOf('function ChoiceFilterField('), source.indexOf('function CurrentLocationFilterField('));
 let pass = 0;
 function check(description, test) { test(); ++pass; console.log(`PASS ${String(pass).padStart(2)}: ${description}`); }
 
@@ -20,9 +20,9 @@ check('Obsolete Location datalist identifier removed', () => assert.doesNotMatch
 check('Correct location option list passed', () => assert.match(ledger, /value=\{ledgerFilters\.location\} placeholder=\{ui\("Any location"\)\} options=\{filterOptions\.locations\}/));
 check('Select writes back to ledgerFilters.location', () => assert.match(ledger, /onChange=\{\(value\) => updateAndClear\(setLedgerFilters, 'location', value\)\}/));
 check('Location disabled while exporting', () => assert.match(ledger, /options=\{filterOptions\.locations\} disabled=\{isExporting\}/));
-check('Unfiltered location option is preserved', () => assert.match(helper, /<option value="">\{placeholder\}<\/option>/));
-check('Available tenant options are selectable by their exact display name', () => assert.match(helper, /options\.map\(\(option\) => <option key=\{option\} value=\{option\}>\{option\}<\/option>\)/));
-check('Select is controlled by value and onChange', () => assert.match(helper, /<select value=\{value\} onChange=\{\(event\) => onChange\(event\.target\.value\)\} disabled=\{disabled\}>/));
+check('Unfiltered location option is preserved', () => assert.match(helper, /\[\["", placeholder\]/));
+check('Available tenant options are selectable by their exact display name', () => assert.match(helper, /options\.map\(\(option\): \[string, string\] => \[option, option\]\)/));
+check('Select is controlled by value and onChange', () => assert.match(helper, /<ReportPicker label=\{label\} value=\{value\} disabled=\{disabled\} onChange=\{onChange\}/));
 check('No-options fallback accepts typed historical names', () => assert.match(helper, /if \(!options\.length\) \{\s*return <TextFilterField/));
 check('Location remains included in default ledger filter state', () => assert.match(source, /const DEFAULT_LEDGER_FILTERS = \{[^}]*location: ''/));
 check('Clear Filters still resets Ledger', () => assert.match(source, /case 'movement-ledger': setLedgerFilters\(\{ \.\.\.DEFAULT_LEDGER_FILTERS \}\); break;/));
@@ -37,7 +37,7 @@ check('Result-limit choices unchanged', () => assert.match(ledger, /REPORT_RESUL
 check('Report actions preserved', () => assert.match(ledger, /actions=\{actionButtons\('movement-ledger', movementLedgerQuery\.isFetching\)\}/));
 check('Ledger report rows still rendered', () => assert.match(ledger, /ledgerRows\.map\(\(row\) =>/));
 check('Report options endpoint remains tenant scoped', () => assert.match(backend, /getReportFilterOptions = async \(\{ tenantId \}\) => \{/));
-check('Tenant location list still excludes deleted locations', () => assert.match(backend, /FROM storage_locations\s+WHERE tenant_id = \$1\s+AND deleted_at IS NULL/));
+check('Current location list excludes deleted locations, historical ledger retains movement and cycle-count snapshots', () => {assert.match(backend, /FROM storage_locations\s+WHERE tenant_id = \$1\s+AND deleted_at IS NULL/);assert.match(backend,/FROM stock_movements\s+WHERE tenant_id = \$1[\s\S]*?FROM cycle_count_items\s+WHERE tenant_id = \$1\s*\) AS tenant_location_names/);});
 check('Backend ledger location is matched by parameterized ILIKE', () => assert.match(backend, /COALESCE\(sm\.storage_location_name_snapshot, ''\) ILIKE \$\$\{paramIndex\} OR sl\.name ILIKE \$\$\{paramIndex\}/));
 check('Backend ledger location still normalizes input', () => assert.match(backend, /normalizeNullableText\(location, 'location'\)/));
 check('New regression command registered', () => assert.equal(pkg.scripts['check:reports-ledger-location-select-v349334'], 'node scripts/check-reports-ledger-location-select-surgical-fix-v349334.mjs'));

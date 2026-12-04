@@ -56,7 +56,7 @@ check(review.includes('function adaptivePolicyAdjustmentImpact('), 'Intelligence
 check(review.includes('function expectedImpactSummary('), 'Intelligence Review converts structured expected-impact evidence into a business-facing summary');
 check(review.includes("return ui('Structured evidence available');"), 'unknown structured business-impact objects degrade to a friendly summary instead of raw JSON');
 check(!review.includes("typeof value === 'object' ? JSON.stringify(value)"), 'Business impact no longer stringifies structured objects into normal reviewer UI');
-check(review.includes("value: reviewSystemValueLabel(review.source_scope_domain, ui)"), 'Affected area uses catalog-backed known system labels');
+check(review.includes("value: reviewAffectedAreaLabel(review.source_scope_domain, ui)"), 'Affected area uses catalog-backed known system labels');
 check(review.includes('return canonical ? ui(canonical) : raw;'), 'Intelligence Review translates only known system vocabulary and preserves unknown source text verbatim');
 check(review.includes('primary_factors.map((factor) => explainabilityFactorLabel(factor, ui)).join(\' · \')'), 'Explainability factors use the known-system label boundary instead of generic English humanization');
 check(!review.includes('primary_factors.map(formatLabel).join(\' · \')'), 'old generic explainability-factor formatting is removed');

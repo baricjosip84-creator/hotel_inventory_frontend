@@ -93,7 +93,7 @@ assert(workflow.includes('          - BULK_SAFE_10') && workflow.includes('node 
 assert(workflow.includes("inputs.confirmation == 'ORIGINALTESTS'")&&workflow.includes('secrets.E2E_EMAIL')&&workflow.includes('secrets.E2E_PASSWORD'));
 assert(!workflow.includes('continue-on-error: true'));
 const choices=workflow.match(/^\s{8}options:\s*$([\s\S]*?)(?=^\s{6}confirmation:)/m);
-assert(choices);assert.deepEqual([...choices[1].matchAll(/^\s{10}-\s+([A-Z0-9_]+)\s*$/gm)].map(x=>x[1]),['DISCOVER_ALL',...Object.keys(manifest.approved_groups)]);
+assert(choices);assert.deepEqual([...choices[1].matchAll(/^\s{10}-\s+([A-Z0-9_]+)\s*$/gm)].map(x=>x[1]),['DISCOVER_ALL',...Object.keys(manifest.approved_groups),'BULK_SAFE_12','BULK_SAFE_13','BULK_SAFE_14','BULK_SAFE_14_RECHECK','BULK_SAFE_15','BULK_SAFE_16','BULK_SAFE_17']);
 const csv=read('INVENTORY_PLAYWRIGHT_BATCH_229_SELECTED_127_IDS.csv').trim().split(/\r?\n/);
 assert.equal(csv.length,128);assert.deepEqual(csv.slice(1).map(r=>r.split(',')[0]),ids);
 console.log('PASS B229: 9,900 authored IDs / 152 spec files / 357 original skips; TypeScript syntax clean.');

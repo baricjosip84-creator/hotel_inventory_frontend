@@ -90,7 +90,7 @@ const guard=read('support/liveOriginalSafeTest.ts');
 for(const token of ["page.context().route('**/*'","property === 'continue'","property === 'fulfill'","return route.abort('blockedbyclient')"]){assert(guard.includes(token));}
 const choices=workflow.match(/^\s{8}options:\s*$([\s\S]*?)(?=^\s{6}confirmation:)/m);
 assert(choices);
-assert.deepEqual([...choices[1].matchAll(/^\s{10}-\s+([A-Z0-9_]+)\s*$/gm)].map(x=>x[1]),['DISCOVER_ALL',...Object.keys(manifest.approved_groups)]);
+assert.deepEqual([...choices[1].matchAll(/^\s{10}-\s+([A-Z0-9_]+)\s*$/gm)].map(x=>x[1]),['DISCOVER_ALL',...Object.keys(manifest.approved_groups),'BULK_SAFE_12','BULK_SAFE_13','BULK_SAFE_14','BULK_SAFE_14_RECHECK','BULK_SAFE_15','BULK_SAFE_16','BULK_SAFE_17']);
 console.log('PASS B229 R3: exactly one failed-only TPROD-076, 1381 GREEN and 120 HELD/deferred excluded.');
 console.log('PASS B229 R3: 9900 original IDs, 152 unchanged sources, 357 skips and protected prod network guard.');
 console.log('PASS B229 R3: bounded one-run Playwright retry for transient bootstrap ONLY in this selected group.');

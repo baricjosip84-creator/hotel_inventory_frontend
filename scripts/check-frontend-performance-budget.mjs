@@ -14,7 +14,10 @@ const failures = [];
 const requiredViteSignals = [
   'chunkSizeWarningLimit',
   'reportCompressedSize: true',
-  'sourcemap: false',
+  "sourcemap: sentrySourceMapUploadEnabled ? 'hidden' : false",
+  'sentrySourceMapUploadEnabled = missingSentrySourceMapSettings.length === 0',
+  '...(sentrySourceMapUploadEnabled ? [sentryVitePlugin({',
+  "filesToDeleteAfterUpload: ['dist/**/*.map']",
   'manualChunks',
   'vendor-react',
   'vendor-router',

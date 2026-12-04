@@ -43,7 +43,7 @@ check('Notifications remains an explicitly permission-gated tab', config.include
 // Queue vs delivered and generic-feedback suppression.
 check('Queue still posts to the original delivery endpoint', queue.includes('"/enterprise-inventory/notifications/deliveries"'));
 check('Queue retains same payload builder and HTTP request method', queue.includes('buildNotificationDeliveryPayload(input)') && requests.includes("method: 'POST'"));
-check('Only queue request opts out of generic API toast', queue.includes('{ skipMutationFeedback: true }') && !processMutation.includes('skipMutationFeedback: true'));
+check('Queue and process each suppress generic feedback and retain distinct outcome handling', queue.includes('{ skipMutationFeedback: true }') && processMutation.includes('{ skipMutationFeedback: true }') && processMutation.includes('onSuccess: mutationFeedback.result(') && processMutation.includes('result.processed') && processMutation.includes('Failed to process notification deliveries.'));
 check('Existing exact queue confirmation remains', queue.includes('ui("Notification delivery queued.")'));
 check('Existing queue form reset and invalidations remain', queue.includes('resetNotificationDeliveryForm') && queue.includes('"enterprise-notifications", "enterprise-notification-deliveries"'));
 check('Queue failure still reports specific error', queue.includes('ui("Failed to queue notification delivery.")'));

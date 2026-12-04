@@ -98,7 +98,7 @@ const workflow=fs.readFileSync(path.join(repo,'.github/workflows/inventory-origi
 const options=workflow.match(/^\s{8}options:\s*$([\s\S]*?)(?=^\s{6}confirmation:)/m);
 assert(options);
 const names=[...options[1].matchAll(/^\s{10}-\s+([A-Z0-9_]+)\s*$/gm)].map(m=>m[1]);
-assert.deepEqual(names,['DISCOVER_ALL',...Object.keys(manifest.approved_groups)]);
+assert.deepEqual(names,['DISCOVER_ALL',...Object.keys(manifest.approved_groups),'BULK_SAFE_12','BULK_SAFE_13','BULK_SAFE_14','BULK_SAFE_14_RECHECK','BULK_SAFE_15','BULK_SAFE_16','BULK_SAFE_17']);
 assert(workflow.includes('node scripts/check-batch-230-contract.mjs'));
 assert(workflow.includes("inputs.confirmation == 'ORIGINALTESTS'") && workflow.includes('secrets.E2E_EMAIL') && workflow.includes('secrets.E2E_PASSWORD'));
 assert(!workflow.includes('continue-on-error: true'));

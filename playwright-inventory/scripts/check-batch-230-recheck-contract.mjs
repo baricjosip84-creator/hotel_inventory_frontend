@@ -108,7 +108,7 @@ assert(wf.includes('secrets.E2E_EMAIL')&&wf.includes('secrets.E2E_PASSWORD')&&!w
 const match=wf.match(/^\s{8}options:\s*$([\s\S]*?)(?=^\s{6}confirmation:)/m);
 assert(match);
 const choice=[...match[1].matchAll(/^\s{10}-\s+([A-Z0-9_]+)\s*$/gm)].map(m=>m[1]);
-assert.deepEqual(choice,['DISCOVER_ALL',...Object.keys(manifest.approved_groups)]);
+assert.deepEqual(choice,['DISCOVER_ALL',...Object.keys(manifest.approved_groups),'BULK_SAFE_12','BULK_SAFE_13','BULK_SAFE_14','BULK_SAFE_14_RECHECK','BULK_SAFE_15','BULK_SAFE_16','BULK_SAFE_17']);
 const csv=read('INVENTORY_PLAYWRIGHT_BATCH_230_RECHECK_9_SELECTED_IDS.csv').trim().split(/\r?\n/);
 assert.deepEqual(csv.slice(1).map(r=>r.split(',')[0]),intended);
 const tracker=read('APPLICATION_ISSUES_TRACKER.csv');

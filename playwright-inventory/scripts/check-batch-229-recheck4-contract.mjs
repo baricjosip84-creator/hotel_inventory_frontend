@@ -128,7 +128,7 @@ assert(workflow.includes("inputs.confirmation == 'ORIGINALTESTS'"));
 assert(!workflow.includes('continue-on-error: true'));
 const options=workflow.match(/^\s{8}options:\s*$([\s\S]*?)(?=^\s{6}confirmation:)/m);
 assert(options);
-assert.deepEqual([...options[1].matchAll(/^\s{10}-\s+([A-Z0-9_]+)\s*$/gm)].map(x=>x[1]),['DISCOVER_ALL',...Object.keys(approved)]);
+assert.deepEqual([...options[1].matchAll(/^\s{10}-\s+([A-Z0-9_]+)\s*$/gm)].map(x=>x[1]),['DISCOVER_ALL',...Object.keys(approved),'BULK_SAFE_12','BULK_SAFE_13','BULK_SAFE_14','BULK_SAFE_14_RECHECK','BULK_SAFE_15','BULK_SAFE_16','BULK_SAFE_17']);
 console.log('PASS B229 R4: all 9,900 original IDs and 152 specs preserved; 357 deliberate skips unchanged.');
 console.log('PASS B229 R4: only previously failed TPROD-076 body changed; all 1,381 confirmed passes and 120 held/deferred frozen.');
 console.log('PASS B229 R4: panel scoped by actual Governance Summary heading with direct header button and API refetch still asserted.');

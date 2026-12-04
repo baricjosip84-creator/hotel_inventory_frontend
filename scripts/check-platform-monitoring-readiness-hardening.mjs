@@ -9,7 +9,8 @@ const layout = fs.readFileSync(path.join(root, 'src/layouts/PlatformLayout.tsx')
 
 const requiredPageAnchors = [
   "const tenantId = searchParams.get('tenant_id') || ''",
-  "platformApiRequest<SystemHealthPackage>('/platform/system-health')",
+  "platformApiRequest<TenantDirectoryRow[]>('/platform/tenants')",
+  "if (tenantId) query.set('tenant_id', tenantId);",
   "platformApiRequest<MonitoringPackage>(`/platform/production-monitoring-readiness${queryString ? `?${queryString}` : ''}`)",
   'refetchOnWindowFocus: false',
   'staleTime: 60_000',
@@ -66,8 +67,8 @@ if (page.includes('useState(')) {
 if (page.includes('const styles: Record<string, CSSProperties>')) {
   throw new Error('Platform Monitoring Readiness check failed: legacy inline-style shell is still present.');
 }
-if (page.includes("platformApiRequest<Tenant[]>('/platform/tenants')")) {
-  throw new Error('Platform Monitoring Readiness check failed: tenant filter must not depend on TENANTS_READ.');
+if (page.includes("platformApiRequest<SystemHealthPackage>('/platform/system-health')")) {
+  throw new Error('Platform Monitoring Readiness check failed: use dedicated scoped monitoring evidence rather than the old direct system-health request.');
 }
 
 const canonicalRouteIndex = router.indexOf("path: 'production-monitoring-readiness'");
@@ -75,6 +76,7 @@ if (canonicalRouteIndex < 0) throw new Error('Platform Monitoring Readiness chec
 const canonicalRouteWindow = router.slice(canonicalRouteIndex, canonicalRouteIndex + 900);
 for (const permission of [
   'PLATFORM_PERMISSIONS.SYSTEM_HEALTH_READ',
+  'PLATFORM_PERMISSIONS.TENANTS_READ',
   'PLATFORM_PERMISSIONS.PLATFORM_INCIDENTS_READ',
   'PLATFORM_PERMISSIONS.PLATFORM_DEPENDENCIES_READ'
 ]) {
@@ -98,6 +100,7 @@ if (navIndex < 0) throw new Error('Platform Monitoring Readiness check failed: n
 const navWindow = layout.slice(Math.max(0, navIndex - 650), navIndex + 250);
 for (const permission of [
   'PLATFORM_PERMISSIONS.SYSTEM_HEALTH_READ',
+  'PLATFORM_PERMISSIONS.TENANTS_READ',
   'PLATFORM_PERMISSIONS.PLATFORM_INCIDENTS_READ',
   'PLATFORM_PERMISSIONS.PLATFORM_DEPENDENCIES_READ'
 ]) {

@@ -4562,6 +4562,12 @@ function reviewSystemValueLabel(value: string | null | undefined, ui: (englishTe
   return canonical ? ui(canonical) : raw;
 }
 
+function reviewAffectedAreaLabel(value: string | null | undefined, ui: (englishText: string) => string): string {
+  const raw = String(value || 'unknown');
+  if (Object.hasOwn(RECOMMENDATION_CANONICAL_LABELS, raw)) return reviewSystemValueLabel(raw, ui);
+  return /^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/.test(raw) ? formatLabel(raw) : raw;
+}
+
 function explainabilityFactorLabel(value: string, ui: (englishText: string) => string): string {
   const raw = String(value || '').trim();
   if (!raw) return ui('Not reported');
@@ -4627,7 +4633,7 @@ function businessImpactMetricValue(key: string, value: unknown, ui: (englishText
 function reviewBusinessImpactRows(review: HumanAIReview, ui: (englishText: string) => string, locale: AppLocale): BusinessImpactRow[] {
   const metrics = review.simulation_preview?.preview_metrics || {};
   const rows: BusinessImpactRow[] = [];
-  if (review.source_scope_domain) rows.push({ label: ui('Affected area'), value: reviewSystemValueLabel(review.source_scope_domain, ui) });
+  if (review.source_scope_domain) rows.push({ label: ui('Affected area'), value: reviewAffectedAreaLabel(review.source_scope_domain, ui) });
   const knownMetrics: Array<[string, string]> = [
     ['recommended_reorder_quantity', 'Recommended reorder quantity'],
     ['target_stock_quantity', 'Target stock quantity'],

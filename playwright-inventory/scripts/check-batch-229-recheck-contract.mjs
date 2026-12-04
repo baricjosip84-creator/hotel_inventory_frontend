@@ -11,6 +11,8 @@ const read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const sha=x=>crypto.createHash('sha256').update(x).digest('hex');
 const manifest=JSON.parse(read('original-suite-approved.json'));
 const orig=JSON.parse(read('batch-229-pre-recheck-9900-frozen.json'));
+const beforeB230=JSON.parse(read('batch-230-before-9900-body-sha256.json'));
+assert.equal(Object.keys(beforeB230).length,9900);
 const pin=JSON.parse(read('batch-229-recheck-source-sha256.json'));
 const old=JSON.parse(read('batch-229-baseline.json'));
 const current=JSON.parse(read('batch-229-recheck-baseline.json'));
@@ -70,7 +72,10 @@ for(const file of files(path.join(root,'tests'))){
     const id=n.arguments[0].text.match(/^([A-Z0-9]+-\d{3})\b/)?.[1];
     if(id){assert(!found.has(id),`Duplicate test ID ${id}`);const body=n.arguments[1].getText(tree);
       const digest=sha(body);const before=orig.test_body_sha256[id];assert(before,`Unexpected test ID ${id}`);
-      if(review.has(id))assert.notEqual(digest,before,`Recheck body not fixed ${id}`);
+      if(review.has(id)){
+        assert.notEqual(digest,before,`Recheck body not fixed ${id}`);
+        assert.equal(digest,beforeB230[id],`B229 reviewed callback differs from existing B230 historical fingerprint ${id}`);
+      }
       else assertHistoricalBodyCompatible(id,digest,before,`Unapproved change to original test ${id}`);
       found.set(id,{file:rel,body,digest,skip});if(skip)skips++;
     }
@@ -120,13 +125,13 @@ assert(workflow.includes('secrets.E2E_EMAIL') && workflow.includes('secrets.E2E_
 assert(!workflow.includes('continue-on-error: true'));
 const options=workflow.match(/^\s{8}options:\s*$([\s\S]*?)(?=^\s{6}confirmation:)/m);
 assert(options);
-assert.deepEqual([...options[1].matchAll(/^\s{10}-\s+([A-Z0-9_]+)\s*$/gm)].map(x=>x[1]),['DISCOVER_ALL',...Object.keys(manifest.approved_groups)]);
+assert.deepEqual([...options[1].matchAll(/^\s{10}-\s+([A-Z0-9_]+)\s*$/gm)].map(x=>x[1]),['DISCOVER_ALL',...Object.keys(manifest.approved_groups),'BULK_SAFE_12','BULK_SAFE_13','BULK_SAFE_14','BULK_SAFE_14_RECHECK','BULK_SAFE_15','BULK_SAFE_16','BULK_SAFE_17']);
 const csv=read('INVENTORY_PLAYWRIGHT_BATCH_229_RECHECK_5_IDS.csv').trim().split(/\r?\n/);
 assert.equal(csv.length,6);assert.deepEqual(csv.slice(1).map(x=>x.split(',')[0]),selected);
 const deferredCSV=read('INVENTORY_PLAYWRIGHT_BATCH_229_DEFERRED_35_IDS.csv').trim().split(/\r?\n/);
 assert.equal(deferredCSV.length,36);assert.deepEqual(deferredCSV.slice(1).map(x=>x.split(',')[0]),deferred);
 assert.equal(deferredCSV.slice(1).filter(x=>x.includes('disposable-role')).length,33);
-console.log('PASS B229 RECHECK: original 9,900 test bodies frozen; EXACTLY five previously failed bodies corrected.');
+console.log('PASS B229 RECHECK: 9,900 original callback IDs checked; five B229 revisions match existing B230 fingerprints; nine later B230 reviewed repairs remain pinned.');
 console.log('PASS B229 RECHECK: all 1,377 GitHub GREEN bodies preserved, 23 historical HELD + 62 prior deferred + 35 newly deferred excluded.');
 console.log('PASS B229 RECHECK: four pinned source changes; same 152 spec files, 357 original skips, safety/auth protections unchanged.');
 console.log('PASS B229 RECHECK: exactly five approved IDs, four files, one worker, production write guard unchanged.');
