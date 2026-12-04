@@ -68,4 +68,11 @@ for(const label of ['Linked alert could not be loaded.','The linked alert is sho
  const line=translation.substring(start,translation.indexOf('\n',start)).trim();
  check(JSON.parse(line.slice(0,-1)).length===5,`five locales for ${label}`);
 }
+// The global click guard treats Apply* as potentially destructive. Only the
+// read-only filter submit opts out; actual alert mutations retain protection.
+const filterForm=page.match(/<form onSubmit=\{applyFilters\}[\s\S]*?<\/form>/)?.[0] || '';
+check(/<button\b[^>]*type="submit"[^>]*data-skip-global-confirm="true"[^>]*>\{ui\('Apply filters'\)\}<\/button>/.test(filterForm),'read-only Apply filters bypasses global confirmation');
+check(page.split('data-skip-global-confirm="true"').length===2,'confirmation exemption is limited to the read-only filter button');
+check(page.includes('setSearchParams(buildSearchParams(nextFilters), { replace: true });'),'apply updates URL using actual filters');
+check(page.includes('setSearchParams(buildSearchParams(cleared), { replace: true });'),'clear updates URL using cleared filters');
 console.log(`PASS ${checks}/${checks} alert-queue focused-record totals, unknown stock evidence and missing-link regression checks`);

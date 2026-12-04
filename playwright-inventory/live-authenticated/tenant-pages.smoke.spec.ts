@@ -263,8 +263,23 @@ test('LIVE-AUTH-TENANT-001: login then read Dashboard, Products and Stock', asyn
     await expect(severity).toBeVisible();
     await expect(severity).toBeEnabled();
     await severity.selectOption('critical', { timeout: 20_000 });
+    await expect(severity).toHaveValue('critical');
     await search.fill(token);
-    await form.getByRole('button', { name: 'Apply filters', exact: true }).click();
+    await expect(search).toHaveValue(token);
+    // Filtering is read-only. Never accept a confirmation dialog here: the
+    // global action guard must not intercept this submit as a business mutation.
+    const applyDialogs: string[] = [];
+    const dismissUnexpectedDialog = async (dialog: import('@playwright/test').Dialog) => {
+      applyDialogs.push(dialog.type());
+      await dialog.dismiss();
+    };
+    page.on('dialog', dismissUnexpectedDialog);
+    try {
+      await form.getByRole('button', { name: 'Apply filters', exact: true }).click();
+      expect(applyDialogs, 'Read-only Apply filters must not open a confirmation dialog').toEqual([]);
+    } finally {
+      page.off('dialog', dismissUnexpectedDialog);
+    }
     await expect.poll(() => new URL(page.url()).searchParams.get('severity')).toBe('critical');
     await expect.poll(() => new URL(page.url()).searchParams.get('search')).toBe(token);
     await expect(severity).toHaveValue('critical');

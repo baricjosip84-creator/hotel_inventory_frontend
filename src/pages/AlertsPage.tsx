@@ -641,7 +641,7 @@ export default function AlertsPage() {
             </label>
           </div>
           <div className="app-actions">
-            <button type="submit" style={styles.primaryButton}>{ui('Apply filters')}</button>
+            <button type="submit" data-skip-global-confirm="true" style={styles.primaryButton}>{ui('Apply filters')}</button>
             <button type="button" style={styles.secondaryButton} onClick={clearFilters}>{ui('Clear filters')}</button>
           </div>
         </form>
