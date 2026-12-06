@@ -1,0 +1,54 @@
+name: Inventory - capture application visuals
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: 'Type TESTDATA to confirm the accounts contain only test/demo data and screenshot artifacts may be uploaded'
+        required: true
+        type: string
+      platform:
+        description: 'Also capture platform administration (requires existing platform test account secrets)'
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: inventory-visual-capture
+  cancel-in-progress: false
+jobs:
+  capture:
+    if: ${{ inputs.confirmation == 'TESTDATA' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    environment: Production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install existing locked frontend dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Validate capture script and discover application routes
+        run: node scripts/visual-audit-capture.cjs --check
+      - name: Capture actual deployed application (test data only)
+        env:
+          VISUAL_BASE_URL: https://hotel-inventory-frontend-mauve.vercel.app
+          VISUAL_BACKEND_URL: ${{ vars.DEPLOYMENT_BACKEND_URL }}
+          VISUAL_TENANT_EMAIL: ${{ secrets.E2E_EMAIL }}
+          VISUAL_TENANT_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+          VISUAL_PLATFORM_EMAIL: ${{ secrets.E2E_PLATFORM_EMAIL }}
+          VISUAL_PLATFORM_PASSWORD: ${{ secrets.E2E_PLATFORM_PASSWORD }}
+          VISUAL_PLATFORM: ${{ inputs.platform }}
+          VISUAL_CONFIRMATION: ${{ inputs.confirmation }}
+        run: node scripts/visual-audit-capture.cjs
+      - name: Upload visual evidence ZIP
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: INVENTORY-VISUAL-CAPTURE
+          path: visual-capture-output/
+          if-no-files-found: warn
+          retention-days: 3
+          compression-level: 1
