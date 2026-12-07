@@ -119,8 +119,8 @@ export function SupplierCatalogsTab({ createSupplierCatalogMutation, deactivateS
         <p style={styles.helper}>{ui('Search supplier name, supplier SKU/item name, product name, product SKU, or barcode.')}</p>
       </div>
 
-      <form onSubmit={submit} style={styles.card} data-skip-global-action-feedback="true">
-        <h2 style={styles.cardTitle}>{ui('Manual supplier-product link')}</h2>
+      <form data-tenant-form-surface="true" data-tenant-form-extension="true" onSubmit={submit} style={styles.card} data-skip-global-action-feedback="true">
+        <h2 data-tenant-form-heading="true" style={styles.cardTitle}>{ui('Manual supplier-product link')}</h2>
         <p style={{ ...styles.helper, marginBottom: 12 }}>{ui('Use this for one-off maintenance. Bulk supplier files should use the reviewed catalog import above.')}</p>
         <div style={styles.formGrid}>
           <SelectField disabled={!canWrite || createSupplierCatalogMutation.isPending || editing} label={ui('Supplier')} value={supplierCatalogForm.supplier_id} onChange={(value) => setSupplierCatalogForm((current) => ({ ...current, supplier_id: value }))} options={suppliers.map((supplier) => ({ value: supplier.id, label: supplier.name }))} required />

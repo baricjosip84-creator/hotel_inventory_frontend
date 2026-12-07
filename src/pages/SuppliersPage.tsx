@@ -951,8 +951,8 @@ export default function SuppliersPage() {
       ) : null}
 
       {canManageSuppliers ? (
-      <section id="supplier-form-panel" className="app-panel app-panel--padded" style={styles.panel}>
-        <div className="io-section-heading-with-icon">
+      <section data-tenant-form-surface="true" data-tenant-form-extension="true" id="supplier-form-panel" className="app-panel app-panel--padded" style={styles.panel}>
+        <div data-tenant-form-structured-heading="icon" className="io-section-heading-with-icon">
           <span className="io-section-heading-icon"><TenantNavIcon path="/suppliers" size={17} /></span>
           <div className="io-section-heading-copy"><h3 style={styles.panelTitle}>{editingSupplier ? ui("Edit Supplier") : ui("Create Supplier")}</h3></div>
         </div>

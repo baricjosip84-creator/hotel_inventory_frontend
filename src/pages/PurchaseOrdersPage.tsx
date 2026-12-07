@@ -2971,8 +2971,8 @@ button[data-tenant-record-action="print"][aria-disabled="true"] {
       </div>
 
       <div ref={createRef} id="purchase-order-create" className="purchase-orders-scroll-anchor">
-        <form id="purchase-order-form" className="app-panel purchase-orders-card purchase-orders-form-card" onSubmit={submitForm}>
-          <OperationalSectionHeader
+        <form data-tenant-form-surface="true" data-tenant-form-extension="true" id="purchase-order-form" className="app-panel purchase-orders-card purchase-orders-form-card" onSubmit={submitForm}>
+          <OperationalSectionHeader className="tenant-form-structured-heading"
             iconPath="/purchase-orders"
             title={editingId ? ui('Edit purchase order draft') : ui('Create purchase order')}
             description={editingId ? ui('Update the selected draft before it is submitted for approval.') : ui('Create a draft supplier order. Submit it, approve it, send it to the supplier, then receive the delivery later.')}

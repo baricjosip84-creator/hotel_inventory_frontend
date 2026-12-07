@@ -1053,8 +1053,8 @@ export default function AutomationSchedulesPage() {
       </div>
 
       <div ref={createRef} id="automation-schedule-create" className="automation-schedules-scroll-anchor">
-        <section className="app-panel automation-schedules-card automation-schedules-section-card">
-          <OperationalSectionHeader iconPath="/execution-requests" title={ui('Create schedule')} description={ui('Create a draft schedule for a recurring or manual review. Nothing runs until the schedule is activated.')} />
+        <section data-tenant-form-surface="true" data-tenant-form-extension="true" className="app-panel automation-schedules-card automation-schedules-section-card">
+          <OperationalSectionHeader className="tenant-form-structured-heading" iconPath="/execution-requests" title={ui('Create schedule')} description={ui('Create a draft schedule for a recurring or manual review. Nothing runs until the schedule is activated.')} />
           {canCreateAutomationSchedules ? (
             <>
               {formFields(form, setForm, 'automation-create')}

@@ -1006,8 +1006,8 @@ export default function InventoryReservationsPage() {
       {localError ? <div style={pageStyles.error}>{localError}</div> : latestError ? <div style={pageStyles.error}>{getErrorMessage(latestError, ui)}</div> : null}
 
       {permissions.canCreateInventoryReservations ? (
-        <section className="app-panel" id="reservation-create" style={{ ...pageStyles.card, scrollMarginTop: '1rem' }}>
-          <OperationalSectionHeader
+        <section data-tenant-form-surface="true" data-tenant-form-extension="true" className="app-panel" id="reservation-create" style={{ ...pageStyles.card, scrollMarginTop: '1rem' }}>
+          <OperationalSectionHeader className="tenant-form-structured-heading"
             iconPath="/inventory-reservations"
             title={ui("Create draft reservation")}
             description={ui("Create a manual, event, department, or forecast reservation. Linked requisition and purchase-order commitments stay owned by their source workflows.")}
@@ -1304,8 +1304,8 @@ export default function InventoryReservationsPage() {
               <p style={pageStyles.muted}>{ui('This reservation cannot be expired manually until')} {formatDate(selectedReservation.expires_at)}.</p>
             ) : null}
             {editDraft && selectedReservation.status === 'draft' && (permissions.canCancelAnyInventoryReservations || (currentUserId && selectedReservation.created_by_user_id === currentUserId)) ? (
-              <div style={pageStyles.card}>
-                <h3 style={pageStyles.sectionTitle}>{ui("Edit draft reservation")}</h3>
+              <div data-tenant-form-surface="true" data-tenant-form-extension="true" style={pageStyles.card}>
+                <h3 data-tenant-form-heading="true" style={pageStyles.sectionTitle}>{ui("Edit draft reservation")}</h3>
                 <div style={pageStyles.formGrid}>
                   <label style={pageStyles.label}>{ui("Source type")} <select style={pageStyles.input} value={editDraft.source_type} onChange={(event) => setEditDraft({ ...editDraft, source_type: event.target.value, source_id: event.target.value === 'manual' ? '' : editDraft.source_id })}>
                       <option value="manual">{ui("Manual")}</option>

@@ -1052,8 +1052,8 @@ export default function ExecutionRequestsPage() {
       {error ? <div className="app-error" style={styles.error}>{error}</div> : null}
       {secondaryWarning ? <div style={styles.warning}>{secondaryWarning}</div> : null}
 
-      <section className="app-panel" id="execution-request-create" style={styles.sectionCard}>
-        <OperationalSectionHeader
+      <section data-tenant-form-surface="true" data-tenant-form-extension="true" className="app-panel" id="execution-request-create" style={styles.sectionCard}>
+        <OperationalSectionHeader className="tenant-form-structured-heading"
           iconPath="/execution-requests"
           title={ui('Create controlled product change')}
           description={ui('Create a draft for a standard-cost or minimum-stock change. Submission, review, approval, and execution remain separate governed steps.')}

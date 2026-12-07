@@ -2740,8 +2740,8 @@ export default function ShipmentsPage() {
           ) : null}
         </div>
 
-        <section id="shipments-create" style={styles.panel}>
-          <div style={styles.sectionHeaderWrap}>
+        <section data-tenant-form-surface="true" data-tenant-form-extension="true" id="shipments-create" style={styles.panel}>
+          <div data-tenant-form-structured-heading="icon" style={styles.sectionHeaderWrap}>
             <OperationalSectionHeader
               iconPath="/shipments"
               title={ui('Create shipment')}

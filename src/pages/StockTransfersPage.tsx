@@ -1227,8 +1227,8 @@ button[data-tenant-record-action="print"][aria-disabled="true"] {
         </div>
       ) : null}
 
-      <section id="stock-transfer-form" className="app-panel app-panel--padded" style={styles.panel}>
-        <div style={styles.sectionHeader}>
+      <section data-tenant-form-surface="true" data-tenant-form-extension="true" id="stock-transfer-form" className="app-panel app-panel--padded" style={styles.panel}>
+        <div data-tenant-form-structured-heading="icon" style={styles.sectionHeader}>
           <div className="io-section-heading-with-icon">
             <span className="io-section-heading-icon"><TenantNavIcon path="/stock-transfers" size={17} /></span>
             <div className="io-section-heading-copy">

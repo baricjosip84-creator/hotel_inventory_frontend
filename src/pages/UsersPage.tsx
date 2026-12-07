@@ -711,8 +711,8 @@ export default function UsersPage() {
       ) : null}
 
       {workspaceSection === 'form' ? (
-      <section id="tenant-user-form-panel" className="app-panel users-panel users-form-panel">
-        <OperationalSectionHeader
+      <section data-tenant-form-surface="true" data-tenant-form-extension="true" id="tenant-user-form-panel" className="app-panel users-panel users-form-panel">
+        <OperationalSectionHeader className="tenant-form-structured-heading"
           iconPath="/permissions"
           title={editingUser ? `${ui("Edit")} ${editingUser.name}` : ui("Create tenant user")}
           description={canWrite

@@ -374,8 +374,8 @@ export default function TenantPermissionsPage() {
         )}
       </section>
 
-      <form onSubmit={createCustomRole} data-skip-global-action-feedback="true" className="app-panel tenant-permissions-panel tenant-permissions-create-panel">
-        <OperationalSectionHeader
+      <form data-tenant-form-surface="true" data-tenant-form-extension="true" onSubmit={createCustomRole} data-skip-global-action-feedback="true" className="app-panel tenant-permissions-panel tenant-permissions-create-panel">
+        <OperationalSectionHeader className="tenant-form-structured-heading"
           iconPath="/permissions"
           title={ui("Create custom role")}
           description={ui("Start blank, copy a protected baseline, or use an operational template. The new role belongs only to this tenant.")}

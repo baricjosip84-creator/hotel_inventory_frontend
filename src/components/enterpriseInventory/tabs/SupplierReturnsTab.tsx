@@ -619,8 +619,8 @@ export function SupplierReturnsTab() {
       {error ? <div style={styles.error}>{error}</div> : null}
 
       <section className="inventory-controls-grid" style={styles.grid}>
-        <div style={styles.card}>
-          <h2 style={styles.cardTitle}>{ui('Create supplier return')}</h2>
+        <div data-tenant-form-surface="true" data-tenant-form-extension="true" style={styles.card}>
+          <h2 data-tenant-form-heading="true" style={styles.cardTitle}>{ui('Create supplier return')}</h2>
           <p style={styles.helper}>{ui('Return received stock to its original supplier. Items in one return must belong to the same supplier.')}</p>
           <div style={{ marginTop: 14 }}>
             <SelectField
@@ -716,8 +716,8 @@ export function SupplierReturnsTab() {
       </section>
 
       {canReadInvoices ? (
-        <section style={styles.card}>
-          <h2 style={styles.cardTitle}>{ui('Supplier return financial reconciliation')}</h2>
+        <section data-tenant-form-surface="true" data-tenant-form-extension="true" style={styles.card}>
+          <h2 data-tenant-form-heading="true" style={styles.cardTitle}>{ui('Supplier return financial reconciliation')}</h2>
           <p style={styles.helper}>{ui('Keep physical return valuation separate from the supplier credit. Link completed return lines to the original matched or paid invoice so the expected credit uses the invoiced price, then record the supplier credit note and settlement without rewriting the original invoice.')}</p>
           <div style={{ ...styles.formGrid, marginTop: 14 }}>
             <SelectField

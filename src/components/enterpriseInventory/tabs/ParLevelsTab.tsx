@@ -161,8 +161,8 @@ export function ParLevelsTab({
 
   return (
     <section style={styles.stack}>
-      <form ref={formRef} onSubmit={handleSubmit} style={styles.card}>
-        <h2 style={styles.cardTitle}>{ui('Create / update par level')}</h2>
+      <form data-tenant-form-surface="true" data-tenant-form-extension="true" ref={formRef} onSubmit={handleSubmit} style={styles.card}>
+        <h2 data-tenant-form-heading="true" style={styles.cardTitle}>{ui('Create / update par level')}</h2>
         <div style={styles.formGrid}>
           <SelectField
             label={ui('Product')}

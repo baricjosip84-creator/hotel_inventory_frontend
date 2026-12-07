@@ -2201,8 +2201,8 @@ export default function StockPage() {
                   </div>
                 </div>
 
-                <div style={styles.innerPanel}>
-                  <h4 style={styles.sectionTitle}>{ui("Post Stock Action")}</h4>
+                <div data-tenant-form-surface="true" data-tenant-form-extension="true" style={styles.innerPanel}>
+                  <h4 data-tenant-form-heading="true" style={styles.sectionTitle}>{ui("Post Stock Action")}</h4>
                   <p style={styles.sectionDescription}>
                     {ui("Post a controlled stock change against the selected product and location. The system validates permissions and records the resulting operational history.")}
                   </p>

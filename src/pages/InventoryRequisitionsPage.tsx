@@ -3353,8 +3353,8 @@ export default function InventoryRequisitionsPage() {
 
       <section style={styles.grid}>
         {capabilities.canCreateInventoryRequisitions ? (
-        <form id="inventory-requisition-form" className="app-panel app-panel--padded" style={styles.sideCard} onSubmit={handleSaveDraft}>
-          <div style={styles.sectionHeaderBlock}>
+        <form data-tenant-form-surface="true" data-tenant-form-extension="true" id="inventory-requisition-form" className="app-panel app-panel--padded" style={styles.sideCard} onSubmit={handleSaveDraft}>
+          <div data-tenant-form-structured-heading="icon" style={styles.sectionHeaderBlock}>
             <OperationalSectionHeader
               iconPath="/inventory-requisitions"
               title={editingDraftId ? ui('Edit draft request') : ui('Create request')}

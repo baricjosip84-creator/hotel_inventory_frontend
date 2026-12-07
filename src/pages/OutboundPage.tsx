@@ -1151,8 +1151,8 @@ export default function OutboundPage() {
     </OperationalWorkspaceTabs>
 
     {activeTab === 'orders' ? <>
-      {(showOrderForm || editingOrder) ? <section className="outbound-panel">
-        <div className="outbound-section-heading">
+      {(showOrderForm || editingOrder) ? <section data-tenant-form-surface="true" data-tenant-form-extension="true" className="outbound-panel">
+        <div data-tenant-form-structured-heading="icon" className="outbound-section-heading">
           <div className="io-section-heading-with-icon"><span className="io-section-heading-icon"><TenantNavIcon path="/outbound" size={18} /></span><div className="io-section-heading-copy"><h3 ref={orderEditHeadingRef} tabIndex={-1} className="outbound-order-edit-heading">{editingOrder ? ui('Edit draft {order}').replace('{order}', editingOrder.order_number) : ui('Create customer order')}</h3><p>{ui('Create a draft first. Stock is not reserved until the draft is confirmed.')}</p></div></div>
           <button type="button" className="outbound-button" onClick={cancelOrderEdit} data-tenant-form-action="cancel">{ui('Close form')}</button>
         </div>
@@ -1372,8 +1372,8 @@ export default function OutboundPage() {
           {canCustomerWrite ? <button type="button" className="outbound-button-primary" onClick={() => { setEditingCustomer(null); setCustomerForm(emptyCustomer); setShowCustomerForm(true); }} data-tenant-form-action="create">{ui('Add customer')}</button> : null}
         </div>
       </div>
-      {showCustomerForm && canCustomerWrite ? <div className="outbound-panel" style={{ boxShadow: 'none', background: '#f8fafc', marginBottom: 14 }}>
-        <div className="outbound-section-heading"><div><h3>{editingCustomer ? ui('Edit {customer}').replace('{customer}', editingCustomer.name) : ui('New customer')}</h3><p>{ui('Only the customer name is required. Contact details make fulfillment and follow-up easier.')}</p></div><button type="button" className="outbound-button" onClick={cancelCustomerEdit} data-tenant-form-action="cancel">{ui('Close form')}</button></div>
+      {showCustomerForm && canCustomerWrite ? <div data-tenant-form-surface="true" data-tenant-form-extension="true" className="outbound-panel" style={{ boxShadow: 'none', background: '#f8fafc', marginBottom: 14 }}>
+        <div data-tenant-form-structured-heading="noicon" className="outbound-section-heading"><div data-tenant-form-header-content="true"><h3>{editingCustomer ? ui('Edit {customer}').replace('{customer}', editingCustomer.name) : ui('New customer')}</h3><p>{ui('Only the customer name is required. Contact details make fulfillment and follow-up easier.')}</p></div><button type="button" className="outbound-button" onClick={cancelCustomerEdit} data-tenant-form-action="cancel">{ui('Close form')}</button></div>
         <div className="outbound-form-grid outbound-form-grid--customer">
           <label className="outbound-field">{ui('Customer name')}<input placeholder={ui('Customer or company name')} value={customerForm.name} onChange={(event) => setCustomerForm({ ...customerForm, name: event.target.value })} /></label>
           <label className="outbound-field">{ui('Email')}<input type="email" placeholder={ui('orders@customer.com')} value={customerForm.email} onChange={(event) => setCustomerForm({ ...customerForm, email: event.target.value })} /></label>
@@ -1404,8 +1404,8 @@ export default function OutboundPage() {
         <div className="io-section-heading-with-icon"><span className="io-section-heading-icon"><TenantNavIcon path="/stock-transfers" size={18} /></span><div className="io-section-heading-copy"><h3>{ui('Customer returns')}</h3><p>{ui('Create returns only from stock that was actually dispatched. Receiving a return restores usable stock only when the selected condition is “Return to usable stock”.')}</p></div></div>
         <div className="outbound-section-heading-actions">{canReturnRead ? <button type="button" className="outbound-button" onClick={() => { void returns.refetch(); if (canReturnCreate) void returnTrace.refetch(); }} disabled={returns.isFetching || (canReturnCreate && returnTrace.isFetching)}>{returns.isFetching || (canReturnCreate && returnTrace.isFetching) ? ui('Refreshing…') : ui('Refresh returns')}</button> : null}</div>
       </div>
-      {canReturnCreate ? canLocationRead ? <div className="outbound-panel" style={{ boxShadow: 'none', background: '#f8fafc', marginBottom: 14 }}>
-        <div className="outbound-section-heading"><div><h3>{ui('Create customer return')}</h3><p>{ui('Multiple lines can be grouped into one return when they came from the same customer order.')}</p></div></div>
+      {canReturnCreate ? canLocationRead ? <div data-tenant-form-surface="true" data-tenant-form-extension="true" className="outbound-panel" style={{ boxShadow: 'none', background: '#f8fafc', marginBottom: 14 }}>
+        <div data-tenant-form-structured-heading="noicon" className="outbound-section-heading"><div data-tenant-form-header-content="true"><h3>{ui('Create customer return')}</h3><p>{ui('Multiple lines can be grouped into one return when they came from the same customer order.')}</p></div></div>
         {(returnTrace.isLoading || returnLocations.isLoading) ? <div className="outbound-alert outbound-alert--info">{ui('Loading dispatched stock and return locations…')}</div> : (returnTrace.isError || returnLocations.isError) ? <div className="outbound-alert outbound-alert--error">{returnTrace.isError ? queryErrorMessage(returnTrace.error, ui('Dispatch history could not be loaded for returns.')) : queryErrorMessage(returnLocations.error, ui('Return locations could not be loaded.'))}</div> : <>
         {returnableTotal === 0 && !returnOptionSearch.trim() ? <div className="outbound-alert outbound-alert--info">{ui('There is no dispatched stock currently eligible for a new return.')}</div> : <>
           <div className="outbound-filter-grid"><label className="outbound-field outbound-field--wide">{ui('Search returnable dispatched stock')}<input placeholder={ui('Order, customer, product, location, lot, batch, or serial')} value={returnOptionSearch} onChange={(event) => setReturnOptionSearch(event.target.value)} /></label></div>

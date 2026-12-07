@@ -203,8 +203,8 @@ export function AttachmentsTab({
 
   return (
     <section style={styles.stack}>
-      <form style={styles.card} onSubmit={handleUpload} data-skip-global-action-feedback="true">
-        <h2 style={styles.cardTitle}>{ui('Upload attachment')}</h2>
+      <form data-tenant-form-surface="true" data-tenant-form-extension="true" style={styles.card} onSubmit={handleUpload} data-skip-global-action-feedback="true">
+        <h2 data-tenant-form-heading="true" style={styles.cardTitle}>{ui('Upload attachment')}</h2>
         <p style={styles.helper}>{ui('Upload the actual PDF, image, spreadsheet, or document. Files are stored with the tenant record and can be downloaded later. Maximum size: 8 MB.')}</p>
         <div style={{ ...styles.formGrid, marginTop: 12 }}>
           <SelectField

@@ -1381,3 +1381,106 @@ main[data-route-scroll-container] button[data-tenant-workflow-action] > svg[aria
   line-height: 20px;
   overflow-wrap: anywhere;
 }
+
+/* Tenant form identity rollout: explicit, individually reviewed boundaries only.
+   Reuse the deployed BOM/Variants treatment. Keep existing controls, grid tracks,
+   validation, action styles and unrelated cards intact. Inline legacy surfaces
+   need these scoped overrides; no generic form or panel selector is changed. */
+.io-workspace-page [data-tenant-form-surface="true"][data-tenant-form-extension="true"] {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 18px 20px !important;
+  background: #ffffff !important;
+  border: 1px solid #aebdcd !important;
+  border-radius: 10px !important;
+  box-shadow: 0 2px 6px rgba(20, 40, 67, 0.045) !important;
+}
+.io-workspace-page [data-tenant-form-extension="true"] > [data-tenant-form-heading="true"]:first-child {
+  margin: -18px -20px 14px !important;
+  padding: 10px 20px !important;
+  border: 0 !important;
+  border-radius: 9px 9px 0 0 !important;
+  background: #49647e !important;
+  color: #ffffff !important;
+  font-size: 16px !important;
+  font-weight: 600 !important;
+  line-height: 20px !important;
+  overflow-wrap: anywhere;
+}
+/* Older headings include an icon, descriptive copy and sometimes an action.
+   Only the title row receives the slate band. Keep the copy and the original
+   actions on the white surface, preserving their accessible DOM and handlers. */
+.io-workspace-page [data-tenant-form-extension="true"] > :is(.tenant-form-structured-heading, [data-tenant-form-structured-heading]):first-child {
+  display: grid !important;
+  grid-template-columns: 38px minmax(0, 1fr);
+  align-items: center;
+  justify-content: stretch;
+  gap: 0 8px !important;
+  min-width: 0;
+  margin: -18px -20px 14px !important;
+  padding: 0 !important;
+  isolation: isolate;
+  position: relative;
+}
+.io-workspace-page [data-tenant-form-extension="true"] > :is(.tenant-form-structured-heading, [data-tenant-form-structured-heading]):first-child::before {
+  content: "";
+  grid-column: 1 / -1;
+  grid-row: 1;
+  align-self: stretch;
+  background: #49647e;
+  border-radius: 9px 9px 0 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.io-workspace-page [data-tenant-form-extension="true"] > :is(.tenant-form-structured-heading, [data-tenant-form-structured-heading]):first-child :is(.io-workspace-section-header, .io-workspace-section-header__lead, .io-workspace-section-header__copy, .io-section-heading-with-icon, .io-section-heading-copy, [data-tenant-form-header-content="true"]) {
+  display: contents !important;
+}
+.io-workspace-page [data-tenant-form-extension="true"] > :is(.tenant-form-structured-heading, [data-tenant-form-structured-heading]):first-child :is(.io-workspace-section-header__icon, .io-section-heading-icon) {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px !important;
+  height: 18px !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  color: #ffffff !important;
+}
+.io-workspace-page [data-tenant-form-extension="true"] > :is(.tenant-form-structured-heading, [data-tenant-form-structured-heading]):first-child :is(.io-workspace-section-header__copy, .io-section-heading-copy, [data-tenant-form-header-content="true"]) > :is(h2,h3,h4) {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  margin: 0 !important;
+  padding: 10px 20px 10px 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  color: #ffffff !important;
+  font-size: 16px !important;
+  font-weight: 600 !important;
+  line-height: 20px !important;
+  overflow-wrap: anywhere;
+}
+.io-workspace-page [data-tenant-form-extension="true"] > [data-tenant-form-structured-heading="noicon"]:first-child [data-tenant-form-header-content="true"] > :is(h2,h3,h4) {
+  grid-column: 1 / -1;
+  padding-left: 20px !important;
+}
+.io-workspace-page [data-tenant-form-extension="true"] > :is(.tenant-form-structured-heading, [data-tenant-form-structured-heading]):first-child :is(.io-workspace-section-header__description, .io-section-heading-copy > p, [data-tenant-form-header-content="true"] > p) {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  min-width: 0;
+  margin: 14px 20px 0 !important;
+  overflow-wrap: anywhere;
+}
+.io-workspace-page [data-tenant-form-extension="true"] > :is(.tenant-form-structured-heading, [data-tenant-form-structured-heading]):first-child :is(.io-workspace-section-header__actions) ,
+.io-workspace-page [data-tenant-form-extension="true"] > [data-tenant-form-structured-heading]:first-child > :is(button, span:not(.io-section-heading-icon)) {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  justify-self: end;
+  max-width: calc(100% - 40px);
+  margin: 10px 20px 0 !important;
+}

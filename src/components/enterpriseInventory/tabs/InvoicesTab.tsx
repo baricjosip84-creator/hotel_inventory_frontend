@@ -167,13 +167,13 @@ export function InvoicesTab({ createSupplierInvoiceMutation, updateSupplierInvoi
 
   return (
     <section style={styles.stack}>
-      <form
+      <form data-tenant-form-surface="true" data-tenant-form-extension="true"
         onSubmit={handleSupplierInvoiceSubmit}
         onInvalidCapture={(event) => event.preventDefault()}
         style={styles.card}
         data-skip-global-action-feedback="true"
       >
-        <h2 style={styles.cardTitle}>{editingInvoiceId ? ui('Edit supplier invoice draft') : ui('Create supplier invoice draft')}</h2>
+        <h2 data-tenant-form-heading="true" style={styles.cardTitle}>{editingInvoiceId ? ui('Edit supplier invoice draft') : ui('Create supplier invoice draft')}</h2>
         <div style={styles.formGrid}>
           <SelectField disabled={!canWriteInvoices || invoiceBusy || Boolean(editingInvoiceId)} label={ui('Supplier')} value={supplierInvoiceForm.supplier_id} onChange={(value) => setSupplierInvoiceForm((current) => ({ ...current, supplier_id: value, purchase_order_id: '', shipment_id: '', items: resetMatchingReferences(current.items) }))} options={suppliers.map((supplier) => ({ value: supplier.id, label: supplier.name }))} required />
           <SelectField disabled={!canWriteInvoices || invoiceBusy} label={ui('Purchase order')} value={supplierInvoiceForm.purchase_order_id} onChange={(value) => setSupplierInvoiceForm((current) => ({ ...current, purchase_order_id: value, shipment_id: '', items: resetMatchingReferences(current.items) }))} options={filteredPurchaseOrders.map((po) => ({ value: po.id, label: po.po_number || po.id }))} />

@@ -1147,8 +1147,8 @@ export default function ExecutionTasksPage() {
 
       <div ref={createRef} id="execution-task-create" className="execution-tasks-scroll-anchor">
         {canCreate ? (
-          <section className="app-panel execution-tasks-card execution-tasks-section-card">
-            <OperationalSectionHeader
+          <section data-tenant-form-surface="true" data-tenant-form-extension="true" className="app-panel execution-tasks-card execution-tasks-section-card">
+            <OperationalSectionHeader className="tenant-form-structured-heading"
               iconPath="/execution-requests"
               title={ui("Create operational task")}
               description={ui("Create a coordination record for tenant work. If the work changes stock, use the source module to perform the actual stock transaction.")}

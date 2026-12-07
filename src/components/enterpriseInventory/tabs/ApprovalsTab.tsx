@@ -135,8 +135,8 @@ export function ApprovalsTab({ approvalQueue, approvalRuleForm, approvalRulesQue
 
   return (
     <section className="inventory-controls-grid" style={styles.grid}>
-      <form onSubmit={handleApprovalRuleSubmit} style={styles.card}>
-        <h2 style={styles.cardTitle}>{ui('Create approval rule')}</h2>
+      <form data-tenant-form-surface="true" data-tenant-form-extension="true" onSubmit={handleApprovalRuleSubmit} style={styles.card}>
+        <h2 data-tenant-form-heading="true" style={styles.cardTitle}>{ui('Create approval rule')}</h2>
         <SelectField
           disabled={!canWriteApprovalRules || createApprovalRuleMutation.isPending}
           label={ui('Entity type')}

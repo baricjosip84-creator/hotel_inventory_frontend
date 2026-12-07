@@ -331,8 +331,8 @@ export function LabelsTab({
   return (
     <section style={styles.stack}>
       <section className="inventory-controls-grid" style={styles.grid}>
-        <form onSubmit={handleSubmit} style={styles.card} data-skip-global-action-feedback="true">
-          <h2 style={styles.cardTitle}>{ui('Create printable barcode label')}</h2>
+        <form data-tenant-form-surface="true" data-tenant-form-extension="true" onSubmit={handleSubmit} style={styles.card} data-skip-global-action-feedback="true">
+          <h2 data-tenant-form-heading="true" style={styles.cardTitle}>{ui('Create printable barcode label')}</h2>
           <p style={{ ...styles.helper, marginBottom: 14 }}>
             {ui('Create an internal scannable label for a product, lot, batch, or expiry-controlled item.')}
           </p>

@@ -62,8 +62,8 @@ export function CycleCountsTab({
 
   return (
     <section style={styles.stack}>
-      <form onSubmit={onCycleCountSubmit} style={styles.card}>
-        <h2 style={styles.cardTitle}>{ui('Create cycle count')}</h2>
+      <form data-tenant-form-surface="true" data-tenant-form-extension="true" onSubmit={onCycleCountSubmit} style={styles.card}>
+        <h2 data-tenant-form-heading="true" style={styles.cardTitle}>{ui('Create cycle count')}</h2>
         <div style={styles.formGrid}>
           <SelectField label={ui('Storage location')} value={cycleCountForm.storage_location_id} onChange={(value) => onCycleCountFormChange((current) => ({ ...current, storage_location_id: value }))} options={storageLocations.map((location) => ({ value: location.id, label: location.name }))} required disabled={!canCreateCycleCounts} />
           <InputField label={ui('Department')} value={cycleCountForm.department} onChange={(value) => onCycleCountFormChange((current) => ({ ...current, department: value }))} disabled={!canCreateCycleCounts} />

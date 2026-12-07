@@ -44,8 +44,8 @@ export function ProductFormPanel({
   const submitDisabled = fieldsDisabled || !form.sku.trim() || !form.name.trim() || !form.unit.trim();
 
   return (
-    <section id="product-form-panel" style={styles.panel}>
-      <h3 style={styles.panelTitle}>{editingProduct ? ui('Edit Product') : ui('Create Product')}</h3>
+    <section data-tenant-form-surface="true" data-tenant-form-extension="true" id="product-form-panel" style={styles.panel}>
+      <h3 data-tenant-form-heading="true" style={styles.panelTitle}>{editingProduct ? ui('Edit Product') : ui('Create Product')}</h3>
       <p style={styles.panelSubtitle}>
         {canManageProducts
           ? ui('Maintain product master records used across stock, shipments, receiving, alerts, and reporting.')

@@ -215,8 +215,8 @@ export function InventoryUsageTemplatesPanel({
       />
 
       <div style={styles.templateGrid}>
-        <div style={styles.templateBuilderCard}>
-          <h3 style={styles.subsectionTitle}>
+        <div data-tenant-form-surface="true" data-tenant-form-extension="true" style={styles.templateBuilderCard}>
+          <h3 data-tenant-form-heading="true" style={styles.subsectionTitle}>
             {editingTemplateId ? ui('Edit reusable template') : ui('Create reusable template')}
           </h3>
           <div style={styles.filterGrid}>

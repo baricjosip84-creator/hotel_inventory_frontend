@@ -595,8 +595,8 @@ export default function TenantSettingsPage() {
       ) : null}
 
       {currentTenant ? (
-        <form className="app-panel tenant-settings-panel tenant-settings-form" onSubmit={handleSubmit} noValidate>
-          <OperationalSectionHeader
+        <form data-tenant-form-surface="true" data-tenant-form-extension="true" className="app-panel tenant-settings-panel tenant-settings-form" onSubmit={handleSubmit} noValidate>
+          <OperationalSectionHeader className="tenant-form-structured-heading"
             iconPath="/tenant-settings"
             title={ui('Tenant configuration')}
             description={ui('Edit only tenant-owned settings. Changes are validated before they can be saved and apply only to the current tenant.')}
