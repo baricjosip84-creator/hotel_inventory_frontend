@@ -3135,7 +3135,7 @@ button[data-tenant-record-action="print"][aria-disabled="true"] {
                 <span>{ui('PO draft created')}</span>
                 <div>
                   <button type="button" className="app-button app-button--secondary" onClick={() => navigateWorkspaceSection('detail', detailRef.current)}>{ui('Order detail')}</button>
-                  <button type="button" className="app-button app-button--primary" onClick={resetForm} data-tenant-form-action="create">{ui('Create order')}</button>
+                  <button type="button" className="app-button app-button--primary" data-tenant-form-action="create" onClick={resetForm}>{ui('Create order')}</button>
                 </div>
               </>
             ) : (
