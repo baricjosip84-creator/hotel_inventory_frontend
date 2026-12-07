@@ -1,4 +1,5 @@
-import { ShipmentReference, ShipmentStatusBadge, ShipmentDeliveryDate, ShipmentQuantity, shipmentQuantityLabel, formatShipmentTotal } from '../components/ui/ShipmentPresentation';
+import { ShipmentReference, ShipmentStatusBadge, ShipmentDeliveryDate, ShipmentQuantity } from '../components/ui/ShipmentPresentation';
+import { shipmentQuantityLabel, formatShipmentTotal } from '../utils/shipmentPresentation';
 import { useMemo } from 'react';
 import type { CSSProperties } from 'react';
 import { Link } from 'react-router';

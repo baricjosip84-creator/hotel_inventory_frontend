@@ -1,4 +1,5 @@
-import { ShipmentReference, ShipmentStatusBadge, ShipmentDeliveryDate, ShipmentQuantity, shipmentQuantityLabel, formatShipmentTotal } from '../components/ui/ShipmentPresentation';
+import { ShipmentReference, ShipmentStatusBadge, ShipmentDeliveryDate, ShipmentQuantity } from '../components/ui/ShipmentPresentation';
+import { shipmentQuantityLabel, formatShipmentTotal } from '../utils/shipmentPresentation';
 import { quantitySubtract, receiptBaseQuantity } from '../utils/inventoryQuantity';
 import { resolveShipmentForHandoff } from '../utils/resolveShipmentForHandoff';
 import { formatCurrencyAmount, getActiveTenantCurrency, normalizeCurrencyCode } from '../lib/tenantCurrency';

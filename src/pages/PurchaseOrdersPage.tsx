@@ -1,4 +1,5 @@
-import { ShipmentReference, ShipmentStatusBadge, ShipmentDeliveryDate, ShipmentQuantity, shipmentQuantityLabel, formatShipmentTotal } from '../components/ui/ShipmentPresentation';
+import { ShipmentReference, ShipmentStatusBadge, ShipmentDeliveryDate, ShipmentQuantity } from '../components/ui/ShipmentPresentation';
+import { shipmentQuantityLabel, formatShipmentTotal } from '../utils/shipmentPresentation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { csvSpreadsheetCell } from '../lib/spreadsheetCsv';
 import { purchaseOrderBusinessNotes, purchaseOrderBusinessItemNotes } from '../lib/purchaseOrderProvenance';
