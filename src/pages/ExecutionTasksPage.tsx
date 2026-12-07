@@ -1262,7 +1262,7 @@ export default function ExecutionTasksPage() {
             <section className="execution-tasks-card">
               <div className="execution-tasks-card-header">
                 <div><h3>{ui("Advisory optimization")}</h3><p>{ui("Read-only planning signals. Generating scaffolds creates advisory evidence only; it does not apply recommendations or change tasks.")}</p></div>
-                <div className="execution-tasks-actions">{canCreateOptimization ? <button type="button" className="btn btn-secondary" disabled={saving || !optimizationDashboard} onClick={() => void generateAiRecommendationScaffolds()}>{ui("Generate planning recommendations")}</button> : null}<button type="button" className="btn btn-secondary" disabled={saving || !optimizationDashboard} onClick={() => void exportOptimizationAnalytics()} data-tenant-file-action="true">{ui("Export optimization CSV")}</button></div>
+                <div className="execution-tasks-actions">{canCreateOptimization ? <button type="button" className="btn btn-secondary" disabled={saving || !optimizationDashboard} data-tenant-form-action="create" onClick={() => void generateAiRecommendationScaffolds()}>{ui("Generate planning recommendations")}</button> : null}<button type="button" className="btn btn-secondary" disabled={saving || !optimizationDashboard} onClick={() => void exportOptimizationAnalytics()} data-tenant-file-action="true">{ui("Export optimization CSV")}</button></div>
               </div>
               <div className="execution-tasks-summary-grid execution-tasks-summary-grid--compact">
                 <SummaryCard label={ui("Plans")} value={formatNumber(optimizationDashboard?.summary.plan_count ?? 0, locale)} />

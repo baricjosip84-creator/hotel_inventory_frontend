@@ -3385,7 +3385,7 @@ export default function ShipmentsPage() {
                       ...(!canSubmitShipmentItem ? styles.primaryButtonDisabled : {})
                     }}
                     disabled={!canSubmitShipmentItem}
-                    title={
+                    data-tenant-form-action="create" title={
                       !canManageShipmentItems
                         ? ui('Shipment item write permission required')
                         : !itemForm.product_id

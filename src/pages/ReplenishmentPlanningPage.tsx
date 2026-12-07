@@ -779,7 +779,7 @@ export default function ReplenishmentPlanningPage() {
             type="button"
             className="app-button app-button--primary replenishment-planning-generate-button"
             disabled={!canGenerate || createMutation.isPending || coverageDays < 1 || coverageDays > 90}
-            onClick={generateRun}
+            data-tenant-form-action="create" onClick={generateRun}
           >
             {createMutation.isPending ? ui('Generating…') : ui('Generate planning run')}
           </button>

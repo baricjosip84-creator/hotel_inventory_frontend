@@ -1091,7 +1091,7 @@ export default function InventoryReservationsPage() {
             </table>
           </div>
           <div style={{ ...pageStyles.buttonRow, marginTop: '0.75rem' }}>
-            <button type="button" style={pageStyles.secondaryButton} onClick={() => setDraft((current) => ({ ...current, items: [...current.items, emptyLine()] }))}>{ui("Add line")}</button>
+            <button type="button" style={pageStyles.secondaryButton} data-tenant-form-action="create" onClick={() => setDraft((current) => ({ ...current, items: [...current.items, emptyLine()] }))}>{ui("Add line")}</button>
             <button type="button" style={pageStyles.button} disabled={createMutation.isPending || Boolean(draftValidationMessage)} onClick={() => createMutation.mutate()} data-tenant-form-action="create">
               {createMutation.isPending ? ui('Creating…') : ui('Create draft reservation')}
             </button>
@@ -1381,7 +1381,7 @@ export default function InventoryReservationsPage() {
                   </table>
                 </div>
                 <div style={{ ...pageStyles.buttonRow, marginTop: '0.75rem' }}>
-                  <button type="button" style={pageStyles.secondaryButton} onClick={() => setEditDraft((current) => current ? { ...current, items: [...current.items, emptyLine()] } : current)}>{ui("Add line")}</button>
+                  <button type="button" style={pageStyles.secondaryButton} data-tenant-form-action="create" onClick={() => setEditDraft((current) => current ? { ...current, items: [...current.items, emptyLine()] } : current)}>{ui("Add line")}</button>
                   <button type="button" style={pageStyles.button} disabled={updateDraftMutation.isPending || Boolean(editDraftValidationMessage)} onClick={() => updateDraftMutation.mutate({ id: selectedReservation.id, version: selectedReservation.version, draft: editDraft })} data-tenant-form-action="save">
                     {updateDraftMutation.isPending ? ui('Saving…') : ui('Save draft changes')}
                   </button>

@@ -438,7 +438,7 @@ export function InventoryUsageBulkRecorder({
         />
         <div style={styles.inlineActions}>
           <button type="button" style={styles.secondaryButton} onClick={handlePasteImport}>{ui("Replace lines from paste")}</button>
-          <button type="button" style={styles.secondaryButton} onClick={handleAppendPasteImport}>{ui("Append valid pasted lines")}</button>
+          <button type="button" style={styles.secondaryButton} data-tenant-form-action="create" onClick={handleAppendPasteImport}>{ui("Append valid pasted lines")}</button>
           <button type="button" style={styles.secondaryButton} onClick={() => { setPasteImport(''); setPasteImportError(''); }}>{ui("Clear paste box")}</button>
         </div>
         {pasteImportError ? <p style={styles.errorText}>{pasteImportError}</p> : null}
@@ -494,7 +494,7 @@ export function InventoryUsageBulkRecorder({
       ))}
 
       <div style={styles.bulkFooter}>
-        <button type="button" style={styles.secondaryButton} onClick={addLine}>{ui("Add line")}</button>
+        <button type="button" style={styles.secondaryButton} data-tenant-form-action="create" onClick={addLine}>{ui("Add line")}</button>
         <button type="button" style={styles.secondaryButton} onClick={handlePreview} disabled={!onPreviewBulkUsage || previewing || recording || validLineCount === 0}>
           {previewing ? ui('Checking readiness...') : ui('Preview readiness')}
         </button>

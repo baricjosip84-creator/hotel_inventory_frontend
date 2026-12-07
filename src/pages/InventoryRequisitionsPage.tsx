@@ -3433,7 +3433,7 @@ export default function InventoryRequisitionsPage() {
 
           <div style={styles.lineHeader}>
             <h4 style={styles.subsectionTitle}>{ui('Items')}</h4>
-            <button type="button" style={styles.secondaryButton} onClick={addFormLine}>{ui('Add line')}</button>
+            <button type="button" style={styles.secondaryButton} data-tenant-form-action="create" onClick={addFormLine}>{ui('Add line')}</button>
           </div>
           {form.items.map((item, index) => (
             <div key={index} style={styles.lineGrid}>

@@ -660,7 +660,7 @@ export function SupplierReturnsTab() {
             ) : null}
             <button
               type="button"
-              onClick={addDraftItem}
+              data-tenant-form-action="create" onClick={addDraftItem}
               disabled={!canWrite || lineQuantityState !== 'ready' || createReturnMutation.isPending}
               aria-describedby="supplier-return-line-readiness"
               style={{

@@ -309,7 +309,7 @@ export function InventoryUsageTemplatesPanel({
           ))}
 
           <div style={styles.bulkFooter}>
-            <button type="button" style={styles.secondaryButton} onClick={addLine}>{ui('Add template line')}</button>
+            <button type="button" style={styles.secondaryButton} data-tenant-form-action="create" onClick={addLine}>{ui('Add template line')}</button>
             {editingTemplateId ? (
               <button type="button" style={styles.secondaryButton} onClick={resetForm} disabled={saving} data-tenant-form-action="cancel">
                 {ui('Cancel edit')}

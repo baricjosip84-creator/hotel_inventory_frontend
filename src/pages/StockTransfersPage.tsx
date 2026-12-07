@@ -1307,7 +1307,7 @@ button[data-tenant-record-action="print"][aria-disabled="true"] {
               <h4 style={styles.itemTitle}>{ui("Transfer items")}</h4>
               <p style={styles.panelSubtitle}>{ui("Each product can appear once. Availability is based on unreserved stock at the selected source.")}</p>
             </div>
-            <button type="button" style={styles.secondaryButton} onClick={addItemRow} disabled={!canWriteTransferForm}>
+            <button type="button" style={styles.secondaryButton} data-tenant-form-action="create" onClick={addItemRow} disabled={!canWriteTransferForm}>
               {ui("Add item")}
             </button>
           </div>

@@ -3014,7 +3014,7 @@ button[data-tenant-record-action="print"][aria-disabled="true"] {
 
           <div className="purchase-orders-items-heading">
             <div><strong>{ui("Order items")}</strong><span>{ui("Add the products, quantities, ordering units, and supplier purchase prices for this order.")}</span></div>
-            <button type="button" className="app-button app-button--secondary" onClick={addItem}>{ui('Add item')}</button>
+            <button type="button" className="app-button app-button--secondary" data-tenant-form-action="create" onClick={addItem}>{ui('Add item')}</button>
           </div>
 
           <div className="purchase-orders-item-list">
@@ -3122,7 +3122,7 @@ button[data-tenant-record-action="print"][aria-disabled="true"] {
           </div>
 
           <div className="purchase-orders-items-actions">
-            <button type="button" className="app-button app-button--secondary" onClick={addItem}>{ui('Add another item')}</button>
+            <button type="button" className="app-button app-button--secondary" data-tenant-form-action="create" onClick={addItem}>{ui('Add another item')}</button>
           </div>
           </fieldset>
 

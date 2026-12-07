@@ -205,7 +205,7 @@ export function InvoicesTab({ createSupplierInvoiceMutation, updateSupplierInvoi
             {supplierInvoiceForm.items.length > 1 ? <button type="button" style={styles.dangerButton} disabled={invoiceBusy} onClick={() => setSupplierInvoiceForm((current) => ({ ...current, items: current.items.filter((_, lineIndex) => lineIndex !== index) }))}>{ui('Remove line')}</button> : null}
           </div>
         ))}
-        <div style={styles.actions}><button type="button" style={styles.secondarySmallButton} disabled={!canWriteInvoices || invoiceBusy || supplierInvoiceForm.items.length >= 100} onClick={() => setSupplierInvoiceForm((current) => ({ ...current, items: [...current.items, emptyLine()] }))}>{ui('Add line')}</button></div>
+        <div style={styles.actions}><button type="button" style={styles.secondarySmallButton} disabled={!canWriteInvoices || invoiceBusy || supplierInvoiceForm.items.length >= 100} data-tenant-form-action="create" onClick={() => setSupplierInvoiceForm((current) => ({ ...current, items: [...current.items, emptyLine()] }))}>{ui('Add line')}</button></div>
         <p style={styles.helper}>{ui('Calculated subtotal: {subtotal} · Tax: {tax} · Total: {total}').replace('{subtotal}', amount(subtotal, supplierInvoiceForm.currency)).replace('{tax}', amount(tax, supplierInvoiceForm.currency)).replace('{total}', amount(total, supplierInvoiceForm.currency))}</p>
         {!invoiceProductsUnique ? <p style={styles.helper}>{ui('Use one line per product; combine repeated products so matching remains unambiguous.')}</p> : null}
         {!invoiceLinesValid && invoiceProductsUnique ? <p style={styles.helper}>{ui('Each line needs a product, quantity greater than zero, and a non-negative unit cost.')}</p> : null}

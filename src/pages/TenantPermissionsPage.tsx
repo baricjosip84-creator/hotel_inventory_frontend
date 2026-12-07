@@ -453,7 +453,7 @@ export default function TenantPermissionsPage() {
              data-tenant-form-action="save">
               {ui("Save details")}
             </button>
-            <button type="button" className="app-button app-button--secondary" disabled={managing} onClick={() => void duplicateCustomRole()}>
+            <button type="button" className="app-button app-button--secondary" disabled={managing} data-tenant-form-action="create" onClick={() => void duplicateCustomRole()}>
               {ui("Duplicate")}
             </button>
             <button
