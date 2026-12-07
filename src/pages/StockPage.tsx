@@ -1830,7 +1830,7 @@ export default function StockPage() {
                 </div>
               </div>
 
-              <div style={styles.filterGrid}>
+              <div style={styles.filterGrid} data-tenant-form-region="filter">
                 <div>
                   <label style={styles.label} htmlFor="stock-position-search">
                     {ui("Search stock")}

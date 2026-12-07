@@ -2129,7 +2129,7 @@ export default function ProcurementRecommendationsPage() {
             {ui("Reset")}
           </button>
         </div>
-        <div className="procurement-recommendations-primary-filters">
+        <div className="procurement-recommendations-primary-filters" data-tenant-form-region="filter">
           <label style={styles.label}>
             {ui("Search")}
             <input
@@ -2186,7 +2186,7 @@ export default function ProcurementRecommendationsPage() {
 
         <details className="procurement-recommendations-advanced-filters">
           <summary>{ui("Advanced planning filters")}</summary>
-          <div className="procurement-recommendations-advanced-filter-grid">
+          <div className="procurement-recommendations-advanced-filter-grid" data-tenant-form-region="filter">
             <label style={styles.label}>
               {ui("Shortage window")}
               <select
@@ -4382,9 +4382,9 @@ export default function ProcurementRecommendationsPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="procurement-confirmation-title"
-            onMouseDown={(event) => event.stopPropagation()}
+            onMouseDown={(event) => event.stopPropagation()} data-tenant-form-region="dialog"
           >
-            <h2 id="procurement-confirmation-title" style={styles.modalTitle}>{confirmation.title}</h2>
+            <h2 id="procurement-confirmation-title" style={styles.modalTitle} data-tenant-form-region-heading="plain">{confirmation.title}</h2>
             <p style={styles.modalMessage}>{confirmation.message}</p>
             <div style={styles.modalActions}>
               <button type="button" style={styles.secondaryButton} onClick={() => setConfirmation(null)} data-tenant-form-action="cancel">

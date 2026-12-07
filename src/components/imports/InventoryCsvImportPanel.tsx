@@ -181,8 +181,8 @@ export function InventoryCsvImportPanel({
   const validationErrors = batch?.validation_errors || [];
 
   return (
-    <section style={panel} aria-label={title}>
-      <h3 style={{ margin: 0 }}>{title}</h3>
+    <section style={panel} aria-label={title} data-tenant-form-region="titled">
+      <h3 style={{ margin: 0 }} data-tenant-form-region-heading="plain">{title}</h3>
       <p style={{ margin: '6px 0 0' }}>{description}</p>
       <p style={{ margin: '6px 0 0', fontSize: 13 }}>
         {ui("Template columns:")} {templateColumns.join(', ')}{ui(". Maximum 2,000 data rows per import.")}

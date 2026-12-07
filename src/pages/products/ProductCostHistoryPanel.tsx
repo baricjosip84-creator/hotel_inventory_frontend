@@ -88,7 +88,7 @@ export function ProductCostHistoryPanel({
         </div>
       </div>
 
-      <div style={styles.formGrid}>
+      <div style={styles.formGrid} data-tenant-form-region="filter">
         <div>
           <label style={styles.label}>{ui("Cost source")}</label>
           <input

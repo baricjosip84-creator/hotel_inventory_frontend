@@ -704,7 +704,7 @@ export default function MobileExecutionPage() {
 
       <section className="section mobile-execution-section">
         <div className="section__title mobile-execution-section-title"><span className="mobile-execution-section-icon"><TenantNavIcon path="/mobile-execution" size={16} /></span>{ui('Mobile execution controls')}</div>
-        <div className="card mobile-execution-controls-shell">
+        <div className="card mobile-execution-controls-shell" data-tenant-form-region="filter">
           <div className="mobile-execution-control-group">
             <div className="mobile-execution-control-heading">{ui('Responsibility')}</div>
             <div className="mobile-execution-scope-tabs" role="group" aria-label={ui('Choose task ownership view')}>

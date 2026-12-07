@@ -449,7 +449,7 @@ export default function SessionsPage() {
         />
 
         <div className="sessions-toolbar">
-          <div className="sessions-filters" aria-label={ui("Session inventory filters")}>
+          <div className="sessions-filters" aria-label={ui("Session inventory filters")} data-tenant-form-region="filter">
             <label className="sessions-filter-field">
               <span>{ui("Status")}</span>
               <select

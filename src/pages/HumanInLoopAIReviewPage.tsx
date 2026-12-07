@@ -9463,7 +9463,7 @@ export default function HumanInLoopAIReviewPage() {
             <p className="card__subtext">{reviewActionMessage}</p>
           </div>
         ) : null}
-        <div className="card ai-review-page__controls-card">
+        <div className="card ai-review-page__controls-card" data-tenant-form-region="filter">
           <div className="ai-review-page__toolbar" style={toolbarStyle}>
             {!isFocusedReview ? (<>
               <label className="ai-review-page__field"><span>{ui("Review category")}</span><select aria-label={ui("Review category")} style={selectStyle} value={aiOperationDomain} onChange={(event) => { updateQueueRoute('review_domain', event.target.value, { resetPage: true }); }}>
@@ -9709,8 +9709,8 @@ export default function HumanInLoopAIReviewPage() {
                   </div>
 
                   {capabilities.canGovernDecisionIntelligence && sourceActionId && visibleDecisionOptions.length ? (
-                    <div className="ai-review-page__decision-panel">
-                      <div className="card__label ai-review-page__panel-title"><span className="ai-review-page__panel-icon"><TenantNavIcon path="/permissions" size={15} /></span>{ui("Review decision")}</div>
+                    <div className="ai-review-page__decision-panel" data-tenant-form-region="titled">
+                      <div className="card__label ai-review-page__panel-title" data-tenant-form-region-caption="true"><span className="ai-review-page__panel-icon"><TenantNavIcon path="/permissions" size={15} /></span>{ui("Review decision")}</div>
                       <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', marginTop: 10 }}>
                         <label>
                           <span className="card__subtext">{ui("Decision")}</span>

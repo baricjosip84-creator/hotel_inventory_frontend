@@ -727,7 +727,7 @@ export default function OperationalActionCenterPage() {
           <span>{ui("Action inbox")}</span>
         </div>
         <div className="card action-center-inbox-shell">
-          <div style={toolbarStyle} className="action-center-toolbar">
+          <div style={toolbarStyle} className="action-center-toolbar" data-tenant-form-region="filter">
             {!sourceActionId ? (
               <>
                 <label className="action-center-filter-field">

@@ -184,7 +184,7 @@ export function ProductCostValuationPanel({
             </button>
           </div>
 
-          <div style={styles.filterGrid}>
+          <div style={styles.filterGrid} data-tenant-form-region="filter">
             <div>
               <label style={styles.label}>{ui("Valuation basis")}</label>
               <select

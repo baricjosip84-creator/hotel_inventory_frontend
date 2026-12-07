@@ -76,7 +76,7 @@ export function ProductPackagesPanel({
       {packageError ? <div style={styles.errorBox}>{packageError}</div> : null}
       {packageMessage ? <div style={styles.successBox}>{packageMessage}</div> : null}
 
-      <form onSubmit={onSubmit} style={styles.formGrid}>
+      <form onSubmit={onSubmit} style={styles.formGrid} data-tenant-form-region="embedded">
         <div>
           <label htmlFor="product-package-name" style={styles.label}>{ui("Package Name")}</label>
           <input

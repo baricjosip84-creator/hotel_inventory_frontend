@@ -1473,7 +1473,7 @@ button[data-tenant-record-action="print"][aria-disabled="true"] {
           <div className="app-warning-state">{ui('Stock transfer filter choices are unavailable. Transfer history can still be reviewed, but location and product filter choices could not be loaded.')}</div>
         ) : null}
 
-        <div className="app-grid-2" style={styles.filterGrid}>
+        <div className="app-grid-2" style={styles.filterGrid} data-tenant-form-region="filter">
           <div>
             <label htmlFor="transfer-search" style={styles.label}>{ui("Search transfers")}</label>
             <input
@@ -1736,7 +1736,7 @@ button[data-tenant-record-action="print"][aria-disabled="true"] {
               ) : null}
 
               {selectedTransfer.status === 'draft' ? (
-                <div style={styles.draftActionsBlock}>
+                <div style={styles.draftActionsBlock} data-tenant-form-region="embedded">
                   <div style={styles.actionsRow}>
                     <button type="button" style={styles.secondaryButton} onClick={startEditingSelectedTransfer} disabled={!canUpdateStockTransfersOperationally || executeMutation.isPending || cancelMutation.isPending || updateMutation.isPending} data-tenant-record-action="edit">{ui("Edit draft")}</button>
                     <button

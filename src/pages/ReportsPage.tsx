@@ -744,7 +744,7 @@ function ReportPanel({ tab, actions, filters, children }: {
         description={ui(REPORT_DESCRIPTIONS[tab])}
         actions={<div className="reports-actions" data-report-controls="true">{actions}</div>}
       />
-      {filters ? <div className="reports-filter-bar" data-report-controls="true">{filters}</div> : null}
+      {filters ? <div className="reports-filter-bar" data-report-controls="true" data-tenant-form-region="filter">{filters}</div> : null}
       <div className="reports-body">{children}</div>
     </section>
   );

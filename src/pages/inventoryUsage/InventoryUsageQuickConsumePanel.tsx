@@ -577,7 +577,7 @@ export function InventoryUsageQuickConsumePanel({
   };
 
   return (
-    <section style={styles.card}>
+    <section style={styles.card} data-tenant-form-region="titled">
       <OperationalSectionHeader
         iconPath="/scanner"
         title={ui("Barcode quick consume")}
@@ -586,7 +586,7 @@ export function InventoryUsageQuickConsumePanel({
           <span style={canRecord ? styles.successPill : styles.warningPill}>
             {canRecord ? ui('Ready to record') : ui('Record permission required')}
           </span>
-        }
+        } className="tenant-form-region-shared-heading"
       />
 
       <div style={styles.filterGrid}>

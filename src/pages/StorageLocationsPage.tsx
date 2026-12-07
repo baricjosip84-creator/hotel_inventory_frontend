@@ -599,7 +599,7 @@ export default function StorageLocationsPage() {
         {refreshMessage ? <div className="app-success-state" style={styles.successBox} role="status">{refreshMessage}</div> : null}
         {refreshError ? <div className="app-error-state" style={styles.errorBox} role="alert">{refreshError}</div> : null}
 
-        <div className="app-grid-toolbar" style={styles.toolbarGrid}>
+        <div className="app-grid-toolbar" style={styles.toolbarGrid} data-tenant-form-region="filter">
           <div>
             <label htmlFor="storage-location-search" style={styles.label}>{ui("Search locations")}</label>
             <input

@@ -723,7 +723,7 @@ export default function RealTimeOperationsFeedPage() {
           <span className="operations-feed-page__section-icon"><TenantNavIcon path="/real-time-operations-feed" size={16} /></span>
           <span>{ui("Operations feed controls")}</span>
         </div>
-        <div className="card operations-feed-page__controls-card">
+        <div className="card operations-feed-page__controls-card" data-tenant-form-region="filter">
           <div className="operations-feed-page__toolbar">
             <label className="operations-feed-page__field">
               <span>{ui("Work area")}</span>

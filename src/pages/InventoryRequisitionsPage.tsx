@@ -3506,7 +3506,7 @@ export default function InventoryRequisitionsPage() {
               description={ui('Search and review requisitions, then open one for approval, fulfillment, cancellation, or audit work.')}
             />
           </div>
-          <div style={styles.queueFilterPanel}>
+          <div style={styles.queueFilterPanel} data-tenant-form-region="filter">
               <div style={styles.quickFilterGroup}>
                 <input
                   style={styles.smallInput}
@@ -3668,9 +3668,9 @@ export default function InventoryRequisitionsPage() {
           </div>
           {queueFilterError && <p style={styles.errorBox}>{queueFilterError}</p>}
           {capabilities.canFulfillInventoryRequisitions && bulkEligibleRequisitions.length > 0 && (
-            <div style={styles.bulkFulfillmentPanel}>
+            <div style={styles.bulkFulfillmentPanel} data-tenant-form-region="titled">
               <div style={styles.lineHeader}>
-                <h4 style={styles.sectionTitle}>{ui('Bulk fulfill selected requests')}</h4>
+                <h4 style={styles.sectionTitle} data-tenant-form-region-heading="plain">{ui('Bulk fulfill selected requests')}</h4>
                 <span style={styles.muted}>{formatNumber(bulkFulfillmentIds.filter((id) => visibleBulkFulfillmentIds.has(id)).length)} {ui('selected')}</span>
               </div>
               <div style={styles.filterRow}>
@@ -4047,7 +4047,7 @@ export default function InventoryRequisitionsPage() {
             </div>
 
             {showWorkflowActions && (
-              <div style={styles.workflowPanel}>
+              <div style={styles.workflowPanel} data-tenant-form-region="embedded">
                 <label style={styles.field}>
                   {ui('Workflow notes / reason')}
                   <input
@@ -4086,7 +4086,7 @@ export default function InventoryRequisitionsPage() {
               <p style={styles.successBox}>{ui('Fulfillment is complete. No further stock issue can be recorded for this requisition. The fulfillment history remains available below.')}</p>
             )}
             {showFulfillmentEditor && (
-              <div style={styles.workflowPanel}>
+              <div style={styles.workflowPanel} data-tenant-form-region="embedded">
               <label style={styles.field}>
                 {ui('Fulfillment source location')}
                 <select

@@ -5924,10 +5924,10 @@ export default function DecisionLearningFeedbackPage() {
       ) : null}
 
       {view === 'feedback' ? (canGovern ? (
-      <section ref={feedbackFormRef} tabIndex={-1} style={{ scrollMarginTop: 'clamp(96px, 12vh, 152px)' }} className={'card learning-feedback-form-card'}>
+      <section ref={feedbackFormRef} tabIndex={-1} style={{ scrollMarginTop: 'clamp(96px, 12vh, 152px)' }} className={'card learning-feedback-form-card'} data-tenant-form-region="titled">
         <div className="card__header">
           <div>
-            <h2><span className={'learning-feedback-heading-icon'}><TenantNavIcon path="/decision-learning-feedback" size={18} /></span>{ui('Record what happened')}</h2>
+            <h2 data-tenant-form-region-heading="icon"><span className={'learning-feedback-heading-icon'} data-tenant-form-region-icon="true"><TenantNavIcon path="/decision-learning-feedback" size={18} /></span>{ui('Record what happened')}</h2>
             <p className="card__subtext">{ui('Choose what you checked, say whether it worked, and describe what actually happened.')}</p>
           </div>
         </div>
@@ -6484,8 +6484,8 @@ export default function DecisionLearningFeedbackPage() {
 
           {selectedEvidenceDetail ? <div ref={evidenceDetailRef} tabIndex={-1} style={{ scrollMarginTop: 'clamp(96px, 12vh, 152px)' }}><EvidenceDetailCard detail={selectedEvidenceDetail} canCreateFollowUp={canCreateExecutionRequests} canViewDiagnostics={canViewDiagnostics} creatingFollowUp={followUpMutation.isPending} onClose={closeEvidenceDetail} onCreateFollowUp={createEvidenceFollowUp} /></div> : null}
 
-          <section className="card learning-feedback-section learning-feedback-history-filters">
-            <div className="card__header"><div><h2>{ui('Find recorded feedback')}</h2><p className="card__subtext">{ui('Search and filter the full feedback history, not only the rows currently visible on this page.')}</p></div></div>
+          <section className="card learning-feedback-section learning-feedback-history-filters" data-tenant-form-region="titled">
+            <div className="card__header"><div><h2 data-tenant-form-region-heading="plain">{ui('Find recorded feedback')}</h2><p className="card__subtext">{ui('Search and filter the full feedback history, not only the rows currently visible on this page.')}</p></div></div>
             <div className="learning-feedback-filter-grid">
               <label><span className="form-label">{ui('Search')}</span><input className="input" value={evidenceSearch} onChange={(event) => { setEvidenceSearch(event.target.value); setPageOffsets({ outcomes: 0, forecast_accuracy: 0, policy_effectiveness: 0, optimization_results: 0 }); }} placeholder={ui('Search source name, business area, status, or result')} /></label>
               <label><span className="form-label">{ui('Review status')}</span><select className="input" value={evidenceReviewStatus} onChange={(event) => { setEvidenceReviewStatus(event.target.value); setPageOffsets({ outcomes: 0, forecast_accuracy: 0, policy_effectiveness: 0, optimization_results: 0 }); }}><option value="">{ui('All review states')}</option>{['open','resolved','dismissed','archived','unreviewed'].map((value) => <option key={value} value={value}>{ui(formatLabel(value))}</option>)}</select></label>

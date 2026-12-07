@@ -517,7 +517,7 @@ export default function RoleAwareWorkspacePage() {
           <span className="workspace-page__section-icon"><TenantNavIcon path="/workspace" size={16} /></span>
           <span>{ui("Workspace controls")}</span>
         </div>
-        <div className="card workspace-page__controls-shell">
+        <div className="card workspace-page__controls-shell" data-tenant-form-region="filter">
           <div className="workspace-page__toolbar">
             <select aria-label={ui("Filter by work area")} className="workspace-page__select" value={domain} onChange={(event) => setDomain(event.target.value as ActionDomain)}>
               {availableDomains.map((option) => (

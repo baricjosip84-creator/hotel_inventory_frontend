@@ -48,7 +48,7 @@ export function ProductCostActionDetailsPanel({
         </button>
       </div>
 
-      <div style={styles.filterGrid}>
+      <div style={styles.filterGrid} data-tenant-form-region="filter">
         <div>
           <label style={styles.label}>{ui("Action type")}</label>
           <select

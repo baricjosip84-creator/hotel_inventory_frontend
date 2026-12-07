@@ -1811,7 +1811,7 @@ export default function InsightsPage() {
                   <div className="app-empty-state" style={styles.infoState}>{ui("No supplier follow-up actions need attention.")}</div>
                 )}
               </div>
-              <div style={styles.supplierControls}>
+              <div style={styles.supplierControls} data-tenant-form-region="filter">
                 <label style={styles.label}>
                   {ui("Search suppliers")}
                   <input

@@ -460,7 +460,7 @@ export default function TenantAuditPage() {
       {refreshError ? <div className="app-error-state tenant-audit-message" role="alert">{refreshError}</div> : null}
       {refreshMessage ? <div className="app-success-state tenant-audit-message" role="status">{refreshMessage}</div> : null}
 
-      <section className="app-panel tenant-audit-panel">
+      <section className="app-panel tenant-audit-panel" data-tenant-form-region="titled">
         <OperationalSectionHeader
           iconPath="/audit"
           title={ui('Audit filters')}
@@ -476,7 +476,7 @@ export default function TenantAuditPage() {
                 {ui('Reset')}
               </button>
             </>
-          }
+          } className="tenant-form-region-shared-heading"
         />
 
         <div className="tenant-audit-filter-grid">

@@ -599,7 +599,7 @@ export default function UsersPage() {
           }
         />
 
-        <div className="users-toolbar">
+        <div className="users-toolbar" data-tenant-form-region="filter">
           <label className="users-field users-field--search">
             <span>{ui("Search users")}</span>
             <input

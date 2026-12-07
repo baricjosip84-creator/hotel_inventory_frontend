@@ -972,12 +972,12 @@ export default function ProbabilisticForecastingPage() {
           </div>
         </section>
       ) : (
-        <section className="card forecast-filters" aria-label={ui('Probabilistic forecast filters')}>
+        <section className="card forecast-filters" aria-label={ui('Probabilistic forecast filters')} data-tenant-form-region="titled">
           <div className="card__header">
             <div className="forecast-section-heading">
-              <span className="forecast-heading-icon"><TenantNavIcon path="/system-context" size={17} /></span>
+              <span className="forecast-heading-icon" data-tenant-form-region-icon="true"><TenantNavIcon path="/system-context" size={17} /></span>
               <div>
-                <h2>{ui('Filter the evidence')}</h2>
+                <h2 data-tenant-form-region-heading="icon">{ui('Filter the evidence')}</h2>
                 <p className="card__subtext">{ui('Filters apply to models and their related ranges, risk probabilities, and outcome observations.')}</p>
               </div>
             </div>

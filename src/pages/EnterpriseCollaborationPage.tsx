@@ -536,12 +536,12 @@ export default function EnterpriseCollaborationPage() {
         </div>}
       />
 
-      <section className="card collaboration-filters" aria-labelledby="collaboration-filter-title">
+      <section className="card collaboration-filters" aria-labelledby="collaboration-filter-title" data-tenant-form-region="titled">
         <div className="collaboration-section-heading">
           <div className="collaboration-section-title">
-            <span className="collaboration-heading-icon"><TenantNavIcon path="/collaboration" size={17} /></span>
+            <span className="collaboration-heading-icon" data-tenant-form-region-icon="true"><TenantNavIcon path="/collaboration" size={17} /></span>
             <div>
-              <h2 id="collaboration-filter-title">{ui('Filter the recommendations')}</h2>
+              <h2 id="collaboration-filter-title" data-tenant-form-region-heading="icon">{ui('Filter the recommendations')}</h2>
               <p className="card__subtext">{ui('Filters change only this read-only snapshot. They do not change any alert, task, review, or operational event.')}</p>
             </div>
           </div>

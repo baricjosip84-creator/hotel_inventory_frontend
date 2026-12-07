@@ -1166,12 +1166,12 @@ export default function ScannerPage() {
         </div>
       </section>
 
-      <section className="app-panel app-panel--padded" style={styles.panel}>
+      <section className="app-panel app-panel--padded" style={styles.panel} data-tenant-form-region="titled">
         <div style={styles.panelHeader}>
           <div className="io-section-heading-with-icon" style={styles.panelHeaderText}>
-            <span className="io-section-heading-icon"><TenantNavIcon path="/scanner" size={17} /></span>
+            <span className="io-section-heading-icon" data-tenant-form-region-icon="true"><TenantNavIcon path="/scanner" size={17} /></span>
             <div className="io-section-heading-copy">
-              <h3 style={styles.panelTitle}>{ui("Manual Entry or Image")}</h3>
+              <h3 style={styles.panelTitle} data-tenant-form-region-heading="icon">{ui("Manual Entry or Image")}</h3>
               <p style={styles.panelSubtitle}>
                 {ui("Use a typed/scanned code or upload an image when the live camera is not practical.")}
               </p>

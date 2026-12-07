@@ -377,14 +377,14 @@ export function InventoryUsageBulkRecorder({
   };
 
   return (
-    <section style={styles.card}>
+    <section style={styles.card} data-tenant-form-region="titled">
       <OperationalSectionHeader
         iconPath="/inventory-usage"
         title={ui("Bulk usage recorder")}
         description={<>
           {ui("Record several consumption lines in one controlled transaction for events, housekeeping carts, maintenance jobs, waste rounds, or department issue sheets.")}{selectedTemplate ? ` ${ui("Loaded template:")} ${selectedTemplate.name}.` : ""}
         </>}
-        actions={<span style={styles.filterPill}>{formatNumber(validLineCount, 0)} {ui("valid lines")}</span>}
+        actions={<span style={styles.filterPill}>{formatNumber(validLineCount, 0)} {ui("valid lines")}</span>} className="tenant-form-region-shared-heading"
       />
 
       <div style={styles.filterGrid}>

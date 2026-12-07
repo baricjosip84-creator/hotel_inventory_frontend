@@ -682,8 +682,8 @@ export function SupplierReturnsTab() {
           </div>
         </div>
 
-        <div style={styles.card}>
-          <h2 style={styles.cardTitle}>{ui('Return draft')}</h2>
+        <div style={styles.card} data-tenant-form-region="titled">
+          <h2 style={styles.cardTitle} data-tenant-form-region-heading="plain">{ui('Return draft')}</h2>
           {draftItems.length ? (
             <div style={styles.stack}>
               <div style={styles.tableWrap}>

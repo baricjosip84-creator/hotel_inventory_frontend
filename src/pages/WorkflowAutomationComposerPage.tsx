@@ -680,7 +680,7 @@ export default function WorkflowAutomationComposerPage() {
 
       <section className="section workflow-composer-page__section">
         <div className="section__title workflow-composer-page__section-title"><span className="workflow-composer-page__section-icon"><TenantNavIcon path="/workflow-composer" size={16} /></span><span>{ui("Suggested workflow plans")}</span></div>
-        <div className="card workflow-composer-page__controls-card">
+        <div className="card workflow-composer-page__controls-card" data-tenant-form-region="filter">
           <div className="workflow-composer-page__toolbar">
             <label className="workflow-composer-page__field">
               {ui("Work area")}

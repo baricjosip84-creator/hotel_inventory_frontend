@@ -683,7 +683,7 @@ export default function StockMovementsPage() {
         {filterOptionsQuery.isError ? <div className="app-error-state">{ui("Filter options could not be loaded. The ledger itself can still be searched.")}</div> : null}
         {filters.reason ? <div className="stock-movements-legacy-filter">{ui("An exact reason filter from a shared link is active.")}<button type="button" onClick={() => updateFilter('reason', '')}>{ui("Remove")}</button></div> : null}
 
-        <div className="stock-movements-filter-grid stock-movements-filter-grid--primary">
+        <div className="stock-movements-filter-grid stock-movements-filter-grid--primary" data-tenant-form-region="filter">
           <label className="stock-movements-field">{ui("Product")}
             <select value={filters.product_id} onChange={(event) => updateFilter('product_id', event.target.value)}>
               <option value="">{ui("All products")}</option>
@@ -726,7 +726,7 @@ export default function StockMovementsPage() {
           <span>{ui("Shipment, package, and costing filters are available when you need a deeper audit.")}</span>
         </div>
 
-        {showAdvancedFilters ? <div className="stock-movements-filter-grid stock-movements-filter-grid--advanced">
+        {showAdvancedFilters ? <div className="stock-movements-filter-grid stock-movements-filter-grid--advanced" data-tenant-form-region="filter">
           <label className="stock-movements-field">{ui("Shipment")}
             <select value={filters.shipment_id} onChange={(event) => updateFilter('shipment_id', event.target.value)}>
               <option value="">{ui("All shipments")}</option>

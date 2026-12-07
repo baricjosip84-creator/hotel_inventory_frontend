@@ -1551,3 +1551,83 @@ main[data-route-scroll-container] button[data-tenant-workflow-action] > svg[aria
 main[data-route-scroll-container] .io-workspace-page [data-tenant-form-surface="true"] {
   border-top: 3px solid var(--tenant-form-menu-navy) !important;
 }
+
+/* Tenant form identity — Option B continuation.
+   Explicit, individually reviewed regions only. Existing standalone forms keep
+   the original Option B rules above. Embedded editors and filters have no new
+   titles; the accent bounds the existing controls, not their surrounding results.
+   Dialog dimensions, positioning, scroll, close and confirmation behavior are unchanged. */
+.io-workspace-page [data-tenant-form-region] {
+  --tenant-form-menu-navy: #0f2749;
+  --tenant-form-title-ink: #0b1b32;
+  --tenant-form-title-surface: #f8fbff;
+  --tenant-form-generic-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='3' width='14' height='18' rx='2'/%3E%3Cpath d='M9 8h6M9 12h6M9 16h4'/%3E%3C/svg%3E");
+  box-sizing: border-box;
+  min-width: 0;
+  border: 1px solid #aebdcd !important;
+  border-top: 3px solid var(--tenant-form-menu-navy) !important;
+  border-radius: 10px !important;
+  background: #ffffff !important;
+}
+.io-workspace-page [data-tenant-form-region="filter"],
+.io-workspace-page [data-tenant-form-region="embedded"] {
+  padding: 12px !important;
+}
+.io-workspace-page [data-tenant-form-region="filter"] {
+  background: var(--tenant-form-title-surface) !important;
+}
+/* Titleless regions intentionally do not generate or duplicate visible text.
+   Titles already in a complex header retain their DOM, position and actions. */
+.io-workspace-page [data-tenant-form-region] [data-tenant-form-region-heading] {
+  display: flex !important;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: var(--tenant-form-title-ink) !important;
+  font-weight: 700 !important;
+  font-size: 16px !important;
+  line-height: 1.35 !important;
+  overflow-wrap: anywhere;
+}
+.io-workspace-page [data-tenant-form-region] [data-tenant-form-region-heading="plain"]::before {
+  content: "";
+  display: block;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--tenant-form-menu-navy) var(--tenant-form-generic-icon) center / 17px 17px no-repeat;
+  pointer-events: none;
+}
+.io-workspace-page [data-tenant-form-region] [data-tenant-form-region-icon="true"],
+.io-workspace-page [data-tenant-form-region] .tenant-form-region-shared-heading .io-workspace-section-header__icon,
+.io-workspace-page [data-tenant-form-region] div[data-tenant-form-region-caption="true"] > span:first-child {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 30px;
+  width: 30px !important;
+  height: 30px !important;
+  min-width: 30px !important;
+  border-radius: 8px !important;
+  background: var(--tenant-form-menu-navy) !important;
+  color: #ffffff !important;
+  padding: 0 !important;
+  border: 0 !important;
+}
+.io-workspace-page [data-tenant-form-region] .tenant-form-region-shared-heading .io-workspace-section-header__copy > :is(h2,h3,h4),
+.io-workspace-page [data-tenant-form-region] [data-tenant-form-region-caption="true"] {
+  color: var(--tenant-form-title-ink) !important;
+  font-weight: 700 !important;
+}
+.io-workspace-page [data-tenant-form-region="titled"] > [data-tenant-form-region-heading]:first-child {
+  background: var(--tenant-form-title-surface) !important;
+  padding: 8px 12px !important;
+  border-radius: 7px 7px 0 0;
+}
+/* Preserve the menu accent against the existing tenant card normalization. */
+main[data-route-scroll-container] .io-workspace-page [data-tenant-form-region] {
+  border-top: 3px solid var(--tenant-form-menu-navy) !important;
+}
+
+.io-workspace-page details[data-tenant-form-region="titled"] > summary { color: var(--tenant-form-title-ink) !important; font-weight: 700 !important; }

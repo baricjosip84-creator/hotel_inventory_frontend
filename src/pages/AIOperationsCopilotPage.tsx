@@ -1128,7 +1128,7 @@ export default function AIOperationsCopilotPage() {
 
       <div className="ai-copilot-main-grid" style={styles.mainGrid}>
         <Panel title={ui("Start a new analysis")} subtitle={ui("Choose the result you need. Options are limited by your current permissions.")} iconPath="/ai-copilot">
-          <form onSubmit={handleSubmit} style={styles.form} data-skip-global-action-feedback="true">
+          <form onSubmit={handleSubmit} style={styles.form} data-skip-global-action-feedback="true" data-tenant-form-region="embedded">
             <label style={styles.field}>
               <span style={styles.label}>{ui("Analysis type")}</span>
               <select value={intent} onChange={(event) => handleIntentChange(event.target.value as CopilotIntent)} style={styles.input}>
@@ -1571,9 +1571,9 @@ export default function AIOperationsCopilotPage() {
               ) : null}
 
               {selectedRun.run_status === 'completed' ? (
-                <div style={styles.feedbackBox}>
+                <div style={styles.feedbackBox} data-tenant-form-region="titled">
                   <div>
-                    <strong>{ui('Was this Copilot result useful?')}</strong>
+                    <strong data-tenant-form-region-heading="plain">{ui('Was this Copilot result useful?')}</strong>
                     <p style={styles.help}>{ui('Your feedback is saved as governed Learning Feedback. It does not automatically train a model or change inventory.')}</p>
                   </div>
                   <div style={styles.actionRow}>
@@ -1622,7 +1622,7 @@ export default function AIOperationsCopilotPage() {
       </div>
 
       <Panel title={ui("Run history")} iconPath="/audit" subtitle={runTotal ? `${ui('Showing')} ${formatLocalizedNumber(historyStart, locale)}–${formatLocalizedNumber(historyEnd, locale)} ${ui('of')} ${formatLocalizedNumber(runTotal, locale)} ${ui('permitted runs.')}` : `${formatLocalizedNumber(0, locale)} ${ui('permitted run(s). Select one to view the saved result above.')}`}>
-        <div style={styles.historyFilters}>
+        <div style={styles.historyFilters} data-tenant-form-region="filter">
           <label style={styles.field}>
             <span style={styles.label}>{ui('Search history')}</span>
             <input style={styles.input} value={historySearch} onChange={(event) => { setHistorySearch(event.target.value); setHistoryOffset(0); }} placeholder={ui('Search question, answer, or proposal title')} />

@@ -2580,7 +2580,7 @@ export default function ShipmentsPage() {
             style={{
               ...styles.filterGrid,
               gridTemplateColumns: isMobile ? '1fr' : '1fr 180px'
-            }}
+            }} data-tenant-form-region="filter"
           >
             <input
               style={styles.input}
@@ -3045,7 +3045,7 @@ export default function ShipmentsPage() {
               ) : null}
 
               {editingShipment ? (
-                <form onSubmit={handleUpdateShipment} style={styles.formGrid}>
+                <form onSubmit={handleUpdateShipment} style={styles.formGrid} data-tenant-form-region="embedded">
                   <div>
                     <label style={styles.label}>{ui('Supplier')}</label>
                     <select
@@ -3282,7 +3282,7 @@ export default function ShipmentsPage() {
               <form
                 onSubmit={handleAddShipmentItem}
                 style={styles.formGrid}
-                data-skip-global-action-feedback="true"
+                data-skip-global-action-feedback="true" data-tenant-form-region="embedded"
               >
                 <div>
                   <label style={styles.label}>{ui('Product')}</label>
@@ -3651,9 +3651,9 @@ export default function ShipmentsPage() {
                         </div>
 
                         {canManageShipmentItems && selectedShipmentIsPending ? (
-                          <div style={styles.itemManagementPanel}>
+                          <div style={styles.itemManagementPanel} data-tenant-form-region="titled">
                             <div style={styles.itemManagementHeading}>
-                              <div style={styles.itemManagementTitle}>{ui('Edit ordered quantity')}</div>
+                              <div style={styles.itemManagementTitle} data-tenant-form-region-heading="plain">{ui('Edit ordered quantity')}</div>
                               <div style={styles.fieldHint}>{ui('Changes the shipment line only; it does not receive stock.')}</div>
                             </div>
                             <div style={styles.itemManagementInputBlock}>
@@ -3694,8 +3694,8 @@ export default function ShipmentsPage() {
                           </div>
                         ) : null}
 
-                        <div style={styles.receiveLinePanel}>
-                          <div style={styles.receiveLinePanelTitle}>{ui('Receive this line')}</div>
+                        <div style={styles.receiveLinePanel} data-tenant-form-region="titled">
+                          <div style={styles.receiveLinePanelTitle} data-tenant-form-region-heading="plain">{ui('Receive this line')}</div>
                           <div style={styles.receiveLineGrid}>
                             <div style={styles.receiveLineField}>
                               <label style={styles.label}>{ui('Storage Location')}</label>
@@ -3921,10 +3921,10 @@ export default function ShipmentsPage() {
 
       {supplierEmailPreview ? (
         <div style={styles.emailPreviewOverlay} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeSupplierEmailPreview(); }}>
-          <section style={styles.emailPreviewModal} role="dialog" aria-modal="true" aria-labelledby="supplier-email-preview-title">
+          <section style={styles.emailPreviewModal} role="dialog" aria-modal="true" aria-labelledby="supplier-email-preview-title" data-tenant-form-region="dialog">
             <div style={styles.emailPreviewHeader}>
               <div>
-                <h3 id="supplier-email-preview-title" style={styles.emailPreviewTitle}>{ui('Supplier Email Preview')}</h3>
+                <h3 id="supplier-email-preview-title" style={styles.emailPreviewTitle} data-tenant-form-region-heading="plain">{ui('Supplier Email Preview')}</h3>
                 <div style={styles.inlineHint}>{ui('Review the recipient, message, {documentTitle}, and Receiving QR. Nothing has been sent yet.').replace('{documentTitle}', supplierEmailPreview.document.document_title)}</div>
               </div>
               <button type="button" style={styles.secondaryButton} onClick={closeSupplierEmailPreview} disabled={sendShipmentToSupplierMutation.isPending}>{ui('Close')}</button>

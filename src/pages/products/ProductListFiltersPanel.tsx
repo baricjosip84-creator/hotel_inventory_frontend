@@ -134,7 +134,7 @@ export function ProductListFiltersPanel({
         <ProductSearchBarcodeScanner onDecoded={(value) => beginBrowsing(setSearch, value)} />
       </div>
 
-      <div style={styles.toolbarGrid}>
+      <div style={styles.toolbarGrid} data-tenant-form-region="filter">
         <div>
           <label htmlFor="product-list-category" style={styles.label}>{ui("Category")}</label>
           <select

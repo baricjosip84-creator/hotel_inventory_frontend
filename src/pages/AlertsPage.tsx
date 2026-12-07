@@ -587,8 +587,8 @@ export default function AlertsPage() {
       {actionError ? <div className="app-error-state" style={styles.messageBox} role="alert">{actionError}</div> : null}
       {actionMessage ? <div className="app-success-state" style={styles.messageBox} role="status">{actionMessage}</div> : null}
 
-      <section className="app-panel app-panel--padded alerts-section" style={styles.panel}>
-        <div className="alerts-section-heading"><span className="alerts-heading-icon alerts-heading-icon--slate"><TenantNavIcon path="/reports" size={18} /></span><h2 style={styles.panelTitle}>{ui('Filter the alert queue')}</h2></div>
+      <section className="app-panel app-panel--padded alerts-section" style={styles.panel} data-tenant-form-region="titled">
+        <div className="alerts-section-heading"><span className="alerts-heading-icon alerts-heading-icon--slate" data-tenant-form-region-icon="true"><TenantNavIcon path="/reports" size={18} /></span><h2 style={styles.panelTitle} data-tenant-form-region-heading="icon">{ui('Filter the alert queue')}</h2></div>
         <form onSubmit={applyFilters} style={styles.formStack}>
           <div className="app-grid-toolbar" style={styles.filterGrid}>
             <label style={styles.fieldLabel}>
@@ -900,7 +900,7 @@ export default function AlertsPage() {
             {ui('Use this only for a real operational issue that is not already represented by an existing alert. New manual alerts start at escalation level 0.')}
           </p>
 
-          <form onSubmit={submitManualAlert} style={styles.formStack}>
+          <form onSubmit={submitManualAlert} style={styles.formStack} data-tenant-form-region="embedded">
             <div className="app-grid-toolbar" style={styles.createGrid}>
               <label style={styles.fieldLabel}>
                 <span>{ui('Alert type')}</span>

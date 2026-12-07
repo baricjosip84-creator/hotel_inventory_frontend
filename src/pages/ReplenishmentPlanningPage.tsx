@@ -756,11 +756,11 @@ export default function ReplenishmentPlanningPage() {
         />
       </OperationalWorkspaceTabs>
 
-      <section id="replenishment-run-controls" className="app-panel replenishment-planning-card replenishment-planning-scroll-anchor">
+      <section id="replenishment-run-controls" className="app-panel replenishment-planning-card replenishment-planning-scroll-anchor" data-tenant-form-region="titled">
         <OperationalSectionHeader
           iconPath="/replenishment-planning"
           title={ui("Planning run")}
-          description={ui("Set the target coverage, generate a new review snapshot, or open an earlier run. Generating a run does not move stock or create an order.")}
+          description={ui("Set the target coverage, generate a new review snapshot, or open an earlier run. Generating a run does not move stock or create an order.")} className="tenant-form-region-shared-heading"
         />
         <div className="replenishment-planning-run-controls">
           <label className="replenishment-planning-field">
@@ -840,12 +840,12 @@ export default function ReplenishmentPlanningPage() {
         </section>
 
         <div id="replenishment-review-lines" className="replenishment-planning-scroll-anchor replenishment-planning-review-stack">
-          <section className="app-panel replenishment-planning-card">
+          <section className="app-panel replenishment-planning-card" data-tenant-form-region="titled">
             <OperationalSectionHeader
               iconPath="/procurement-recommendations"
               title={ui("Review filters")}
               description={ui("Search transfer and purchase recommendations, or focus the list by decision status.")}
-              actions={<span className="replenishment-planning-count">{ui('{transfers} transfer · {purchases} purchase lines').replace('{transfers}', formatUiNumber(visibleTransfers.length, 0)).replace('{purchases}', formatUiNumber(visiblePurchases.length, 0))}</span>}
+              actions={<span className="replenishment-planning-count">{ui('{transfers} transfer · {purchases} purchase lines').replace('{transfers}', formatUiNumber(visibleTransfers.length, 0)).replace('{purchases}', formatUiNumber(visiblePurchases.length, 0))}</span>} className="tenant-form-region-shared-heading"
             />
             <div className="replenishment-planning-filter-grid">
               <label className="replenishment-planning-field replenishment-planning-field--wide">
@@ -1004,7 +1004,7 @@ export default function ReplenishmentPlanningPage() {
         </section> : null}
       </> : null}
 
-      {confirmation ? <div style={styles.modalBackdrop} role="presentation" onMouseDown={() => !materializeMutation.isPending && setConfirmation(null)}><section style={styles.modal} role="dialog" aria-modal="true" aria-labelledby="replenishment-confirm-title" onMouseDown={(event) => event.stopPropagation()}><h2 id="replenishment-confirm-title" style={styles.modalTitle}>{confirmation.title}</h2><p style={styles.modalText}>{confirmation.message}</p><div className="replenishment-planning-actions"><button type="button" className="app-button app-button--secondary" disabled={materializeMutation.isPending} onClick={() => setConfirmation(null)} data-tenant-form-action="cancel">{ui("Cancel")}</button><button type="button" className="app-button app-button--primary" disabled={materializeMutation.isPending || !detail} onClick={() => detail && materializeMutation.mutate({ runId: detail.run.id, expectedRunVersion: numberValue(detail.run.version) })} data-tenant-form-action="create">{materializeMutation.isPending ? ui('Working…') : ui('Create drafts')}</button></div></section></div> : null}
+      {confirmation ? <div style={styles.modalBackdrop} role="presentation" onMouseDown={() => !materializeMutation.isPending && setConfirmation(null)}><section style={styles.modal} role="dialog" aria-modal="true" aria-labelledby="replenishment-confirm-title" onMouseDown={(event) => event.stopPropagation()} data-tenant-form-region="dialog"><h2 id="replenishment-confirm-title" style={styles.modalTitle} data-tenant-form-region-heading="plain">{confirmation.title}</h2><p style={styles.modalText}>{confirmation.message}</p><div className="replenishment-planning-actions"><button type="button" className="app-button app-button--secondary" disabled={materializeMutation.isPending} onClick={() => setConfirmation(null)} data-tenant-form-action="cancel">{ui("Cancel")}</button><button type="button" className="app-button app-button--primary" disabled={materializeMutation.isPending || !detail} onClick={() => detail && materializeMutation.mutate({ runId: detail.run.id, expectedRunVersion: numberValue(detail.run.version) })} data-tenant-form-action="create">{materializeMutation.isPending ? ui('Working…') : ui('Create drafts')}</button></div></section></div> : null}
     </div>
   );
 }

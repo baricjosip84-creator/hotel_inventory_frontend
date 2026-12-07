@@ -1130,7 +1130,7 @@ export default function InventoryReservationsPage() {
             </div>
           }
         />
-        <div style={{ ...pageStyles.formGrid, marginTop: '1rem' }}>
+        <div style={{ ...pageStyles.formGrid, marginTop: '1rem' }} data-tenant-form-region="filter">
           <label style={pageStyles.label}>{ui("Status")} <select style={pageStyles.input} value={filters.status} onChange={(event) => updateFilters({ status: event.target.value })}>
               <option value="">{ui("All")}</option>
               <option value="draft">{ui("Draft")}</option>

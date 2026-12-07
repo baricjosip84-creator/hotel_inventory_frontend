@@ -130,7 +130,7 @@ export function ProductCostRiskSummaryPanel({
             </button>
           </div>
 
-          <div style={styles.filterGrid}>
+          <div style={styles.filterGrid} data-tenant-form-region="filter">
             <div>
               <label style={styles.label}>{ui("Risk type")}</label>
               <select

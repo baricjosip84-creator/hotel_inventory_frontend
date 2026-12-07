@@ -641,7 +641,7 @@ export function InventoryUsageDashboard({
       </OperationalWorkspaceTabs>
 
       {(activeArea === "overview" || activeArea === "ledger") ? (
-      <section style={styles.filterCard}>
+      <section style={styles.filterCard} data-tenant-form-region="titled">
         <OperationalSectionHeader
           iconPath="/stock-movements"
           title={ui("Operational filters")}
@@ -657,7 +657,7 @@ export function InventoryUsageDashboard({
               >
                 {ui("Reset filters")}</button>
             </div>
-          }
+          } className="tenant-form-region-shared-heading"
         />
 
         <div style={styles.filterGrid}>

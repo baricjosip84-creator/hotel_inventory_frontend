@@ -280,11 +280,11 @@ export function InventoryUsagePeriodClosuresPanel({
   };
 
   return (
-    <section style={styles.cardWide}>
+    <section style={styles.cardWide} data-tenant-form-region="titled">
       <OperationalSectionHeader
         iconPath="/audit"
         title={ui("Usage period close")}
-        description={ui("Freeze a usage period into an audit-ready rollup with quantity, estimated value, exceptions, reversals, and follow-up exposure. Closed periods block new backdated usage and usage reversals inside the closed range.")}
+        description={ui("Freeze a usage period into an audit-ready rollup with quantity, estimated value, exceptions, reversals, and follow-up exposure. Closed periods block new backdated usage and usage reversals inside the closed range.")} className="tenant-form-region-shared-heading"
       />
 
       <div style={styles.formGrid}>

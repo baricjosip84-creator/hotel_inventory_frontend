@@ -438,12 +438,12 @@ export default function ReliabilityCommandPage() {
         </div>}
       />
 
-      <section className="card reliability-filters" aria-labelledby="reliability-filter-title">
+      <section className="card reliability-filters" aria-labelledby="reliability-filter-title" data-tenant-form-region="titled">
         <div className="reliability-section-heading">
           <div className="reliability-section-title">
-            <span className="reliability-heading-icon"><TenantNavIcon path="/reliability-command" size={18} /></span>
+            <span className="reliability-heading-icon" data-tenant-form-region-icon="true"><TenantNavIcon path="/reliability-command" size={18} /></span>
             <div>
-              <h2 id="reliability-filter-title">{ui('Filter the risk and review guidance')}</h2>
+              <h2 id="reliability-filter-title" data-tenant-form-region-heading="icon">{ui('Filter the risk and review guidance')}</h2>
               <p className="card__subtext">{ui('The filters change which non-ready dimensions become review items. All nine reliability dimensions remain visible in the posture view.')}</p>
             </div>
           </div>

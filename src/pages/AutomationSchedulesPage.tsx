@@ -983,7 +983,7 @@ export default function AutomationSchedulesPage() {
             actions={<button type="button" className="btn btn-secondary" disabled={loading || saving} onClick={clearFilters}>{ui('Clear filters')}</button>}
           />
 
-          <div className="automation-schedules-filters">
+          <div className="automation-schedules-filters" data-tenant-form-region="filter">
             <label>
               <span>{ui('Search')}</span>
               <input value={searchInput} maxLength={255} onChange={(event) => setSearchInput(event.target.value)} placeholder={ui('Search name, description, review type, status, or timezone')} />
@@ -1110,9 +1110,9 @@ export default function AutomationSchedulesPage() {
           ) : null}
 
           {canUpdateAutomationSchedules && selected.status !== 'disabled' ? (
-            <div id="automation-schedule-edit-form" className="automation-schedules-edit-panel">
+            <div id="automation-schedule-edit-form" className="automation-schedules-edit-panel" data-tenant-form-region="titled">
               <div className="automation-schedules-section-heading">
-                <div><h4>{ui('Edit schedule')}</h4><p>{ui('Changing calendar settings recalculates the next future occurrence.')}</p></div>
+                <div><h4 data-tenant-form-region-heading="plain">{ui('Edit schedule')}</h4><p>{ui('Changing calendar settings recalculates the next future occurrence.')}</p></div>
                 {!editForm ? <button type="button" className="btn btn-secondary" onClick={() => { setEditForm(scheduleToForm(selected)); scrollToFormSection('automation-schedule-edit-form'); }} data-tenant-record-action="edit">{ui('Edit')}</button> : null}
               </div>
               {editForm ? <>{formFields(editForm, setEditForm, 'automation-edit')}<div className="automation-schedules-actions"><button type="button" className="btn btn-primary" disabled={saving} onClick={() => void updateSchedule(selected)} data-tenant-form-action="save">{saving ? ui('Saving…') : ui('Save changes')}</button><button type="button" className="btn btn-secondary" disabled={saving} onClick={() => setEditForm(scheduleToForm(selected))}>{ui('Reset')}</button></div></> : null}
@@ -1275,8 +1275,8 @@ export default function AutomationSchedulesPage() {
 
       {confirmation ? (
         <div className="automation-schedules-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) setConfirmation(null); }}>
-          <section className="automation-schedules-modal" role="dialog" aria-modal="true" aria-labelledby="automation-confirmation-title">
-            <h3 id="automation-confirmation-title">
+          <section className="automation-schedules-modal" role="dialog" aria-modal="true" aria-labelledby="automation-confirmation-title" data-tenant-form-region="dialog">
+            <h3 id="automation-confirmation-title" data-tenant-form-region-heading="plain">
               {confirmation.kind === 'activate' ? ui('Activate schedule') : null}
               {confirmation.kind === 'disable' ? ui('Disable schedule') : null}
               {confirmation.kind === 'manual_run' ? ui('Create execution request') : null}

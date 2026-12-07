@@ -931,12 +931,12 @@ export default function AdaptivePolicyEnginePage() {
         ) : null}
       </OperationalWorkspaceTabs>
 
-      <section className="card adaptive-policy-filters" aria-label={ui('Adaptive policy filters')}>
+      <section className="card adaptive-policy-filters" aria-label={ui('Adaptive policy filters')} data-tenant-form-region="titled">
         <div className="card__header">
           <div className="adaptive-policy-section-heading">
-            <span className="adaptive-policy-heading-icon"><TenantNavIcon path="/system-context" size={17} /></span>
+            <span className="adaptive-policy-heading-icon" data-tenant-form-region-icon="true"><TenantNavIcon path="/system-context" size={17} /></span>
             <div>
-              <h2>{ui('Filter the evidence')}</h2>
+              <h2 data-tenant-form-region-heading="icon">{ui('Filter the evidence')}</h2>
               <p className="card__subtext">{ui('Filters apply consistently to policies and their related signals, recommendations, and measurements.')}</p>
             </div>
           </div>
@@ -1152,8 +1152,8 @@ export default function AdaptivePolicyEnginePage() {
           />
 
           {applicationDraft ? (
-            <section className="card adaptive-policy-governance-form">
-              <div className="card__header"><div><h2>{ui('Record an actually applied policy change')}</h2><p className="card__subtext">{ui('Use this only after the approved business-rule change was really made outside the Adaptive Policy Engine. Approval alone is not application.')}</p></div></div>
+            <section className="card adaptive-policy-governance-form" data-tenant-form-region="titled">
+              <div className="card__header"><div><h2 data-tenant-form-region-heading="plain">{ui('Record an actually applied policy change')}</h2><p className="card__subtext">{ui('Use this only after the approved business-rule change was really made outside the Adaptive Policy Engine. Approval alone is not application.')}</p></div></div>
               <div className="adaptive-policy-form-grid">
                 <label><span className="form-label">{ui('Policy')}</span><input className="input" value={applicationDraft.policyLabel} readOnly /></label>
                 <label><span className="form-label">{ui('Source workflow')}</span><input className="input" value={sourceWorkflowDisplayLabel(applicationDraft.sourceWorkflow, ui)} onChange={(event) => setApplicationDraft((current) => current ? { ...current, sourceWorkflow: event.target.value } : current)} /></label>
@@ -1168,8 +1168,8 @@ export default function AdaptivePolicyEnginePage() {
           ) : null}
 
           {lifecycleDraft ? (
-            <section className="card adaptive-policy-governance-form">
-              <div className="card__header"><div><h2>{lifecycleDraft.actionLabel}</h2><p className="card__subtext">{ui('This records a human governance decision only. It does not automatically recalibrate, roll back, or retire an operating rule outside this engine.')}</p></div></div>
+            <section className="card adaptive-policy-governance-form" data-tenant-form-region="titled">
+              <div className="card__header"><div><h2 data-tenant-form-region-heading="plain">{lifecycleDraft.actionLabel}</h2><p className="card__subtext">{ui('This records a human governance decision only. It does not automatically recalibrate, roll back, or retire an operating rule outside this engine.')}</p></div></div>
               <label><span className="form-label">{ui('Reason and evidence')}</span><textarea className="input" value={lifecycleDraft.reason} onChange={(event) => setLifecycleDraft((current) => current ? { ...current, reason: event.target.value } : current)} maxLength={2000} /></label>
               {transitionApplication.isError ? <p className="adaptive-policy-form-error">{ui('The lifecycle action could not be recorded. Refresh the page and check the current policy status before trying again.')}</p> : null}
               <div className="adaptive-policy-form-actions"><button className="button button--secondary" type="button" onClick={() => setLifecycleDraft(null)} disabled={transitionApplication.isPending} data-tenant-form-action="cancel">{ui('Cancel')}</button><button className="button" type="button" onClick={() => lifecycleDraft && transitionApplication.mutate(lifecycleDraft)} disabled={transitionApplication.isPending || lifecycleDraft.reason.trim().length < 10}>{ui(transitionApplication.isPending ? 'Recording decision…' : 'Record governance decision')}</button></div>

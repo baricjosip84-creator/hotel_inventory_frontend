@@ -2676,7 +2676,7 @@ button[data-tenant-record-action="print"][aria-disabled="true"] {
             </div>
           ) : null}
 
-          <div className="purchase-orders-primary-filters">
+          <div className="purchase-orders-primary-filters" data-tenant-form-region="filter">
             <label className="purchase-orders-field purchase-orders-field--search">
               <span>{ui("Search")}</span>
               <input
@@ -2723,7 +2723,7 @@ button[data-tenant-record-action="print"][aria-disabled="true"] {
           <details className="purchase-orders-advanced-filters">
             <summary>{ui("Advanced filters and list tools")}</summary>
             <div className="purchase-orders-advanced-content">
-              <div className="purchase-orders-secondary-filters">
+              <div className="purchase-orders-secondary-filters" data-tenant-form-region="filter">
                 <label className="purchase-orders-field">
                   <span>{ui("Receiving")}</span>
                   <select value={filters.receivingStatus} onChange={(event) => setFilters((current) => ({ ...current, receivingStatus: event.target.value }))}>
@@ -3220,8 +3220,8 @@ button[data-tenant-record-action="print"][aria-disabled="true"] {
               ) : null}
 
               {selectedCanSendPurchaseOrder ? (
-                <div className="purchase-orders-action-panel">
-                  <div><strong>{ui("Send to supplier")}</strong><span>{ui("Send the approved Purchase Order. Receiving is prepared automatically.")}</span></div>
+                <div className="purchase-orders-action-panel" data-tenant-form-region="titled">
+                  <div><strong data-tenant-form-region-heading="plain">{ui("Send to supplier")}</strong><span>{ui("Send the approved Purchase Order. Receiving is prepared automatically.")}</span></div>
                   {selectedNeedsDeliveryDate ? (
                     <label className="purchase-orders-field">
                       <span>{ui("Delivery date")}</span>
@@ -3447,10 +3447,10 @@ button[data-tenant-record-action="print"][aria-disabled="true"] {
 
       {supplierEmailPreview ? (
         <div style={styles.emailPreviewOverlay} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeSupplierEmailPreview(); }}>
-          <section style={styles.emailPreviewModal} role="dialog" aria-modal="true" aria-labelledby="purchase-order-supplier-email-preview-title">
+          <section style={styles.emailPreviewModal} role="dialog" aria-modal="true" aria-labelledby="purchase-order-supplier-email-preview-title" data-tenant-form-region="dialog">
             <div style={styles.emailPreviewHeader}>
               <div>
-                <h3 id="purchase-order-supplier-email-preview-title" style={styles.emailPreviewTitle}>{ui('Supplier Email Preview')}</h3>
+                <h3 id="purchase-order-supplier-email-preview-title" style={styles.emailPreviewTitle} data-tenant-form-region-heading="plain">{ui('Supplier Email Preview')}</h3>
                 <div className="purchase-orders-muted">{ui('Review the recipient, message, {documentTitle}, and Receiving QR. Nothing has been sent yet.').replace('{documentTitle}', supplierEmailPreview.document.document_title)}</div>
               </div>
               <button type="button" className="app-button app-button--secondary" onClick={closeSupplierEmailPreview} disabled={sendPurchaseOrderToSupplierMutation.isPending}>{ui('Close')}</button>

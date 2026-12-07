@@ -1028,7 +1028,7 @@ export default function ExecutionTasksPage() {
             }
           />
 
-          <div className="execution-tasks-filter-grid">
+          <div className="execution-tasks-filter-grid" data-tenant-form-region="filter">
             <label>{ui("Search")} <input value={searchDraft} onChange={(event) => setSearchDraft(event.target.value)} placeholder={ui("Search code, title, description, type, status, or source")} disabled={priorityQueueMode} />
             </label>
             <label>{ui("Status")} <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as ExecutionTaskStatus | 'all')} disabled={priorityQueueMode}>
@@ -1071,7 +1071,7 @@ export default function ExecutionTasksPage() {
 
           <div className="execution-tasks-filter-footer">
             <label className="execution-tasks-checkbox"><input type="checkbox" checked={openOnly} onChange={(event) => setOpenOnly(event.target.checked)} disabled={priorityQueueMode} /> {ui("Open tasks only")}</label>
-            <details className="execution-tasks-advanced-filters">
+            <details className="execution-tasks-advanced-filters" data-tenant-form-region="filter">
               <summary>{ui("Advanced ID and batch filters")}</summary>
               <div className="execution-tasks-filter-grid execution-tasks-filter-grid--advanced">
                 <label>{ui("Source ID")} <input value={sourceIdFilter} onChange={(event) => setSourceIdFilter(event.target.value)} placeholder={ui("Exact source UUID")} aria-invalid={Boolean(sourceIdFilter.trim() && !isUuid(sourceIdFilter.trim()))} />
@@ -1541,8 +1541,8 @@ function ActionDialogModal({ dialog, users, saving, onChange, onCancel, onConfir
       : true;
   const title = dialog.kind === 'task' ? `${label(dialog.action, ui)} ${dialog.task.task_code}` : `${label(dialog.action, ui)} ${dialog.batch.batch_code}`;
   return <div className="execution-tasks-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) onCancel(); }}>
-    <section className="execution-tasks-modal" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="execution-tasks-card-header"><div><h3>{title}</h3><p>{ui("Confirm the information that will be written to the task audit trail.")}</p></div><button type="button" className="execution-tasks-close" onClick={onCancel} aria-label={ui("Close")}>×</button></div>
+    <section className="execution-tasks-modal" role="dialog" aria-modal="true" aria-label={title} data-tenant-form-region="dialog">
+      <div className="execution-tasks-card-header"><div><h3 data-tenant-form-region-heading="plain">{title}</h3><p>{ui("Confirm the information that will be written to the task audit trail.")}</p></div><button type="button" className="execution-tasks-close" onClick={onCancel} aria-label={ui("Close")}>×</button></div>
       {dialog.kind === 'task' && dialog.action === 'assign' ? <label>{ui("Assign to")}<select value={dialog.assigneeId} onChange={(event) => onChange({ ...dialog, assigneeId: event.target.value })}><option value="">{ui("Select an active user")}</option>{users.map((user) => <option key={user.id} value={user.id} disabled={!canUserBeAssignedExecutionTask(user)}>{executionTaskAssigneeOptionLabel(user, ui)}</option>)}</select></label> : null}
       {assigneeCapabilityWarning ? <div className="execution-tasks-alert execution-tasks-alert--warning"><strong>{ui("Cannot complete task")}</strong> {ui("This user cannot be assigned because they cannot currently work and complete execution tasks.")}</div> : null}
       {replenishmentAssignmentWarning ? <div className="execution-tasks-alert execution-tasks-alert--warning"><strong>{ui("Assignee cannot complete the inventory movement alone.")}</strong> {ui("This replenishment task can still coordinate the work, but the selected user lacks Stock Transfer create and/or execute permission. An authorized user must record the actual stock transfer.")}</div> : null}

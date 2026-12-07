@@ -683,12 +683,12 @@ export default function DigitalTwinVisualizationPage() {
         </div>}
       />
 
-      <section className="card digital-twin-filters" aria-labelledby="digital-twin-filter-title">
+      <section className="card digital-twin-filters" aria-labelledby="digital-twin-filter-title" data-tenant-form-region="titled">
         <div className="digital-twin-section-heading">
           <div className="digital-twin-section-title">
-            <span className="digital-twin-heading-icon"><TenantNavIcon path="/digital-twin" size={17} /></span>
+            <span className="digital-twin-heading-icon" data-tenant-form-region-icon="true"><TenantNavIcon path="/digital-twin" size={17} /></span>
             <div>
-              <h2 id="digital-twin-filter-title">{ui('Filter the operational context')}</h2>
+              <h2 id="digital-twin-filter-title" data-tenant-form-region-heading="icon">{ui('Filter the operational context')}</h2>
               <p className="card__subtext">{ui('Filters change only this read-only snapshot. The selected review perspective changes which matching records are emphasized first; it does not generate a live diagram, simulation, or measured heatmap.')}</p>
             </div>
           </div>

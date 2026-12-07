@@ -1125,7 +1125,7 @@ export default function ExecutionRequestsPage() {
             }
           />
 
-          <div style={styles.filterGrid}>
+          <div style={styles.filterGrid} data-tenant-form-region="filter">
             <label style={styles.field}>
               <span>{ui('Workflow status')}</span>
               <select value={status} onChange={(event) => { setStatus(event.target.value as StatusFilter); setOffset(0); }}>

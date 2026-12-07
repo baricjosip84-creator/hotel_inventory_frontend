@@ -112,7 +112,7 @@ export function SupplierCatalogsTab({ createSupplierCatalogMutation, deactivateS
 
       <div style={styles.card}>
         <h2 style={styles.cardTitle}>{ui('Catalog filters')}</h2>
-        <div style={styles.formGrid}>
+        <div style={styles.formGrid} data-tenant-form-region="filter">
           <InputField label={ui('Search catalog')} value={search} onChange={setSearch} />
           <SelectField label={ui('Supplier')} value={supplierFilter} onChange={setSupplierFilter} options={suppliers.map((supplier) => ({ value: supplier.id, label: supplier.name }))} />
         </div>

@@ -214,8 +214,8 @@ export function SupplierCatalogImportPanel({ suppliers, canImport, canCreateProd
   };
 
   return (
-    <section style={panel} aria-label={ui('Supplier catalog import')}>
-      <h3 style={{ margin: 0 }}>{ui('Import supplier catalog')}</h3>
+    <section style={panel} aria-label={ui('Supplier catalog import')} data-tenant-form-region="titled">
+      <h3 style={{ margin: 0 }} data-tenant-form-region-heading="plain">{ui('Import supplier catalog')}</h3>
       <p style={{ margin: '6px 0 0' }}>{ui('Select the supplier once, upload its CSV, then review how every row should be handled. Auto can update an existing supplier SKU, match an exact active Product, or prepare Restore for an exact archived Product. It never creates a new Product by itself.')}</p>
       <p style={{ margin: '6px 0 0', fontSize: 13 }}>{ui('Use Create only for new Products. Use Restore when the Product was archived, Match for an active Product, Deactivate for a discontinued supplier item, or Skip for products you do not stock.')}</p>
       {!canCreateProducts ? <p style={{ ...messageBox, fontSize: 13 }}>{ui('Your role may update/match catalog items, but creating or restoring Products additionally requires Products write permission.')}</p> : null}

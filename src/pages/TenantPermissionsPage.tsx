@@ -424,7 +424,7 @@ export default function TenantPermissionsPage() {
             title={`${ui("Manage")} ${roleName(activeRole)}`}
             description={`${activeRole.user_count || 0} ${ui("assigned users ·")} ${activeRole.active_user_count || 0} ${ui("active ·")} ${activeRole.is_active === false ? ui("Inactive") : ui("Active")} · ${ui("starting point:")} ${activeRole.source_template_name || ui("Blank role")}`}
           />
-          <div className="tenant-permissions-form-grid tenant-permissions-form-grid--manage">
+          <div className="tenant-permissions-form-grid tenant-permissions-form-grid--manage" data-tenant-form-region="embedded">
             <label className="tenant-permissions-field">
               <span>{ui("Name")}</span>
               <input value={metadataName} onChange={(event) => setMetadataName(event.target.value)} maxLength={CUSTOM_ROLE_NAME_MAX_LENGTH} aria-describedby="tenant-custom-role-manage-name-count" />
