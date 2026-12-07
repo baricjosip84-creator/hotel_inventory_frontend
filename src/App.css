@@ -1665,3 +1665,75 @@ main[data-route-scroll-container] .io-workspace-page [data-tenant-form-region] {
   outline: 2px solid #2563eb !important;
   outline-offset: 2px !important;
 }
+
+
+/* Tenant specialist controls — 2026-12-07, input batch 1B.
+   Compact native filters and reviewed draft table editors: 40px / 13px.
+   Embedded ordinary form controls: 42px / 14px.
+   Native date/time/number padding and controls, scanner and mobile touch geometry retained.
+   No global table, input type, custom combobox, checkbox, file, or platform override.
+   Existing state colors, widths, validation and native control affordances retained. */
+.io-workspace-page:not(.io-scanner-page):not(.mobile-execution-page) [data-tenant-form-region="filter"] :is(:is(input:not([type]), input:is([type="text"], [type="search"], [type="email"], [type="tel"], [type="url"], [type="password"])), select:not([multiple]):not([size])):not([role]):not([list]):not([hidden]):not(:where([contenteditable="true"] *, [role="grid"] *, [role="table"] *)):not(:where(table *)),
+.io-workspace-page:not(.io-scanner-page):not(.mobile-execution-page) :is(.replenishment-planning-table--transfers, .replenishment-planning-table--purchases) td :is(:is(input:not([type]), input:is([type="text"], [type="search"], [type="email"], [type="tel"], [type="url"], [type="password"])), select:not([multiple]):not([size])):not([role]):not([list]):not([hidden]):not(:where([contenteditable="true"] *, [role="grid"] *, [role="table"] *)),
+.io-workspace-page:not(.io-scanner-page):not(.mobile-execution-page).io-reservations-page [data-tenant-form-surface="true"] table td :is(:is(input:not([type]), input:is([type="text"], [type="search"], [type="email"], [type="tel"], [type="url"], [type="password"])), select:not([multiple]):not([size])):not([role]):not([list]):not([hidden]):not(:where([contenteditable="true"] *, [role="grid"] *, [role="table"] *)),
+.io-workspace-page:not(.io-scanner-page):not(.mobile-execution-page).io-suppliers-page #supplier-search,
+.io-workspace-page:not(.io-scanner-page):not(.mobile-execution-page) :is([data-tenant-form-surface="true"], [data-tenant-form-region="titled"], [data-tenant-form-region="dialog"]) input[type="search"]:not([role]):not([list]):not([hidden]):not(:where([contenteditable="true"] *, [role="grid"] *, [role="table"] *)):not(:where(table *)):not(:where([data-tenant-form-region="filter"] *, [data-tenant-form-region="embedded"] *)) {
+  box-sizing: border-box !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  font-size: 13px !important;
+  line-height: 20px !important;
+  border-radius: 9px !important;
+  padding: 7px 10px !important;
+}
+.io-workspace-page:not(.io-scanner-page):not(.mobile-execution-page) [data-tenant-form-region="embedded"] :is(:is(input:not([type]), input:is([type="text"], [type="search"], [type="email"], [type="tel"], [type="url"], [type="password"])), select:not([multiple]):not([size])):not([role]):not([list]):not([hidden]):not(:where([contenteditable="true"] *, [role="grid"] *, [role="table"] *)):not(:where(table *)):not(:where([data-tenant-form-region="filter"] *)) {
+  box-sizing: border-box !important;
+  height: 42px !important;
+  min-height: 42px !important;
+  font-size: 14px !important;
+  line-height: 20px !important;
+  border-radius: 9px !important;
+  padding: 7px 10px !important;
+}
+.io-workspace-page:not(.io-scanner-page):not(.mobile-execution-page) [data-tenant-form-region="filter"] select:not([multiple]):not([size]):not([role]):not([list]):not([hidden]):not(:where([contenteditable="true"] *, [role="grid"] *, [role="table"] *)):not(:where(table *)),
+.io-workspace-page:not(.io-scanner-page):not(.mobile-execution-page) [data-tenant-form-region="embedded"] select:not([multiple]):not([size]):not([role]):not([list]):not([hidden]):not(:where([contenteditable="true"] *, [role="grid"] *, [role="table"] *)):not(:where(table *)):not(:where([data-tenant-form-region="filter"] *)),
+.io-workspace-page:not(.io-scanner-page):not(.mobile-execution-page) :is(.replenishment-planning-table--transfers, .replenishment-planning-table--purchases) td select:not([multiple]):not([size]):not([role]):not([list]):not([hidden]):not(:where([contenteditable="true"] *, [role="grid"] *, [role="table"] *)),
+.io-workspace-page:not(.io-scanner-page):not(.mobile-execution-page).io-reservations-page [data-tenant-form-surface="true"] table td select:not([multiple]):not([size]):not([role]):not([list]):not([hidden]):not(:where([contenteditable="true"] *, [role="grid"] *, [role="table"] *)) {
+  padding-right: 36px !important;
+}
+.io-workspace-page:not(.io-scanner-page):not(.mobile-execution-page) [data-tenant-form-region="filter"] input:is([type="number"], [type="date"], [type="datetime-local"], [type="time"], [type="month"], [type="week"]):not([role]):not([list]):not([hidden]):not(:where([contenteditable="true"] *, [role="grid"] *, [role="table"] *)):not(:where(table *)),
+.io-workspace-page:not(.io-scanner-page):not(.mobile-execution-page) :is(.replenishment-planning-table--transfers, .replenishment-planning-table--purchases) td input:is([type="number"], [type="date"], [type="datetime-local"], [type="time"], [type="month"], [type="week"]):not([role]):not([list]):not([hidden]):not(:where([contenteditable="true"] *, [role="grid"] *, [role="table"] *)),
+.io-workspace-page:not(.io-scanner-page):not(.mobile-execution-page).io-reservations-page [data-tenant-form-surface="true"] table td input:is([type="number"], [type="date"], [type="datetime-local"], [type="time"], [type="month"], [type="week"]):not([role]):not([list]):not([hidden]):not(:where([contenteditable="true"] *, [role="grid"] *, [role="table"] *)),
+.io-workspace-page:not(.io-scanner-page):not(.mobile-execution-page).decision-intelligence-page table td input[type="datetime-local"]:not([role]):not([list]):not([hidden]):not(:where([contenteditable="true"] *, [role="grid"] *, [role="table"] *)) {
+  font-size: 13px !important;
+  border-radius: 9px !important;
+}
+.io-workspace-page:not(.io-scanner-page):not(.mobile-execution-page) [data-tenant-form-region="embedded"] input:is([type="number"], [type="date"], [type="datetime-local"], [type="time"], [type="month"], [type="week"]):not([role]):not([list]):not([hidden]):not(:where([contenteditable="true"] *, [role="grid"] *, [role="table"] *)):not(:where(table *)):not(:where([data-tenant-form-region="filter"] *)) {
+  font-size: 14px !important;
+  border-radius: 9px !important;
+}
+.io-workspace-page:not(.io-scanner-page):not(.mobile-execution-page) [data-tenant-form-region="embedded"] textarea:not([role]):not([list]):not([hidden]):not(:where([contenteditable="true"] *, [role="grid"] *, [role="table"] *)):not(:where(table *)):not(:where([data-tenant-form-region="filter"] *)) {
+  font-size: 14px !important;
+  border-radius: 9px !important;
+}
+.io-workspace-page.io-scanner-page #manual-code-input,
+.io-workspace-page.mobile-execution-page [data-tenant-form-region="filter"] select.mobile-execution-select {
+  border-radius: 9px !important;
+}
+.io-workspace-page:not(.io-scanner-page):not(.mobile-execution-page) [data-tenant-form-region="filter"] :is(:is(input:not([type]), input:is([type="text"], [type="search"], [type="email"], [type="tel"], [type="url"], [type="password"])), select:not([multiple]):not([size])):not([role]):not([list]):not([hidden]):not(:where([contenteditable="true"] *, [role="grid"] *, [role="table"] *)):not(:where(table *)):focus-visible,
+.io-workspace-page:not(.io-scanner-page):not(.mobile-execution-page) :is(.replenishment-planning-table--transfers, .replenishment-planning-table--purchases) td :is(:is(input:not([type]), input:is([type="text"], [type="search"], [type="email"], [type="tel"], [type="url"], [type="password"])), select:not([multiple]):not([size])):not([role]):not([list]):not([hidden]):not(:where([contenteditable="true"] *, [role="grid"] *, [role="table"] *)):focus-visible,
+.io-workspace-page:not(.io-scanner-page):not(.mobile-execution-page).io-reservations-page [data-tenant-form-surface="true"] table td :is(:is(input:not([type]), input:is([type="text"], [type="search"], [type="email"], [type="tel"], [type="url"], [type="password"])), select:not([multiple]):not([size])):not([role]):not([list]):not([hidden]):not(:where([contenteditable="true"] *, [role="grid"] *, [role="table"] *)):focus-visible,
+.io-workspace-page:not(.io-scanner-page):not(.mobile-execution-page).io-suppliers-page #supplier-search:focus-visible,
+.io-workspace-page:not(.io-scanner-page):not(.mobile-execution-page) :is([data-tenant-form-surface="true"], [data-tenant-form-region="titled"], [data-tenant-form-region="dialog"]) input[type="search"]:not([role]):not([list]):not([hidden]):not(:where([contenteditable="true"] *, [role="grid"] *, [role="table"] *)):not(:where(table *)):not(:where([data-tenant-form-region="filter"] *, [data-tenant-form-region="embedded"] *)):focus-visible,
+.io-workspace-page:not(.io-scanner-page):not(.mobile-execution-page) [data-tenant-form-region="embedded"] :is(:is(input:not([type]), input:is([type="text"], [type="search"], [type="email"], [type="tel"], [type="url"], [type="password"])), select:not([multiple]):not([size])):not([role]):not([list]):not([hidden]):not(:where([contenteditable="true"] *, [role="grid"] *, [role="table"] *)):not(:where(table *)):not(:where([data-tenant-form-region="filter"] *)):focus-visible,
+.io-workspace-page:not(.io-scanner-page):not(.mobile-execution-page) [data-tenant-form-region="filter"] input:is([type="number"], [type="date"], [type="datetime-local"], [type="time"], [type="month"], [type="week"]):not([role]):not([list]):not([hidden]):not(:where([contenteditable="true"] *, [role="grid"] *, [role="table"] *)):not(:where(table *)):focus-visible,
+.io-workspace-page:not(.io-scanner-page):not(.mobile-execution-page) :is(.replenishment-planning-table--transfers, .replenishment-planning-table--purchases) td input:is([type="number"], [type="date"], [type="datetime-local"], [type="time"], [type="month"], [type="week"]):not([role]):not([list]):not([hidden]):not(:where([contenteditable="true"] *, [role="grid"] *, [role="table"] *)):focus-visible,
+.io-workspace-page:not(.io-scanner-page):not(.mobile-execution-page).io-reservations-page [data-tenant-form-surface="true"] table td input:is([type="number"], [type="date"], [type="datetime-local"], [type="time"], [type="month"], [type="week"]):not([role]):not([list]):not([hidden]):not(:where([contenteditable="true"] *, [role="grid"] *, [role="table"] *)):focus-visible,
+.io-workspace-page:not(.io-scanner-page):not(.mobile-execution-page).decision-intelligence-page table td input[type="datetime-local"]:not([role]):not([list]):not([hidden]):not(:where([contenteditable="true"] *, [role="grid"] *, [role="table"] *)):focus-visible,
+.io-workspace-page:not(.io-scanner-page):not(.mobile-execution-page) [data-tenant-form-region="embedded"] input:is([type="number"], [type="date"], [type="datetime-local"], [type="time"], [type="month"], [type="week"]):not([role]):not([list]):not([hidden]):not(:where([contenteditable="true"] *, [role="grid"] *, [role="table"] *)):not(:where(table *)):not(:where([data-tenant-form-region="filter"] *)):focus-visible,
+.io-workspace-page:not(.io-scanner-page):not(.mobile-execution-page) [data-tenant-form-region="embedded"] textarea:not([role]):not([list]):not([hidden]):not(:where([contenteditable="true"] *, [role="grid"] *, [role="table"] *)):not(:where(table *)):not(:where([data-tenant-form-region="filter"] *)):focus-visible,
+.io-workspace-page.io-scanner-page #manual-code-input:focus-visible,
+.io-workspace-page.mobile-execution-page [data-tenant-form-region="filter"] select.mobile-execution-select:focus-visible {
+  outline: 2px solid #2563eb !important;
+  outline-offset: 2px !important;
+}
