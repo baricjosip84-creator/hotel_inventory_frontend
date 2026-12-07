@@ -1,3 +1,4 @@
+import { ShipmentReference, ShipmentStatusBadge, ShipmentDeliveryDate, ShipmentQuantity, shipmentQuantityLabel, formatShipmentTotal } from '../components/ui/ShipmentPresentation';
 import { useMemo } from 'react';
 import type { CSSProperties } from 'react';
 import { Link } from 'react-router';
@@ -1274,16 +1275,19 @@ export default function DashboardPage() {
                       <div>
                         {canViewShipments ? (
                           <Link to={`/shipments?shipmentId=${encodeURIComponent(row.id)}&source=dashboard`} style={styles.tableRecordLink} title={ui('Open Shipment')}>
-                            {row.po_number || '-'}
+                            <ShipmentReference>{row.po_number || '-'}</ShipmentReference>
                           </Link>
-                        ) : <strong>{row.po_number || '-'}</strong>}
+                        ) : <strong><ShipmentReference>{row.po_number || '-'}</ShipmentReference></strong>}
                         <span>{canViewSuppliers ? <Link to={`/suppliers?supplier_id=${encodeURIComponent(row.supplier_id)}`} style={styles.tableRecordLink} title={ui('Open Supplier')}>{row.supplier_name}</Link> : row.supplier_name}</span>
                       </div>
-                      <span style={urgencyBadgeStyle(row.status)}>{enumDisplayLabel(row.status, ui)}</span>
+                      <ShipmentStatusBadge status={row.status} label={enumDisplayLabel(row.status, ui)}
+                        fallback={<span style={urgencyBadgeStyle(row.status)}>{enumDisplayLabel(row.status, ui)}</span>} />
                     </div>
                     <div className="dashboard-record-card__metrics">
-                      <span><small>{ui('Delivery Date')}</small><b>{formatDate(row.delivery_date)}</b></span>
-                      <span><small>{ui('Ordered / Received')}</small><b>{formatNumber(row.total_ordered_quantity)} / {formatNumber(row.total_received_quantity)}</b></span>
+                      {/* Previous date display: <span><small>{ui('Delivery Date')}</small><b>{formatDate(row.delivery_date)}</b></span> */}
+                      <span><small>{ui('Delivery Date')}</small><b><ShipmentDeliveryDate status={row.status} date={row.delivery_date} label={formatDate(row.delivery_date)} /></b></span>
+                      {/* Previous order: <span><small>{ui('Ordered / Received')}</small><b>{formatNumber(row.total_ordered_quantity)} / {formatNumber(row.total_received_quantity)}</b></span> */}
+                      <span><small>{shipmentQuantityLabel(ui)}</small><b><ShipmentQuantity received={formatShipmentTotal(row.total_received_quantity, locale, formatNumber)} ordered={formatShipmentTotal(row.total_ordered_quantity, locale, formatNumber)} /></b></span>
                     </div>
                   </article>
                 ))

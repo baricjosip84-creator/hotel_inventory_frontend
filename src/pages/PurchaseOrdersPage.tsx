@@ -1,3 +1,4 @@
+import { ShipmentReference, ShipmentStatusBadge, ShipmentDeliveryDate, ShipmentQuantity, shipmentQuantityLabel, formatShipmentTotal } from '../components/ui/ShipmentPresentation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { csvSpreadsheetCell } from '../lib/spreadsheetCsv';
 import { purchaseOrderBusinessNotes, purchaseOrderBusinessItemNotes } from '../lib/purchaseOrderProvenance';
@@ -3183,14 +3184,14 @@ export default function PurchaseOrdersPage() {
                   <div className="purchase-orders-subsection-heading"><strong>{ui("Linked shipments")}</strong><span>{ui("Receiving records created from this purchase order.")}</span></div>
                   <div className="purchase-orders-table-wrap">
                     <table className="purchase-orders-table purchase-orders-table--compact">
-                      <thead><tr><th>{ui("Shipment")}</th><th>{ui("Status")}</th><th>{ui("Delivery")}</th><th>{ui("Received")}</th><th>{ui("Action")}</th></tr></thead>
+                      <thead><tr>{/* Previous linked-shipment headings: <th>{ui("Shipment")}</th><th>{ui("Status")}</th><th>{ui("Delivery")}</th><th>{ui("Received")}</th><th>{ui("Action")}</th> */}<th>{ui("Shipment")}</th><th>{ui("Status")}</th><th>{ui("Delivery Date")}</th><th>{shipmentQuantityLabel(ui)}</th><th>{ui("Action")}</th></tr></thead>
                       <tbody>
                         {(selectedDetail.linked_shipments || []).map((shipment) => (
                           <tr key={shipment.id}>
-                            <td>{shipment.po_number || shipment.qr_code || shipment.id}</td>
-                            <td>{shipment.status}</td>
-                            <td>{formatDate(shipment.delivery_date)}</td>
-                            <td>{formatNumber(shipment.received_quantity)} / {formatNumber(shipment.ordered_quantity)}</td>
+                            <td><ShipmentReference>{shipment.po_number || shipment.qr_code || shipment.id}</ShipmentReference></td>
+                            <td><ShipmentStatusBadge status={shipment.status} label={ui(shipment.status === 'pending' ? 'Pending' : shipment.status === 'partial' ? 'Partial' : 'Received')} fallback={shipment.status} /></td>
+                            <td>{/* Previous display: {formatDate(shipment.delivery_date)} */}<ShipmentDeliveryDate status={shipment.status} date={shipment.delivery_date} label={formatDate(shipment.delivery_date)} /></td>
+                            <td>{/* Previous display: {formatNumber(shipment.received_quantity)} / {formatNumber(shipment.ordered_quantity)} */}<ShipmentQuantity received={formatShipmentTotal(shipment.received_quantity, locale, formatNumber)} ordered={formatShipmentTotal(shipment.ordered_quantity, locale, formatNumber)} /></td>
                             <td><button type="button" className="app-button app-button--secondary" onClick={() => navigate(`/shipments?shipmentId=${encodeURIComponent(shipment.id)}`)}>{ui("Open shipment")}</button></td>
                           </tr>
                         ))}

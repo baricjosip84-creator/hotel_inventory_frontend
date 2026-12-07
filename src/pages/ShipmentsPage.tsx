@@ -1,3 +1,4 @@
+import { ShipmentReference, ShipmentStatusBadge, ShipmentDeliveryDate, ShipmentQuantity, shipmentQuantityLabel, formatShipmentTotal } from '../components/ui/ShipmentPresentation';
 import { quantitySubtract, receiptBaseQuantity } from '../utils/inventoryQuantity';
 import { resolveShipmentForHandoff } from '../utils/resolveShipmentForHandoff';
 import { formatCurrencyAmount, getActiveTenantCurrency, normalizeCurrencyCode } from '../lib/tenantCurrency';
@@ -2638,7 +2639,7 @@ export default function ShipmentsPage() {
                     >
                       <div style={styles.shipmentCardTitleBlock}>
                         <div style={styles.shipmentCardTitle}>
-                          {shipment.po_number || ui('No shipment reference')}
+                          <ShipmentReference>{shipment.po_number || ui('No shipment reference')}</ShipmentReference>
                         </div>
                         {causesSidebarAttention ? <div style={{ marginTop: 6 }}><SidebarAttentionMarker label={ui('Attention required')} /></div> : null}
                         <div style={styles.shipmentCardSubtle}>
@@ -2646,9 +2647,8 @@ export default function ShipmentsPage() {
                         </div>
                       </div>
 
-                      <span style={statusBadgeStyle(shipment.status)}>
-                        {shipmentStatusLabel(shipment.status)}
-                      </span>
+                      <ShipmentStatusBadge status={shipment.status} label={shipmentStatusLabel(shipment.status)}
+                        fallback={<span style={statusBadgeStyle(shipment.status)}>{shipmentStatusLabel(shipment.status)}</span>} />
                     </div>
 
                     <div style={styles.shipmentCardMeta}>
@@ -2660,16 +2660,22 @@ export default function ShipmentsPage() {
                         <strong>{ui('Linked PO:')}</strong> {shipment.linked_purchase_order_number || '-'}
                       </div>
                       <div>
-                        <strong>{ui('Delivery:')}</strong> {formatShipmentDate(shipment.delivery_date)}
+                        {/* Previous display: <strong>{ui('Delivery:')}</strong> {formatShipmentDate(shipment.delivery_date)} */}
+                        <strong>{ui('Delivery Date')}:</strong> <ShipmentDeliveryDate status={shipment.status} date={shipment.delivery_date} label={formatShipmentDate(shipment.delivery_date)} />
                       </div>
                       <div>
                         <strong>{ui('Lines:')}</strong> {formatShipmentNumber(shipment.line_count ?? 0, 0)}
                       </div>
+                      {/* Previous separate fields retained for reference.
                       <div>
                         <strong>{ui('Ordered:')}</strong> {formatShipmentNumber(ordered)}
                       </div>
                       <div>
                         <strong>{ui('Received:')}</strong> {formatShipmentNumber(received)}
+                      </div>
+                      */}
+                      <div>
+                        <strong>{shipmentQuantityLabel(ui)}:</strong> <ShipmentQuantity received={formatShipmentTotal(received, locale, formatShipmentNumber)} ordered={formatShipmentTotal(ordered, locale, formatShipmentNumber)} />
                       </div>
                     </div>
                   </button>
@@ -2945,7 +2951,7 @@ export default function ShipmentsPage() {
                 >
                   <div>
                     <strong>{ui('Status')}</strong>
-                    <div>{formatShipmentStatus(selectedShipment.status)}</div>
+                    <div><ShipmentStatusBadge status={selectedShipment.status} label={shipmentStatusLabel(selectedShipment.status)} fallback={formatShipmentStatus(selectedShipment.status)} /></div>
                   </div>
                   <div>
                     <strong>{ui('Supplier')}</strong>
@@ -2956,11 +2962,12 @@ export default function ShipmentsPage() {
                   </div>
                   <div>
                     <strong>{ui('Delivery Date')}</strong>
-                    <div>{formatShipmentDate(selectedShipment.delivery_date)}</div>
+                    {/* Previous display: <div>{formatShipmentDate(selectedShipment.delivery_date)}</div> */}
+                    <div><ShipmentDeliveryDate status={selectedShipment.status} date={selectedShipment.delivery_date} label={formatShipmentDate(selectedShipment.delivery_date)} /></div>
                   </div>
                   <div>
                     <strong>{ui('Shipment reference')}</strong>
-                    <div style={{ wordBreak: 'break-all' }}>{selectedShipment.po_number || '-'}</div>
+                    <div style={{ wordBreak: 'break-all' }}><ShipmentReference>{selectedShipment.po_number || '-'}</ShipmentReference></div>
                   </div>
                   <div>
                     <strong>{ui('Linked Purchase Order')}</strong>
@@ -3152,6 +3159,7 @@ export default function ShipmentsPage() {
                   </div>
 
                   <div style={styles.progressSummaryRow}>
+                    {/* Previous separate totals; preserve values and the remaining metric.
                     <div style={styles.progressMetricBox}>
                       <strong>{ui('Received')}</strong>
                       <div>{formatShipmentQuantity(selectedShipmentReceivedTotal)}</div>
@@ -3159,6 +3167,11 @@ export default function ShipmentsPage() {
                     <div style={styles.progressMetricBox}>
                       <strong>{ui('Ordered')}</strong>
                       <div>{formatShipmentQuantity(selectedShipmentOrderedTotal)}</div>
+                    </div>
+                    */}
+                    <div style={{ ...styles.progressMetricBox, gridColumn: 'span 2', minWidth: 0 }}>
+                      <strong>{shipmentQuantityLabel(ui)}</strong>
+                      <div><ShipmentQuantity received={formatShipmentQuantity(selectedShipmentReceivedTotal)} ordered={formatShipmentQuantity(selectedShipmentOrderedTotal)} /></div>
                     </div>
                     <div style={styles.progressMetricBox}>
                       <strong>{ui('Remaining')}</strong>

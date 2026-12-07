@@ -1,3 +1,4 @@
+import { ShipmentReference } from '../components/ui/ShipmentPresentation';
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, CSSProperties, FormEvent } from 'react';
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode';
@@ -934,7 +935,7 @@ export default function ScannerPage() {
                       ? ui("Loading selected shipment…")
                       : shipmentContextQuery.isError
                         ? ui("Shipment unavailable")
-                        : shipmentContextQuery.data?.po_number || shipmentContextQuery.data?.qr_code || ui("Reference unavailable")}
+                        : <ShipmentReference>{shipmentContextQuery.data?.po_number || shipmentContextQuery.data?.qr_code || ui("Reference unavailable")}</ShipmentReference>}
                 </div>
               </div>
 
