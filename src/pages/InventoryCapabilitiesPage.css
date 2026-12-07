@@ -385,3 +385,9 @@
   white-space: normal;
   text-align: right;
 }
+
+/* The visible Advanced Inventory tabs are self-explanatory. Keep the
+   original localized helper in source, but do not display it in this strip. */
+.io-advanced-inventory-page > .io-workspace-tabs .io-workspace-tabs__hint {
+  display: none;
+}
