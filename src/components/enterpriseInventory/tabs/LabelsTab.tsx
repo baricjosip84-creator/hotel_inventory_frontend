@@ -189,9 +189,14 @@ button[data-tenant-record-action="print"]:focus-visible {
 }
 button[data-tenant-record-action="print"]:disabled,
 button[data-tenant-record-action="print"][aria-disabled="true"] {
+  /* Previous neutral disabled palette (retained for reference):
   background: #e2e8f0 !important;
   border-color: #cbd5e1 !important;
   color: #475569 !important;
+  */
+  background: #e2d9ef !important;
+  border-color: #cfc0e2 !important;
+  color: #867599 !important;
   cursor: not-allowed !important;
 }
 }

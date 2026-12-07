@@ -897,9 +897,14 @@ main[data-route-scroll-container] button[data-tenant-file-action="true"]:focus-v
 
 main[data-route-scroll-container] button[data-tenant-file-action="true"]:disabled,
 main[data-route-scroll-container] button[data-tenant-file-action="true"][aria-disabled="true"] {
+  /* Previous neutral disabled palette (retained for reference):
   background: #e2e8f0 !important;
   border-color: #cbd5e1 !important;
   color: #475569 !important;
+  */
+  background: #a4ceca !important;
+  border-color: #91bdb8 !important;
+  color: #ffffff !important;
   cursor: not-allowed !important;
 }
 
@@ -952,9 +957,14 @@ main[data-route-scroll-container] button[data-tenant-record-action="edit"]:focus
 }
 main[data-route-scroll-container] button[data-tenant-record-action="edit"]:disabled,
 main[data-route-scroll-container] button[data-tenant-record-action="edit"][aria-disabled="true"] {
+  /* Previous neutral disabled palette (retained for reference):
   background: #e2e8f0 !important;
   border-color: #cbd5e1 !important;
   color: #475569 !important;
+  */
+  background: #edf2f7 !important;
+  border-color: #d2dde8 !important;
+  color: #657a90 !important;
   cursor: not-allowed !important;
 }
 
@@ -1005,8 +1015,13 @@ main[data-route-scroll-container] button[data-tenant-record-action="print"]:focu
 }
 main[data-route-scroll-container] button[data-tenant-record-action="print"]:disabled,
 main[data-route-scroll-container] button[data-tenant-record-action="print"][aria-disabled="true"] {
+  /* Previous neutral disabled palette (retained for reference):
   background: #e2e8f0 !important;
   border-color: #cbd5e1 !important;
   color: #475569 !important;
+  */
+  background: #e2d9ef !important;
+  border-color: #cfc0e2 !important;
+  color: #867599 !important;
   cursor: not-allowed !important;
 }
