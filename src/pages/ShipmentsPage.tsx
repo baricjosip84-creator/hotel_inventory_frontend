@@ -3026,7 +3026,7 @@ export default function ShipmentsPage() {
                     style={styles.secondaryButton}
                     onClick={() => setEditingShipment((current) => !current)}
                     disabled={updateShipmentMutation.isPending || deleteShipmentMutation.isPending}
-                  >
+                   data-tenant-record-action={editingShipment ? undefined : "edit"}>
                     {editingShipment ? ui('Cancel Edit') : ui('Edit Shipment')}
                   </button>
                   <button

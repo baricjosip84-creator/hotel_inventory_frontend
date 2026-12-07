@@ -254,7 +254,7 @@ export function InvoicesTab({ createSupplierInvoiceMutation, updateSupplierInvoi
                   </td>
                   <td style={styles.td}>
                     <div style={styles.actions}>
-                      {invoice.status === 'draft' ? <><button type="button" style={styles.secondarySmallButton} disabled={!canWriteInvoices || invoiceBusy} onClick={() => beginEdit(invoice)}>{ui('Edit')}</button><button type="button" style={styles.smallButton} disabled={!canWriteInvoices || invoiceBusy} onClick={() => runLifecycle(invoice, 'submit')}>{ui('Submit')}</button></> : null}
+                      {invoice.status === 'draft' ? <><button type="button" style={styles.secondarySmallButton} disabled={!canWriteInvoices || invoiceBusy} onClick={() => beginEdit(invoice)} data-tenant-record-action="edit">{ui('Edit')}</button><button type="button" style={styles.smallButton} disabled={!canWriteInvoices || invoiceBusy} onClick={() => runLifecycle(invoice, 'submit')}>{ui('Submit')}</button></> : null}
                       {invoice.status === 'pending_approval' ? <span style={styles.muted}>{ui('Use Approvals tab')}</span> : null}
                       {invoice.status === 'approved' ? <button type="button" style={styles.smallButton} disabled={!canMatchInvoices || invoiceBusy} title={!canMatchInvoices ? ui('Requires {permission} permission.').replace('{permission}', TENANT_PERMISSIONS.INVOICES_MATCH) : undefined} onClick={() => runLifecycle(invoice, 'match')}>{ui('Mark matched')}</button> : null}
                       {invoice.status === 'rejected' ? <button type="button" style={styles.secondarySmallButton} disabled={!canWriteInvoices || invoiceBusy} onClick={() => runLifecycle(invoice, 'revise')}>{ui('Revise')}</button> : null}

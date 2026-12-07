@@ -157,7 +157,7 @@ export function SupplierCatalogsTab({ createSupplierCatalogMutation, deactivateS
                   <td style={styles.td}>{ui('{days} days').replace('{days}', formatNumber(item.lead_time_days))}<br />{ui('MOQ {quantity}').replace('{quantity}', formatNumber(item.min_order_quantity))}</td>
                   <td style={styles.td}>{money(item.latest_unit_cost, item.latest_currency)}<br /><span style={styles.muted}>{item.latest_price_effective_from ? ui('from {date}').replace('{date}', formatLocalizedDate(item.latest_price_effective_from, locale)) : ''}</span></td>
                   <td style={styles.td}>{item.preferred ? ui('Yes') : ui('No')}</td>
-                  <td style={styles.td}><div style={styles.actions}><button type="button" style={styles.secondarySmallButton} disabled={!canWrite || item.version == null} onClick={() => edit(item)}>{ui('Edit')}</button><button type="button" style={styles.dangerButton} disabled={!canWrite || deactivateSupplierCatalogMutation.isPending} onClick={() => deactivate(item)}>{ui('Deactivate')}</button></div></td>
+                  <td style={styles.td}><div style={styles.actions}><button type="button" style={styles.secondarySmallButton} disabled={!canWrite || item.version == null} onClick={() => edit(item)} data-tenant-record-action="edit">{ui('Edit')}</button><button type="button" style={styles.dangerButton} disabled={!canWrite || deactivateSupplierCatalogMutation.isPending} onClick={() => deactivate(item)}>{ui('Deactivate')}</button></div></td>
                 </tr>;
               })}</tbody>
             </table>

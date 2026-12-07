@@ -662,7 +662,7 @@ export default function UsersPage() {
                   </div>
 
                   <div className="users-card__actions">
-                    <button type="button" className="app-button app-button--secondary users-action-button" onClick={() => handleEdit(user)} disabled={!canWrite}>{ui("Edit")}</button>
+                    <button type="button" className="app-button app-button--secondary users-action-button" onClick={() => handleEdit(user)} disabled={!canWrite} data-tenant-record-action="edit">{ui("Edit")}</button>
                     {!self ? (
                       active ? (
                         <button

@@ -110,7 +110,7 @@ export function LocationsTab({
                   <td style={styles.td}>{location.created_at ? formatLocalizedDateTime(location.created_at, locale) : '—'}</td>
                   <td style={styles.td}>
                     <div style={styles.actions}>
-                      <button type="button" style={canWriteLocations ? styles.smallButton : styles.disabledButton} disabled={!canWriteLocations} onClick={() => startEditingStorageLocation(location)}>{ui('Edit')}</button>
+                      <button type="button" style={canWriteLocations ? styles.smallButton : styles.disabledButton} disabled={!canWriteLocations} onClick={() => startEditingStorageLocation(location)} data-tenant-record-action="edit">{ui('Edit')}</button>
                       <button type="button" style={styles.dangerButton} disabled={deleteStorageLocationMutation.isPending || !canWriteLocations} onClick={() => retireStorageLocation(location)}>{ui('Retire')}</button>
                     </div>
                   </td>

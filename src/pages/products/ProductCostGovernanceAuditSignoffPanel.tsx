@@ -43,7 +43,7 @@ export function ProductCostGovernanceAuditSignoffPanel({
                   <button type="button" style={styles.secondaryButton} onClick={handleExportCostGovernanceAuditCsv} disabled={!costGovernanceAuditPack?.audit_rows?.length} data-tenant-file-action="true">
                     {ui("Export Audit CSV")}
                   </button>
-                  <button type="button" style={styles.secondaryButton} onClick={handlePrintCostGovernanceAudit} disabled={!costGovernanceAuditPack}>
+                  <button type="button" style={styles.secondaryButton} onClick={handlePrintCostGovernanceAudit} disabled={!costGovernanceAuditPack} data-tenant-record-action="print">
                     {ui("Print Audit Pack")}
                   </button>
                 </div>

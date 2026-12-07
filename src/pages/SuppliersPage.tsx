@@ -904,7 +904,7 @@ export default function SuppliersPage() {
                                 type="button"
                                 style={styles.secondaryButton}
                                 onClick={() => handleStartEdit(supplier)}
-                              >
+                               data-tenant-record-action="edit">
                                 {ui("Edit")}
                               </button>
 

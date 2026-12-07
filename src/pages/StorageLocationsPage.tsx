@@ -726,7 +726,7 @@ export default function StorageLocationsPage() {
                                 style={styles.smallSecondaryButton}
                                 onClick={() => beginEdit(location)}
                                 disabled={writeBusy}
-                              >
+                               data-tenant-record-action="edit">
                                 {isEditing ? ui('Editing') : ui('Edit')}
                               </button>
                               <button

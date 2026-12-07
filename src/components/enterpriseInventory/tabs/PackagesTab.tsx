@@ -116,7 +116,7 @@ export function PackagesTab({
                     <td style={styles.td}>{item.is_default ? 'Yes' : 'No'}</td>
                     <td style={styles.td}>{formatDateTime(item.created_at)}</td>
                     <td style={styles.td}>
-                      <button type="button" style={canWritePackages ? styles.smallButton : styles.disabledButton} disabled={!canWritePackages} onClick={() => beginEditProductPackage(item)}>Edit</button>
+                      <button type="button" style={canWritePackages ? styles.smallButton : styles.disabledButton} disabled={!canWritePackages} onClick={() => beginEditProductPackage(item)} data-tenant-record-action="edit">Edit</button>
                       <button type="button" style={styles.dangerButton} disabled={deleteProductPackageMutation.isPending || !canWritePackages} onClick={() => deleteProductPackageMutation.mutate(item)}>Delete</button>
                     </td>
                   </tr>

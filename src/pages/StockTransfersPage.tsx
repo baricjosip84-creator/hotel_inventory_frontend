@@ -1083,8 +1083,64 @@ export default function StockTransfersPage() {
         th { color: #475569; } section { margin-top: 24px; }
         .notes { margin-top: 12px; padding: 10px; border: 1px solid #e5e7eb; border-radius: 8px; white-space: pre-wrap; }
         @media print { button { display: none; } body { margin: 20px; } }
-      </style></head><body>
-        <button onclick="window.print()">${escapeHtml(ui('Print'))}</button>
+      
+/* Tenant print action: screen-only equivalent of the main application style. */
+@media screen {
+button[data-tenant-record-action="print"] {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  box-sizing: border-box !important;
+  min-height: 38px !important;
+  height: auto !important;
+  max-width: 100%;
+  padding: 8px 12px !important;
+  border-radius: 8px !important;
+  font-family: inherit !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  line-height: 1.3 !important;
+  letter-spacing: normal !important;
+  text-transform: none !important;
+  text-align: center !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
+  border: 1px solid #aa96c8 !important;
+  background: #c4b5db !important;
+  color: #493665 !important;
+}
+button[data-tenant-record-action="print"]::before {
+  content: "";
+  display: block;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  background-color: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6zM18 12h.01'/%3E%3C/svg%3E") center / contain no-repeat;
+  pointer-events: none;
+}
+button[data-tenant-record-action="print"]:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: #b6a3d2 !important;
+  border-color: #957eb5 !important;
+  cursor: pointer;
+}
+button[data-tenant-record-action="print"]:focus-visible {
+  outline: 2px solid #493665 !important;
+  outline-offset: 2px;
+}
+button[data-tenant-record-action="print"]:disabled,
+button[data-tenant-record-action="print"][aria-disabled="true"] {
+  background: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+  color: #475569 !important;
+  cursor: not-allowed !important;
+}
+}
+</style></head><body>
+        <button onclick="window.print()" data-tenant-record-action="print">${escapeHtml(ui('Print'))}</button>
         <h1>${escapeHtml(ui('Stock Transfer'))}</h1>
         <div class="badge">${escapeHtml(ui(formatReadableText(selectedTransfer.status)))}</div>
         <p class="meta"><strong>${escapeHtml(ui('Route:'))}</strong> ${escapeHtml(historicalName(selectedTransfer.from_storage_location_name, ui, 'location'))} → ${escapeHtml(historicalName(selectedTransfer.to_storage_location_name, ui, 'location'))}</p>
@@ -1565,7 +1621,7 @@ export default function StockTransfersPage() {
                 </div>
                 <div style={styles.detailHeaderActions}>
                   <button type="button" style={styles.secondaryButton} onClick={exportSelectedTransferDetailCsv} disabled={!selectedTransferAuditExportReady} data-tenant-file-action="true">{ui("Export detail CSV")}</button>
-                  <button type="button" style={styles.secondaryButton} onClick={printSelectedTransferDetail} disabled={!selectedTransferAuditExportReady}>{ui("Print detail")}</button>
+                  <button type="button" style={styles.secondaryButton} onClick={printSelectedTransferDetail} disabled={!selectedTransferAuditExportReady} data-tenant-record-action="print">{ui("Print detail")}</button>
                   <span style={getStatusBadgeStyle(selectedTransfer.status)}>{ui(formatReadableText(selectedTransfer.status))}</span>
                 </div>
               </div>
@@ -1677,7 +1733,7 @@ export default function StockTransfersPage() {
               {selectedTransfer.status === 'draft' ? (
                 <div style={styles.draftActionsBlock}>
                   <div style={styles.actionsRow}>
-                    <button type="button" style={styles.secondaryButton} onClick={startEditingSelectedTransfer} disabled={!canUpdateStockTransfersOperationally || executeMutation.isPending || cancelMutation.isPending || updateMutation.isPending}>{ui("Edit draft")}</button>
+                    <button type="button" style={styles.secondaryButton} onClick={startEditingSelectedTransfer} disabled={!canUpdateStockTransfersOperationally || executeMutation.isPending || cancelMutation.isPending || updateMutation.isPending} data-tenant-record-action="edit">{ui("Edit draft")}</button>
                     <button
                       type="button"
                       style={styles.primaryButton}

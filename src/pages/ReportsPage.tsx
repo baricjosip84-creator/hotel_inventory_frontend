@@ -1315,7 +1315,7 @@ export default function ReportsPage() {
       <button type="button" className="reports-button reports-button--secondary" disabled={isExporting || disabled || isFetching} onClick={() => refreshReport(report)}>
         {isFetching ? ui("Refreshing…") : ui("Refresh")}
       </button>
-      <button type="button" className="reports-button reports-button--secondary" disabled={isExporting || disabled || isFetching} onClick={() => printReport(report)}>
+      <button type="button" className="reports-button reports-button--secondary" disabled={isExporting || disabled || isFetching} onClick={() => printReport(report)} data-tenant-record-action="print">
         {ui("Print")}</button>
       <button type="button" className="reports-button reports-button--secondary" disabled={isExporting || disabled} aria-busy={downloadingReport === report && downloadFormat === 'pdf'} onClick={() => downloadReport(report, 'pdf')} data-tenant-file-action="true">
         {downloadingReport === report && downloadFormat === 'pdf' ? ui("Creating PDF…") : ui("Download PDF")}

@@ -1911,7 +1911,7 @@ export default function InsightsPage() {
                   style={styles.secondaryButton}
                   onClick={printSupplierTrust}
                   disabled={!visibleSupplierTrustRows.length}
-                >
+                 data-tenant-record-action="print">
                   {ui("Print supplier view")}
                 </button>
                 <button
@@ -2061,7 +2061,7 @@ export default function InsightsPage() {
                         className="app-button app-button--secondary"
                         style={styles.secondaryButton}
                         onClick={() => printSupplierTrustDetail(selectedSupplierTrustRow)}
-                      >
+                       data-tenant-record-action="print">
                         {ui("Print detail")}
                       </button>
                       <button

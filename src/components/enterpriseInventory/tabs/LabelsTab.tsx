@@ -139,7 +139,63 @@ function openPrintWindow(
   popup.document.open();
   popup.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escapePrintHtml(documentTitle)}</title><style>
     *{box-sizing:border-box}body{margin:0;padding:18px;font-family:Arial,sans-serif;background:#fff}.toolbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px}.toolbar button{border:0;background:#2563eb;color:#fff;border-radius:8px;padding:10px 18px;font-size:15px;font-weight:600;cursor:pointer}.toolbar p{margin:0;color:#475569;font-size:13px}.sheet{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;align-items:start}.label{break-inside:avoid;page-break-inside:avoid;display:flex;justify-content:center}.label svg{width:auto;height:auto;max-width:100%;max-height:330px}.label-code128{grid-column:1/-1}.label-code128 svg{width:min(100%,760px)}@media print{body{padding:0}.toolbar{display:none!important}.sheet{gap:6mm}.label{page-break-inside:avoid}.label-code128{grid-column:1/-1}.label-code128 svg{width:105mm;max-height:none}.label-ean13 svg{width:75mm;max-height:none}.label-qr svg{width:60mm;max-height:none}@page{margin:8mm}}
-  </style></head><body><div class="toolbar"><button type="button" onclick="window.focus();window.print()">${escapePrintHtml(printButtonLabel)}</button><p>${escapePrintHtml(printHelp)}</p></div><main class="sheet">${labelMarkup}</main></body></html>`);
+  
+/* Tenant print action: screen-only equivalent of the main application style. */
+@media screen {
+button[data-tenant-record-action="print"] {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  box-sizing: border-box !important;
+  min-height: 38px !important;
+  height: auto !important;
+  max-width: 100%;
+  padding: 8px 12px !important;
+  border-radius: 8px !important;
+  font-family: inherit !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  line-height: 1.3 !important;
+  letter-spacing: normal !important;
+  text-transform: none !important;
+  text-align: center !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
+  border: 1px solid #aa96c8 !important;
+  background: #c4b5db !important;
+  color: #493665 !important;
+}
+button[data-tenant-record-action="print"]::before {
+  content: "";
+  display: block;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  background-color: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6zM18 12h.01'/%3E%3C/svg%3E") center / contain no-repeat;
+  pointer-events: none;
+}
+button[data-tenant-record-action="print"]:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: #b6a3d2 !important;
+  border-color: #957eb5 !important;
+  cursor: pointer;
+}
+button[data-tenant-record-action="print"]:focus-visible {
+  outline: 2px solid #493665 !important;
+  outline-offset: 2px;
+}
+button[data-tenant-record-action="print"]:disabled,
+button[data-tenant-record-action="print"][aria-disabled="true"] {
+  background: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+  color: #475569 !important;
+  cursor: not-allowed !important;
+}
+}
+</style></head><body><div class="toolbar"><button type="button" onclick="window.focus();window.print()" data-tenant-record-action="print">${escapePrintHtml(printButtonLabel)}</button><p>${escapePrintHtml(printHelp)}</p></div><main class="sheet">${labelMarkup}</main></body></html>`);
   popup.document.close();
   if (popup.document.readyState === 'complete') requestPrint();
   return true;
@@ -367,7 +423,7 @@ export function LabelsTab({
             style={canWriteBarcodeLabels && selectedLabelIds.length && !recordBarcodeLabelPrintsMutation.isPending ? styles.primaryButton : styles.disabledButton}
             disabled={!canWriteBarcodeLabels || !selectedLabelIds.length || recordBarcodeLabelPrintsMutation.isPending}
             onClick={() => handlePrint(labels.filter((label) => selectedLabelIds.includes(label.id)))}
-          >
+           data-tenant-record-action="print">
             {recordBarcodeLabelPrintsMutation.isPending
               ? ui('Preparing print…')
               : ui('Print selected ({count})').replace('{count}', formatLocalizedNumber(selectedLabelIds.length, locale))}
@@ -430,7 +486,7 @@ export function LabelsTab({
                           style={!canWriteBarcodeLabels || recordBarcodeLabelPrintsMutation.isPending ? styles.disabledButton : styles.smallButton}
                           disabled={!canWriteBarcodeLabels || recordBarcodeLabelPrintsMutation.isPending}
                           onClick={() => handlePrint([label])}
-                        >
+                         data-tenant-record-action="print">
                           {ui('Print')}
                         </button>
                         <button

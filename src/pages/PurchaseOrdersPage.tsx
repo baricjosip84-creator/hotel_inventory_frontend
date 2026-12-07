@@ -1738,10 +1738,66 @@ export default function PurchaseOrdersPage() {
             th { color: #475569; }
             .metadata { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-word; }
             @media print { button { display: none; } body { margin: 18px; } }
-          </style>
+          
+/* Tenant print action: screen-only equivalent of the main application style. */
+@media screen {
+button[data-tenant-record-action="print"] {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  box-sizing: border-box !important;
+  min-height: 38px !important;
+  height: auto !important;
+  max-width: 100%;
+  padding: 8px 12px !important;
+  border-radius: 8px !important;
+  font-family: inherit !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  line-height: 1.3 !important;
+  letter-spacing: normal !important;
+  text-transform: none !important;
+  text-align: center !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
+  border: 1px solid #aa96c8 !important;
+  background: #c4b5db !important;
+  color: #493665 !important;
+}
+button[data-tenant-record-action="print"]::before {
+  content: "";
+  display: block;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  background-color: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6zM18 12h.01'/%3E%3C/svg%3E") center / contain no-repeat;
+  pointer-events: none;
+}
+button[data-tenant-record-action="print"]:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: #b6a3d2 !important;
+  border-color: #957eb5 !important;
+  cursor: pointer;
+}
+button[data-tenant-record-action="print"]:focus-visible {
+  outline: 2px solid #493665 !important;
+  outline-offset: 2px;
+}
+button[data-tenant-record-action="print"]:disabled,
+button[data-tenant-record-action="print"][aria-disabled="true"] {
+  background: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+  color: #475569 !important;
+  cursor: not-allowed !important;
+}
+}
+</style>
         </head>
         <body>
-          <button onclick="window.print()">${escapeHtml(ui('Print'))}</button>
+          <button onclick="window.print()" data-tenant-record-action="print">${escapeHtml(ui('Print'))}</button>
           <h1>${escapeHtml(ui('Purchase Order Audit Events'))}</h1>
           <p class="meta"><strong>${escapeHtml(ui('PO Number'))}:</strong> ${escapeHtml(selectedDetail.po_number)}</p>
           <p class="meta"><strong>${escapeHtml(ui('Supplier'))}:</strong> ${escapeHtml(selectedDetail.supplier_name)}</p>
@@ -1892,10 +1948,66 @@ export default function PurchaseOrdersPage() {
             th { color: #475569; }
             .subtle { color: #64748b; font-size: 10px; }
             @media print { button { display: none; } body { margin: 18px; } }
-          </style>
+          
+/* Tenant print action: screen-only equivalent of the main application style. */
+@media screen {
+button[data-tenant-record-action="print"] {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  box-sizing: border-box !important;
+  min-height: 38px !important;
+  height: auto !important;
+  max-width: 100%;
+  padding: 8px 12px !important;
+  border-radius: 8px !important;
+  font-family: inherit !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  line-height: 1.3 !important;
+  letter-spacing: normal !important;
+  text-transform: none !important;
+  text-align: center !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
+  border: 1px solid #aa96c8 !important;
+  background: #c4b5db !important;
+  color: #493665 !important;
+}
+button[data-tenant-record-action="print"]::before {
+  content: "";
+  display: block;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  background-color: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6zM18 12h.01'/%3E%3C/svg%3E") center / contain no-repeat;
+  pointer-events: none;
+}
+button[data-tenant-record-action="print"]:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: #b6a3d2 !important;
+  border-color: #957eb5 !important;
+  cursor: pointer;
+}
+button[data-tenant-record-action="print"]:focus-visible {
+  outline: 2px solid #493665 !important;
+  outline-offset: 2px;
+}
+button[data-tenant-record-action="print"]:disabled,
+button[data-tenant-record-action="print"][aria-disabled="true"] {
+  background: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+  color: #475569 !important;
+  cursor: not-allowed !important;
+}
+}
+</style>
         </head>
         <body>
-          <button onclick="window.print()">${escapeHtml(ui('Print'))}</button>
+          <button onclick="window.print()" data-tenant-record-action="print">${escapeHtml(ui('Print'))}</button>
           <h1>${escapeHtml(ui('Purchase Orders'))}</h1>
           <p class="meta"><strong>${escapeHtml(ui('Scope'))}:</strong> ${escapeHtml(scopeLabel)}</p>
           <p class="meta"><strong>${escapeHtml(ui('Rows'))}:</strong> ${escapeHtml(rowsToPrint.length)}</p>
@@ -1980,10 +2092,66 @@ export default function PurchaseOrdersPage() {
             .subtle { color: #64748b; font-size: 10px; }
             .notes { margin-top: 12px; padding: 10px; border: 1px solid #e5e7eb; border-radius: 8px; white-space: pre-wrap; }
             @media print { button { display: none; } body { margin: 20px; } }
-          </style>
+          
+/* Tenant print action: screen-only equivalent of the main application style. */
+@media screen {
+button[data-tenant-record-action="print"] {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  box-sizing: border-box !important;
+  min-height: 38px !important;
+  height: auto !important;
+  max-width: 100%;
+  padding: 8px 12px !important;
+  border-radius: 8px !important;
+  font-family: inherit !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  line-height: 1.3 !important;
+  letter-spacing: normal !important;
+  text-transform: none !important;
+  text-align: center !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
+  border: 1px solid #aa96c8 !important;
+  background: #c4b5db !important;
+  color: #493665 !important;
+}
+button[data-tenant-record-action="print"]::before {
+  content: "";
+  display: block;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  background-color: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6zM18 12h.01'/%3E%3C/svg%3E") center / contain no-repeat;
+  pointer-events: none;
+}
+button[data-tenant-record-action="print"]:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: #b6a3d2 !important;
+  border-color: #957eb5 !important;
+  cursor: pointer;
+}
+button[data-tenant-record-action="print"]:focus-visible {
+  outline: 2px solid #493665 !important;
+  outline-offset: 2px;
+}
+button[data-tenant-record-action="print"]:disabled,
+button[data-tenant-record-action="print"][aria-disabled="true"] {
+  background: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+  color: #475569 !important;
+  cursor: not-allowed !important;
+}
+}
+</style>
         </head>
         <body>
-          <button onclick="window.print()">${escapeHtml(ui('Print'))}</button>
+          <button onclick="window.print()" data-tenant-record-action="print">${escapeHtml(ui('Print'))}</button>
           <h1>${escapeHtml(ui('Purchase Order'))}</h1>
           <div class="badge">${escapeHtml(selectedDetail.status.toUpperCase())}</div>
           <p class="meta"><strong>${escapeHtml(ui('PO Number'))}:</strong> ${escapeHtml(selectedDetail.po_number)}</p>
@@ -2437,7 +2605,7 @@ export default function PurchaseOrdersPage() {
             actions={
               <div className="purchase-orders-header-actions">
                 <button type="button" className="app-button app-button--secondary" onClick={exportVisiblePurchaseOrdersCsv} disabled={!displayedPurchaseOrders.length} data-tenant-file-action="true">{ui("Export CSV")}</button>
-                <button type="button" className="app-button app-button--secondary" onClick={() => printPurchaseOrderList(displayedPurchaseOrders, ui('Filtered purchase orders'))} disabled={!displayedPurchaseOrders.length}>{ui("Print list")}</button>
+                <button type="button" className="app-button app-button--secondary" onClick={() => printPurchaseOrderList(displayedPurchaseOrders, ui('Filtered purchase orders'))} disabled={!displayedPurchaseOrders.length} data-tenant-record-action="print">{ui("Print list")}</button>
                 <button type="button" className="app-button app-button--secondary" onClick={() => setFilters({ ...EMPTY_FILTERS })}>{ui("Clear filters")}</button>
               </div>
             }
@@ -2627,7 +2795,7 @@ export default function PurchaseOrdersPage() {
               <div className="purchase-orders-list-tools">
                 <button type="button" className="app-button app-button--secondary" onClick={copyCurrentViewLink}>{ui("Copy view link")}</button>
                 <button type="button" className="app-button app-button--secondary" onClick={exportCurrentPagePurchaseOrdersCsv} disabled={!paginatedPurchaseOrders.length} data-tenant-file-action="true">{ui("Export current page")}</button>
-                <button type="button" className="app-button app-button--secondary" onClick={() => printPurchaseOrderList(paginatedPurchaseOrders, ui('Page {page} of {total}').replace('{page}', formatNumber(Math.min(Math.max(currentPage, 1), totalPages))).replace('{total}', formatNumber(totalPages)))} disabled={!paginatedPurchaseOrders.length}>{ui("Print current page")}</button>
+                <button type="button" className="app-button app-button--secondary" onClick={() => printPurchaseOrderList(paginatedPurchaseOrders, ui('Page {page} of {total}').replace('{page}', formatNumber(Math.min(Math.max(currentPage, 1), totalPages))).replace('{total}', formatNumber(totalPages)))} disabled={!paginatedPurchaseOrders.length} data-tenant-record-action="print">{ui("Print current page")}</button>
               </div>
             </div>
           </details>
@@ -2979,7 +3147,7 @@ export default function PurchaseOrdersPage() {
             actions={selectedDetail ? (
               <div className="purchase-orders-header-actions">
                 <button type="button" className="app-button app-button--secondary" onClick={exportSelectedPurchaseOrderCsv} data-tenant-file-action="true">{ui("Export detail")}</button>
-                <button type="button" className="app-button app-button--secondary" onClick={printSelectedPurchaseOrderDetail}>{ui("Print detail")}</button>
+                <button type="button" className="app-button app-button--secondary" onClick={printSelectedPurchaseOrderDetail} data-tenant-record-action="print">{ui("Print detail")}</button>
               </div>
             ) : undefined}
           />
@@ -3014,7 +3182,7 @@ export default function PurchaseOrdersPage() {
               {selectedCostIssue ? <div style={styles.commercialWarningBox}><strong>{ui("Commercial cost review required.")}</strong> {selectedCostIssue}</div> : null}
 
               <div className="purchase-orders-primary-actions">
-                {selectedCanEdit && capabilities.canUpdatePurchaseOrders ? <button type="button" className="app-button app-button--secondary" onClick={startEdit}>{ui("Edit draft")}</button> : null}
+                {selectedCanEdit && capabilities.canUpdatePurchaseOrders ? <button type="button" className="app-button app-button--secondary" onClick={startEdit} data-tenant-record-action="edit">{ui("Edit draft")}</button> : null}
                 {selectedCanSubmit && capabilities.canSubmitPurchaseOrders ? (
                   <button type="button" className={`app-button ${selectedCostIssue ? 'purchase-orders-blocked-action' : 'app-button--primary'}`} disabled={actionMutation.isPending} aria-disabled={Boolean(selectedCostIssue)} title={selectedCostIssue || ui('Submit this purchase order for approval')} onClick={submitSelectedPurchaseOrder}>
                     {actionMutation.isPending ? ui('Submitting…') : selectedCostIssue ? ui('Submit blocked') : ui('Submit for approval')}
@@ -3224,7 +3392,7 @@ export default function PurchaseOrdersPage() {
                     <div className="purchase-orders-audit-toolbar">
                       <label className="purchase-orders-field purchase-orders-field--search"><span>{ui("Search audit history")}</span><input value={auditSearch} onChange={(event) => setAuditSearch(event.target.value)} placeholder={ui("Action, person, or date")} /></label>
                       <button type="button" className="app-button app-button--secondary" onClick={() => void exportSelectedPurchaseOrderAuditCsv()} disabled={auditQuery.isLoading || auditExporting || auditTotalEvents === 0} data-tenant-file-action="true">{auditExporting ? ui("Exporting…") : ui("Export audit CSV")}</button>
-                      <button type="button" className="app-button app-button--secondary" onClick={() => void printSelectedPurchaseOrderAudit()} disabled={auditQuery.isLoading || auditPrinting || auditTotalEvents === 0}>{ui("Print audit")}</button>
+                      <button type="button" className="app-button app-button--secondary" onClick={() => void printSelectedPurchaseOrderAudit()} disabled={auditQuery.isLoading || auditPrinting || auditTotalEvents === 0} data-tenant-record-action="print">{ui("Print audit")}</button>
                       {auditSearch ? <button type="button" className="app-button app-button--secondary" onClick={() => setAuditSearch('')}>{ui("Clear search")}</button> : null}
                     </div>
                     {auditQuery.isLoading ? <p className="purchase-orders-muted">{ui("Loading audit history…")}</p> : null}

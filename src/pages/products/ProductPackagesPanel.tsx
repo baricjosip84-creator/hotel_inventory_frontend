@@ -211,7 +211,7 @@ export function ProductPackagesPanel({
                             style={!canManageProductPackages ? styles.disabledButton : styles.secondaryButton}
                             onClick={() => onStartEditPackage(packageItem)}
                             disabled={!canManageProductPackages}
-                          >
+                           data-tenant-record-action="edit">
                             {ui("Edit")}
                           </button>
 

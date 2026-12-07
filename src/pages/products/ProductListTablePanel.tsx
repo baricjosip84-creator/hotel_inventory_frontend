@@ -179,7 +179,7 @@ export function ProductListTablePanel({
                         onClick={() => onStartEdit(product)}
                         disabled={!canManageProducts}
                         title={!canManageProducts ? ui('Products write permission required') : undefined}
-                      >
+                       data-tenant-record-action="edit">
                         {ui("Edit")}
                       </button>
 

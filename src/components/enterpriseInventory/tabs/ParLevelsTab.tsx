@@ -260,7 +260,7 @@ export function ParLevelsTab({
                 <td style={styles.td}>{Number(item.reorder_quantity || 0) > 0 ? formatQuantity(item.reorder_quantity) : ui('Automatic to target')}</td>
                 <td style={styles.td}>
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                    <button type="button" style={styles.secondarySmallButton} disabled={!canWriteParLevels || isSaving} onClick={() => edit(item)}>{ui('Edit')}</button>
+                    <button type="button" style={styles.secondarySmallButton} disabled={!canWriteParLevels || isSaving} onClick={() => edit(item)} data-tenant-record-action="edit">{ui('Edit')}</button>
                     <button
                       type="button"
                       style={styles.secondarySmallButton}

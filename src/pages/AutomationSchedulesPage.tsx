@@ -1113,7 +1113,7 @@ export default function AutomationSchedulesPage() {
             <div id="automation-schedule-edit-form" className="automation-schedules-edit-panel">
               <div className="automation-schedules-section-heading">
                 <div><h4>{ui('Edit schedule')}</h4><p>{ui('Changing calendar settings recalculates the next future occurrence.')}</p></div>
-                {!editForm ? <button type="button" className="btn btn-secondary" onClick={() => { setEditForm(scheduleToForm(selected)); scrollToFormSection('automation-schedule-edit-form'); }}>{ui('Edit')}</button> : null}
+                {!editForm ? <button type="button" className="btn btn-secondary" onClick={() => { setEditForm(scheduleToForm(selected)); scrollToFormSection('automation-schedule-edit-form'); }} data-tenant-record-action="edit">{ui('Edit')}</button> : null}
               </div>
               {editForm ? <>{formFields(editForm, setEditForm, 'automation-edit')}<div className="automation-schedules-actions"><button type="button" className="btn btn-primary" disabled={saving} onClick={() => void updateSchedule(selected)}>{saving ? ui('Saving…') : ui('Save changes')}</button><button type="button" className="btn btn-secondary" disabled={saving} onClick={() => setEditForm(scheduleToForm(selected))}>{ui('Reset')}</button></div></> : null}
             </div>

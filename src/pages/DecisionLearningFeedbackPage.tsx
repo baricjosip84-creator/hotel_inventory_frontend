@@ -5271,7 +5271,7 @@ function EvidenceTable({
                     <td>{learningMetricValue(mode, score, locale)}</td>
                     <td>{row.observed_at ? formatLocalizedDateTime(String(row.observed_at), locale) : '—'}</td>
                     <td>{ui(formatLabel(row.learning_feedback_review_status || 'unreviewed'))}</td>
-                    <td><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><button className="button button--secondary" type="button" onClick={(event) => onView(mode, row, event.currentTarget)}>{ui('View details')}</button>{canEdit ? <button className="button button--secondary" type="button" onClick={(event) => onEdit(mode, row, event.currentTarget)}>{ui('Edit')}</button> : null}</div></td>
+                    <td><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><button className="button button--secondary" type="button" onClick={(event) => onView(mode, row, event.currentTarget)}>{ui('View details')}</button>{canEdit ? <button className="button button--secondary" type="button" onClick={(event) => onEdit(mode, row, event.currentTarget)} data-tenant-record-action="edit">{ui('Edit')}</button> : null}</div></td>
                   </tr>
                 );
               })}</tbody>

@@ -407,7 +407,7 @@ export function InventoryUsageTemplatesPanel({
                         style={styles.secondaryButton}
                         onClick={() => loadTemplateForEdit(template)}
                         disabled={!canManageTemplates || Boolean(updatingTemplateId) || archivingTemplateId === template.id}
-                      >
+                       data-tenant-record-action="edit">
                         {updatingTemplateId === template.id ? ui('Saving...') : ui('Edit')}
                       </button>
                       <button

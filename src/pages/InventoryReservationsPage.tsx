@@ -1254,7 +1254,7 @@ export default function InventoryReservationsPage() {
               <span style={pageStyles.pill}>{formatCode(selectedReservation.status)}</span>
               <span style={pageStyles.muted}>{ui('Open reserved:')} {formatNumber(selectedReservation.open_reserved_quantity_total)}</span>
               {permissions.canCreateInventoryReservations && !isProtectedLinkedReservationSource(selectedReservation.source_type) && (permissions.canCancelAnyInventoryReservations || (currentUserId && selectedReservation.created_by_user_id === currentUserId)) && selectedReservation.status === 'draft' && !editDraft ? (
-                <button type="button" style={pageStyles.secondaryButton} onClick={() => setEditDraft(buildDraftFromReservation(selectedReservation))}>{ui("Edit draft")}</button>
+                <button type="button" style={pageStyles.secondaryButton} onClick={() => setEditDraft(buildDraftFromReservation(selectedReservation))} data-tenant-record-action="edit">{ui("Edit draft")}</button>
               ) : null}
             </div>
             <div style={pageStyles.formGrid}>

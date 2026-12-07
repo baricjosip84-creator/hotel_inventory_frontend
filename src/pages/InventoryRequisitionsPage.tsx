@@ -3900,7 +3900,7 @@ export default function InventoryRequisitionsPage() {
             </div>
             {selected.status === 'draft' && capabilities.canCreateInventoryRequisitions && canManageSelectedDraftByOwnership && (
               <div style={styles.actionsRow}>
-                <button type="button" style={styles.secondaryButton} onClick={loadSelectedDraftForEditing}>{ui('Edit draft details')}</button>
+                <button type="button" style={styles.secondaryButton} onClick={loadSelectedDraftForEditing} data-tenant-record-action="edit">{ui('Edit draft details')}</button>
               </div>
             )}
             {linkedReservation && (

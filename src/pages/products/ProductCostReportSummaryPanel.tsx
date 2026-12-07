@@ -40,7 +40,7 @@ export function ProductCostReportSummaryPanel({
           <button type="button" style={styles.secondaryButton} onClick={onExportCostReportCsv} disabled={!costReportSummary?.export_rows?.length} data-tenant-file-action="true">
             {ui("Export Report CSV")}
           </button>
-          <button type="button" style={styles.secondaryButton} onClick={onPrintCostReport} disabled={!costReportSummary}>
+          <button type="button" style={styles.secondaryButton} onClick={onPrintCostReport} disabled={!costReportSummary} data-tenant-record-action="print">
             {ui("Print Report")}
           </button>
         </div>
