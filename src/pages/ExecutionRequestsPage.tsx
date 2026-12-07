@@ -1215,29 +1215,29 @@ export default function ExecutionRequestsPage() {
                     <td>
                       <div style={styles.rowActions}>
                         <button type="button" className="btn btn-secondary" disabled={saving} data-skip-global-action-feedback="true" onClick={() => loadRequestDetail(request)}>{ui('Open')}</button>
-                        {canSubmitExecutionRequests && request.status === 'draft' ? <button type="button" className="btn btn-primary" disabled={saving} onClick={() => submitRequest(request)}>{ui('Submit')}</button> : null}
+                        {canSubmitExecutionRequests && request.status === 'draft' ? <button type="button" className="btn btn-primary" disabled={saving} data-tenant-workflow-action="operation" onClick={() => submitRequest(request)}>{ui('Submit')}</button> : null}
                         {canReviewExecutionRequests && request.status === 'pending_review' ? <button type="button" className="btn btn-primary" disabled={saving || Boolean(request.action_eligibility?.review?.blocked)} title={request.action_eligibility?.review?.blocked
                           ? ui('Another authorized user must review this request.')
                           : request.action_eligibility?.review?.fallback_allowed
                             ? ui('No other authorized user is available, so you may review this request.')
-                            : undefined} onClick={() => approveRequest(request)}>{ui('Approve')}</button> : null}
+                            : undefined} data-tenant-workflow-action="approve" onClick={() => approveRequest(request)}>{ui('Approve')}</button> : null}
                         {canReviewExecutionRequests && request.status === 'pending_review' ? <button type="button" className="btn btn-secondary" disabled={saving || Boolean(request.action_eligibility?.review?.blocked)} title={request.action_eligibility?.review?.blocked
                           ? ui('Another authorized user must review this request.')
                           : request.action_eligibility?.review?.fallback_allowed
                             ? ui('No other authorized user is available, so you may review this request.')
-                            : undefined} onClick={() => rejectRequest(request)}>{ui('Reject')}</button> : null}
+                            : undefined} data-tenant-workflow-action="reject" onClick={() => rejectRequest(request)}>{ui('Reject')}</button> : null}
                         {canExecuteExecutionRequests && canWriteProducts && request.status === 'approved' && !request.execution_status && request.adapter?.execution_enabled ? <button type="button" className="btn btn-primary" disabled={saving || Boolean(request.action_eligibility?.execute?.blocked)} title={request.action_eligibility?.execute?.blocked
                           ? ui('Another authorized user must execute this request.')
                           : request.action_eligibility?.execute?.fallback_allowed
                             ? ui('No other authorized user is available, so you may execute this request.')
-                            : undefined} onClick={() => executeRequest(request)}>{ui('Execute')}</button> : null}
+                            : undefined} data-tenant-workflow-action="operation" onClick={() => executeRequest(request)}>{ui('Execute')}</button> : null}
                         {canExecuteExecutionRequests && request.status === 'approved' && !request.execution_status && !request.adapter?.execution_enabled ? <button type="button" className="btn btn-secondary" disabled={saving || Boolean(request.action_eligibility?.execute?.blocked)} title={request.action_eligibility?.execute?.blocked
                           ? ui('Another authorized user must execute this request.')
                           : request.action_eligibility?.execute?.fallback_allowed
                             ? ui('No other authorized user is available, so you may execute this request.')
-                            : undefined} onClick={() => executeNoopRequest(request)}>{ui('Complete without change')}</button> : null}
+                            : undefined} data-tenant-workflow-action="operation" onClick={() => executeNoopRequest(request)}>{ui('Complete without change')}</button> : null}
                         {canExecuteExecutionRequests && request.status === 'approved' && request.execution_review?.retry_eligibility?.eligible ? <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => prepareRetryRequest(request)}>{ui('Prepare retry')}</button> : null}
-                        {canCancelExecutionRequests && (request.status === 'draft' || request.status === 'pending_review') ? <button type="button" className="btn btn-danger" disabled={saving} onClick={() => cancelRequest(request)}>{ui('Cancel')}</button> : null}
+                        {canCancelExecutionRequests && (request.status === 'draft' || request.status === 'pending_review') ? <button type="button" className="btn btn-danger" disabled={saving} data-tenant-workflow-action="business-cancel" onClick={() => cancelRequest(request)}>{ui('Cancel')}</button> : null}
                       </div>
                     </td>
                   </tr>
@@ -1284,34 +1284,34 @@ export default function ExecutionRequestsPage() {
             </div>
 
             <div style={styles.detailActions}>
-              {canSubmitExecutionRequests && selected.status === 'draft' ? <button type="button" className="btn btn-primary" disabled={saving} onClick={() => submitRequest(selected)}>{ui('Submit for review')}</button> : null}
+              {canSubmitExecutionRequests && selected.status === 'draft' ? <button type="button" className="btn btn-primary" disabled={saving} data-tenant-workflow-action="operation" onClick={() => submitRequest(selected)}>{ui('Submit for review')}</button> : null}
               {canReviewExecutionRequests && selected.status === 'pending_review' ? <button type="button" className="btn btn-primary" disabled={saving || Boolean(selected.action_eligibility?.review?.blocked)} title={selected.action_eligibility?.review?.blocked
                 ? ui('Another authorized user must review this request.')
                 : selected.action_eligibility?.review?.fallback_allowed
                   ? ui('No other authorized user is available, so you may review this request.')
-                  : undefined} onClick={() => approveRequest(selected)}>{ui('Approve')}</button> : null}
+                  : undefined} data-tenant-workflow-action="approve" onClick={() => approveRequest(selected)}>{ui('Approve')}</button> : null}
               {canReviewExecutionRequests && selected.status === 'pending_review' ? <button type="button" className="btn btn-secondary" disabled={saving || Boolean(selected.action_eligibility?.review?.blocked)} title={selected.action_eligibility?.review?.blocked
                 ? ui('Another authorized user must review this request.')
                 : selected.action_eligibility?.review?.fallback_allowed
                   ? ui('No other authorized user is available, so you may review this request.')
-                  : undefined} onClick={() => rejectRequest(selected)}>{ui('Reject')}</button> : null}
+                  : undefined} data-tenant-workflow-action="reject" onClick={() => rejectRequest(selected)}>{ui('Reject')}</button> : null}
               {canExecuteExecutionRequests && canWriteProducts && selected.status === 'approved' && !selected.execution_status && selected.adapter?.execution_enabled ? <button type="button" className="btn btn-primary" disabled={saving || Boolean(selected.action_eligibility?.execute?.blocked)} title={selected.action_eligibility?.execute?.blocked
                 ? ui('Another authorized user must execute this request.')
                 : selected.action_eligibility?.execute?.fallback_allowed
                   ? ui('No other authorized user is available, so you may execute this request.')
-                  : undefined} onClick={() => executeRequest(selected)}>{ui('Execute approved change')}</button> : null}
+                  : undefined} data-tenant-workflow-action="operation" onClick={() => executeRequest(selected)}>{ui('Execute approved change')}</button> : null}
               {canExecuteExecutionRequests && selected.status === 'approved' && !selected.execution_status && !selected.adapter?.execution_enabled ? <button type="button" className="btn btn-secondary" disabled={saving || Boolean(selected.action_eligibility?.execute?.blocked)} title={selected.action_eligibility?.execute?.blocked
                 ? ui('Another authorized user must execute this request.')
                 : selected.action_eligibility?.execute?.fallback_allowed
                   ? ui('No other authorized user is available, so you may execute this request.')
-                  : undefined} onClick={() => executeNoopRequest(selected)}>{ui('Complete without change')}</button> : null}
+                  : undefined} data-tenant-workflow-action="operation" onClick={() => executeNoopRequest(selected)}>{ui('Complete without change')}</button> : null}
               {canExecuteExecutionRequests && !canWriteProducts && selected.status === 'approved' && !selected.execution_status && selected.adapter?.execution_enabled ? <span style={styles.meta}>{ui('Applying the approved change also requires product-edit permission.')}</span> : null}
               {canReviewExecutionRequests && selected.status === 'pending_review' && selected.action_eligibility?.review?.blocked ? <span style={styles.meta}>{ui('Another authorized user must review this request.')}</span> : null}
               {canReviewExecutionRequests && selected.status === 'pending_review' && selected.action_eligibility?.review?.fallback_allowed ? <span style={styles.meta}>{ui('No other authorized user is available, so you may review this request.')}</span> : null}
               {canExecuteExecutionRequests && selected.status === 'approved' && (selected.adapter?.execution_enabled ? canWriteProducts : true) && selected.action_eligibility?.execute?.blocked ? <span style={styles.meta}>{ui('Another authorized user must execute this request.')}</span> : null}
               {canExecuteExecutionRequests && selected.status === 'approved' && (selected.adapter?.execution_enabled ? canWriteProducts : true) && selected.action_eligibility?.execute?.fallback_allowed ? <span style={styles.meta}>{ui('No other authorized user is available, so you may execute this request.')}</span> : null}
               {canExecuteExecutionRequests && selected.status === 'approved' && selected.execution_review?.retry_eligibility?.eligible ? <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => prepareRetryRequest(selected)}>{ui('Prepare retry')}</button> : null}
-              {canCancelExecutionRequests && (selected.status === 'draft' || selected.status === 'pending_review') ? <button type="button" className="btn btn-danger" disabled={saving} onClick={() => cancelRequest(selected)}>{ui('Cancel request')}</button> : null}
+              {canCancelExecutionRequests && (selected.status === 'draft' || selected.status === 'pending_review') ? <button type="button" className="btn btn-danger" disabled={saving} data-tenant-workflow-action="business-cancel" onClick={() => cancelRequest(selected)}>{ui('Cancel request')}</button> : null}
               <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => loadRequestDetail(selected)}>{ui('Refresh detail')}</button>
             </div>
 

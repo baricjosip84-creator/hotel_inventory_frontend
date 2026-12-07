@@ -698,7 +698,7 @@ export function SupplierReturnsTab() {
                         <td style={styles.td}>{formatQuantity(item.quantity)}</td>
                         <td style={styles.td}>{item.serial_numbers.length ? item.serial_numbers.join(', ') : '—'}</td>
                         <td style={styles.td}>{item.reason || '—'}</td>
-                        <td style={styles.td}><button type="button" style={styles.dangerButton} disabled={createReturnMutation.isPending} onClick={() => setDraftItems((current) => current.filter((line) => line.inventory_lot_id !== item.inventory_lot_id))}>{ui('Remove')}</button></td>
+                        <td style={styles.td}><button type="button" style={styles.dangerButton} disabled={createReturnMutation.isPending} data-tenant-workflow-action="remove" onClick={() => setDraftItems((current) => current.filter((line) => line.inventory_lot_id !== item.inventory_lot_id))}>{ui('Remove')}</button></td>
                       </tr>
                     ))}
                   </tbody>
@@ -814,10 +814,10 @@ export function SupplierReturnsTab() {
                             <div style={{ ...styles.actions, marginTop: 6 }}>
                               {credit.status === 'expected' ? <>
                                 <button type="button" style={styles.secondarySmallButton} disabled={creditLifecycleMutation.isPending} onClick={() => adjustExpectedCredit(credit)}>{ui('Adjust expected credit')}</button>
-                                <button type="button" style={styles.smallButton} disabled={creditLifecycleMutation.isPending} onClick={() => recordCreditNote(credit)}>{ui('Record credit note')}</button>
+                                <button type="button" style={styles.smallButton} disabled={creditLifecycleMutation.isPending} data-tenant-workflow-action="operation" onClick={() => recordCreditNote(credit)}>{ui('Record credit note')}</button>
                                 <button type="button" style={styles.dangerButton} disabled={creditLifecycleMutation.isPending} onClick={() => waiveCredit(credit)}>{ui('Waive')}</button>
                               </> : null}
-                              {credit.status === 'credit_note_received' ? <button type="button" style={styles.smallButton} disabled={creditLifecycleMutation.isPending} onClick={() => settleCredit(credit)}>{ui('Settle credit')}</button> : null}
+                              {credit.status === 'credit_note_received' ? <button type="button" style={styles.smallButton} disabled={creditLifecycleMutation.isPending} data-tenant-workflow-action="operation" onClick={() => settleCredit(credit)}>{ui('Settle credit')}</button> : null}
                             </div>
                           ) : null}
                         </div>
@@ -826,14 +826,14 @@ export function SupplierReturnsTab() {
                     <td style={styles.td}>{formatLocalizedDateTime(item.created_at, locale)}</td>
                     <td style={styles.td}>
                       <div style={styles.actions}>
-                        {item.status === 'draft' ? <button type="button" disabled={!canWrite || lifecycleMutation.isPending} style={canWrite && !lifecycleMutation.isPending ? styles.smallButton : styles.disabledButton} onClick={() => runLifecycleAction(item, 'submit')}>{ui('Submit')}</button> : null}
+                        {item.status === 'draft' ? <button type="button" disabled={!canWrite || lifecycleMutation.isPending} style={canWrite && !lifecycleMutation.isPending ? styles.smallButton : styles.disabledButton} data-tenant-workflow-action="operation" onClick={() => runLifecycleAction(item, 'submit')}>{ui('Submit')}</button> : null}
                         {item.status === 'pending_approval' ? <>
-                          <button type="button" disabled={!canApprove || lifecycleMutation.isPending} style={canApprove && !lifecycleMutation.isPending ? styles.smallButton : styles.disabledButton} title={!canApprove ? ui('Requires {permission} permission.').replace('{permission}', TENANT_PERMISSIONS.APPROVALS_EXECUTE) : undefined} onClick={() => runLifecycleAction(item, 'approve')}>{ui('Approve')}</button>
-                          <button type="button" disabled={!canApprove || lifecycleMutation.isPending} style={canApprove && !lifecycleMutation.isPending ? styles.dangerButton : styles.disabledButton} title={!canApprove ? ui('Requires {permission} permission.').replace('{permission}', TENANT_PERMISSIONS.APPROVALS_EXECUTE) : undefined} onClick={() => runLifecycleAction(item, 'reject')}>{ui('Reject')}</button>
+                          <button type="button" disabled={!canApprove || lifecycleMutation.isPending} style={canApprove && !lifecycleMutation.isPending ? styles.smallButton : styles.disabledButton} title={!canApprove ? ui('Requires {permission} permission.').replace('{permission}', TENANT_PERMISSIONS.APPROVALS_EXECUTE) : undefined} data-tenant-workflow-action="approve" onClick={() => runLifecycleAction(item, 'approve')}>{ui('Approve')}</button>
+                          <button type="button" disabled={!canApprove || lifecycleMutation.isPending} style={canApprove && !lifecycleMutation.isPending ? styles.dangerButton : styles.disabledButton} title={!canApprove ? ui('Requires {permission} permission.').replace('{permission}', TENANT_PERMISSIONS.APPROVALS_EXECUTE) : undefined} data-tenant-workflow-action="reject" onClick={() => runLifecycleAction(item, 'reject')}>{ui('Reject')}</button>
                         </> : null}
-                        {item.status === 'approved' ? <button type="button" disabled={!canDispatch || lifecycleMutation.isPending} style={canDispatch && !lifecycleMutation.isPending ? styles.smallButton : styles.disabledButton} title={!canDispatch ? ui('Requires {permission} permission.').replace('{permission}', TENANT_PERMISSIONS.SUPPLIER_RETURNS_DISPATCH) : undefined} onClick={() => runLifecycleAction(item, 'dispatch')}>{ui('Dispatch')}</button> : null}
-                        {item.status === 'dispatched' ? <button type="button" disabled={!canDispatch || lifecycleMutation.isPending} style={canDispatch && !lifecycleMutation.isPending ? styles.smallButton : styles.disabledButton} onClick={() => runLifecycleAction(item, 'complete')}>{ui('Complete')}</button> : null}
-                        {['draft', 'pending_approval', 'approved'].includes(item.status) ? <button type="button" disabled={!canWrite || lifecycleMutation.isPending} style={canWrite && !lifecycleMutation.isPending ? styles.dangerButton : styles.disabledButton} onClick={() => runLifecycleAction(item, 'cancel')}>{ui('Cancel')}</button> : null}
+                        {item.status === 'approved' ? <button type="button" disabled={!canDispatch || lifecycleMutation.isPending} style={canDispatch && !lifecycleMutation.isPending ? styles.smallButton : styles.disabledButton} title={!canDispatch ? ui('Requires {permission} permission.').replace('{permission}', TENANT_PERMISSIONS.SUPPLIER_RETURNS_DISPATCH) : undefined} data-tenant-workflow-action="dispatch" onClick={() => runLifecycleAction(item, 'dispatch')}>{ui('Dispatch')}</button> : null}
+                        {item.status === 'dispatched' ? <button type="button" disabled={!canDispatch || lifecycleMutation.isPending} style={canDispatch && !lifecycleMutation.isPending ? styles.smallButton : styles.disabledButton} data-tenant-workflow-action="operation" onClick={() => runLifecycleAction(item, 'complete')}>{ui('Complete')}</button> : null}
+                        {['draft', 'pending_approval', 'approved'].includes(item.status) ? <button type="button" disabled={!canWrite || lifecycleMutation.isPending} style={canWrite && !lifecycleMutation.isPending ? styles.dangerButton : styles.disabledButton} data-tenant-workflow-action="business-cancel" onClick={() => runLifecycleAction(item, 'cancel')}>{ui('Cancel')}</button> : null}
                         {!['draft', 'pending_approval', 'approved', 'dispatched'].includes(item.status) ? <span style={styles.helper}>—</span> : null}
                       </div>
                     </td>

@@ -186,7 +186,7 @@ export function ProductListTablePanel({
                       <button
                         type="button"
                         style={!canManageProducts ? styles.disabledButton : styles.dangerButton}
-                        onClick={() => onDelete(product)}
+                        data-tenant-workflow-action="archive" onClick={() => onDelete(product)}
                         disabled={deleteProductPending || !canManageProducts}
                         title={!canManageProducts ? ui('Products write permission required') : undefined}
                       >

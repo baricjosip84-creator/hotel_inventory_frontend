@@ -1396,7 +1396,7 @@ button[data-tenant-record-action="print"][aria-disabled="true"] {
                       <button
                         type="button"
                         style={styles.dangerButton}
-                        onClick={() => removeItemRow(index)}
+                        data-tenant-workflow-action="remove" onClick={() => removeItemRow(index)}
                         disabled={!canWriteTransferForm || form.items.length === 1}
                       >
                         {ui("Remove")}
@@ -1742,7 +1742,7 @@ button[data-tenant-record-action="print"][aria-disabled="true"] {
                     <button
                       type="button"
                       style={styles.primaryButton}
-                      onClick={handleExecuteSelectedTransfer}
+                      data-tenant-workflow-action="transfer" onClick={handleExecuteSelectedTransfer}
                       disabled={!canExecuteStockTransfersOperationally || executeMutation.isPending || cancelMutation.isPending || !executePreviewReady || selectedTransferAvailability?.executable === false}
                     >
                       {executeMutation.isPending ? ui("Executing…") : ui("Execute transfer")}
@@ -1763,7 +1763,7 @@ button[data-tenant-record-action="print"][aria-disabled="true"] {
                     />
                     <div style={styles.cancelFooter}>
                       <span style={styles.fieldHint}>{formatLocalizedNumber(cancelReason.length, locale)} {ui("/ 1,000 characters")}</span>
-                      <button type="button" style={styles.dangerButton} onClick={handleCancelSelectedTransfer} disabled={!canCancelStockTransfers || executeMutation.isPending || cancelMutation.isPending}>
+                      <button type="button" style={styles.dangerButton} data-tenant-workflow-action="business-cancel" onClick={handleCancelSelectedTransfer} disabled={!canCancelStockTransfers || executeMutation.isPending || cancelMutation.isPending}>
                         {cancelMutation.isPending ? ui("Cancelling…") : ui("Cancel draft")}
                       </button>
                     </div>

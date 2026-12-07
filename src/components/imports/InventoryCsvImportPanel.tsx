@@ -226,7 +226,7 @@ export function InventoryCsvImportPanel({
           type="button"
           style={!canImport || busy || batch?.status !== 'validated' ? disabledButton : primaryButton}
           disabled={!canImport || busy || batch?.status !== 'validated'}
-          onClick={commitCsv}
+          data-tenant-workflow-action="operation" onClick={commitCsv}
         >
           {ui("Commit Validated Import")}
         </button>

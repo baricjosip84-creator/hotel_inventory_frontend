@@ -239,7 +239,7 @@ export function ReceivingTab({
           <InputField label="Quarantine quantity" type="number" min="0" value={shipmentReceivingForm.quarantine_quantity} onChange={(value) => setShipmentReceivingForm((current) => ({ ...current, quarantine_quantity: value }))} disabled={!canReceiveShipments || !selectedReceivingShipment || receiveShipmentMutation.isPending} />
           <InputField label="Discrepancy reason" value={shipmentReceivingForm.discrepancy_reason} onChange={(value) => setShipmentReceivingForm((current) => ({ ...current, discrepancy_reason: value }))} disabled={!canReceiveShipments || !selectedReceivingShipment || receiveShipmentMutation.isPending} />
           <InputField label="Receiving note" value={shipmentReceivingForm.receiving_note} onChange={(value) => setShipmentReceivingForm((current) => ({ ...current, receiving_note: value }))} disabled={!canReceiveShipments || !selectedReceivingShipment || receiveShipmentMutation.isPending} />
-          <button type="submit" disabled={Boolean(receiptDisabledReason)} title={receiptDisabledReason || undefined} style={receiptDisabledReason ? styles.disabledButton : styles.primaryButton}>Post receipt</button>
+          <button type="submit" disabled={Boolean(receiptDisabledReason)} title={receiptDisabledReason || undefined} data-tenant-workflow-action="receive" style={receiptDisabledReason ? styles.disabledButton : styles.primaryButton}>Post receipt</button>
           {receiptDisabledReason ? <p style={styles.helper}>{receiptDisabledReason}</p> : null}
         </form>
       </div>
@@ -270,7 +270,7 @@ export function ReceivingTab({
           {selectedReceivingShipment && selectedReceivingShipment.status !== 'received' ? (
             <button
               type="button"
-              onClick={() => { if (canFinalizeShipments) finalizeShipmentMutation.mutate(selectedReceivingShipment); }}
+              data-tenant-workflow-action="receive" onClick={() => { if (canFinalizeShipments) finalizeShipmentMutation.mutate(selectedReceivingShipment); }}
               disabled={!canFinalizeShipments || finalizeShipmentMutation.isPending}
               title={!canFinalizeShipments ? `Requires ${TENANT_PERMISSIONS.SHIPMENTS_FINALIZE} permission.` : finalizeShipmentMutation.isPending ? 'Finalization is already running.' : undefined}
               style={!canFinalizeShipments || finalizeShipmentMutation.isPending ? styles.disabledButton : styles.secondaryButton}

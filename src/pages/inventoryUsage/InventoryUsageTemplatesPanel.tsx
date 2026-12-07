@@ -304,7 +304,7 @@ export function InventoryUsageTemplatesPanel({
                   ))}
                 </select>
               </label>
-              <button type="button" style={styles.secondaryButton} onClick={() => removeLine(index)} disabled={lines.length === 1}>{ui('Remove')}</button>
+              <button type="button" style={styles.secondaryButton} data-tenant-workflow-action="remove" onClick={() => removeLine(index)} disabled={lines.length === 1}>{ui('Remove')}</button>
             </div>
           ))}
 
@@ -397,7 +397,7 @@ export function InventoryUsageTemplatesPanel({
                       <button
                         type="button"
                         style={styles.primaryButton}
-                        onClick={() => onRecordTemplate(template)}
+                        data-tenant-workflow-action="operation" onClick={() => onRecordTemplate(template)}
                         disabled={!canRecordTemplates || recordingTemplateId === template.id || !(template.items?.length) || !canRecord}
                       >
                         {recordingTemplateId === template.id ? ui('Recording...') : evidenceAcknowledgementCount > 0 ? ui('Record with acknowledgement') : ui('Record now')}
@@ -413,7 +413,7 @@ export function InventoryUsageTemplatesPanel({
                       <button
                         type="button"
                         style={styles.dangerButton}
-                        onClick={() => onArchiveTemplate(template)}
+                        data-tenant-workflow-action="archive" onClick={() => onArchiveTemplate(template)}
                         disabled={!canManageTemplates || archivingTemplateId === template.id}
                       >
                         {archivingTemplateId === template.id ? ui('Archiving...') : ui('Archive')}

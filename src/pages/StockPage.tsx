@@ -1645,7 +1645,7 @@ export default function StockPage() {
                 style={(processExpiredLotsMutation.isPending || expiredAvailableLots.length === 0) ? styles.secondaryButtonDisabled : styles.secondaryButton}
                 disabled={processExpiredLotsMutation.isPending || expiredAvailableLots.length === 0}
                 title={expiredAvailableLots.length === 0 ? ui("No expired available lots currently need processing.") : undefined}
-                onClick={() => {
+                data-tenant-workflow-action="operation" onClick={() => {
                   if (!window.confirm(`${ui('Process')} ${formatLocalizedNumber(expiredAvailableLots.length, locale)} ${ui('expired available lots now? This removes their quantities from usable stock and records expiry write-off movements.')}`)) return;
                   processExpiredLotsMutation.mutate();
                 }}
@@ -1718,7 +1718,7 @@ export default function StockPage() {
                         <td style={styles.td}>{lot.expiry_date ? formatLocalizedDate(lot.expiry_date, locale) : '-'}</td>
                         <td style={styles.td}>{ui(formatUsageReason(lot.operational_status || lot.condition))}</td>
                         <td style={styles.td}>{formatLocalizedNumber(toNumber(lot.quantity), locale)} {lot.product_unit || ''}</td>
-                        <td style={styles.td}>{canAdjust ? (lot.condition === 'available' && lot.operational_status !== 'expired' ? <button type="button" style={styles.rowActionButton} disabled={holdLotMutation.isPending} onClick={() => { const reason = window.prompt(ui("Why should this stock be blocked from use?")); if (reason === null) return; const trimmed = reason.trim(); if (trimmed.length < 3) { setOperationFeedback(''); setOperationError(ui("Please enter at least 3 characters for the reason.")); return; } holdLotMutation.mutate({ lotId: lot.id, reason: trimmed }); }}>{ui("Block")}</button> : lot.condition === 'hold' && lot.operational_status !== 'expired' ? <button type="button" style={styles.rowActionButton} disabled={releaseHoldMutation.isPending} onClick={() => { const reason = window.prompt(ui("Why is this stock safe to use again?")); if (reason === null) return; const trimmed = reason.trim(); if (trimmed.length < 3) { setOperationFeedback(''); setOperationError(ui("Please enter at least 3 characters for the reason.")); return; } releaseHoldMutation.mutate({ lotId: lot.id, reason: trimmed }); }}>{ui("Unblock")}</button> : lot.condition === 'quarantine' && lot.operational_status !== 'expired' ? <button type="button" style={styles.rowActionButton} disabled={releaseQuarantineMutation.isPending} onClick={() => { if (window.confirm(ui("Release this quarantined lot into usable stock?"))) releaseQuarantineMutation.mutate(lot.id); }}>{ui("Release")}</button> : lot.operational_status === 'expired' ? <span style={styles.rowSubtle}>{ui('Expired — cannot release')}</span> : '-') : '-'}</td>
+                        <td style={styles.td}>{canAdjust ? (lot.condition === 'available' && lot.operational_status !== 'expired' ? <button type="button" style={styles.rowActionButton} disabled={holdLotMutation.isPending} data-tenant-workflow-action="operation" onClick={() => { const reason = window.prompt(ui("Why should this stock be blocked from use?")); if (reason === null) return; const trimmed = reason.trim(); if (trimmed.length < 3) { setOperationFeedback(''); setOperationError(ui("Please enter at least 3 characters for the reason.")); return; } holdLotMutation.mutate({ lotId: lot.id, reason: trimmed }); }}>{ui("Block")}</button> : lot.condition === 'hold' && lot.operational_status !== 'expired' ? <button type="button" style={styles.rowActionButton} disabled={releaseHoldMutation.isPending} data-tenant-workflow-action="operation" onClick={() => { const reason = window.prompt(ui("Why is this stock safe to use again?")); if (reason === null) return; const trimmed = reason.trim(); if (trimmed.length < 3) { setOperationFeedback(''); setOperationError(ui("Please enter at least 3 characters for the reason.")); return; } releaseHoldMutation.mutate({ lotId: lot.id, reason: trimmed }); }}>{ui("Unblock")}</button> : lot.condition === 'quarantine' && lot.operational_status !== 'expired' ? <button type="button" style={styles.rowActionButton} disabled={releaseQuarantineMutation.isPending} data-tenant-workflow-action="transfer" onClick={() => { if (window.confirm(ui("Release this quarantined lot into usable stock?"))) releaseQuarantineMutation.mutate(lot.id); }}>{ui("Release")}</button> : lot.operational_status === 'expired' ? <span style={styles.rowSubtle}>{ui('Expired — cannot release')}</span> : '-') : '-'}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -2628,7 +2628,7 @@ export default function StockPage() {
                             ? actionInputValidation.message
                             : undefined
                       }
-                      onClick={() => {
+                      data-tenant-workflow-action="operation" onClick={() => {
                         void submitAction();
                       }}
                     >

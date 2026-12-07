@@ -203,17 +203,17 @@ export function ProcurementMatchTab({
                       <td style={styles.td}>{formatDate(purchaseOrder.expected_delivery_date)}</td>
                       <td style={styles.td}>
                         <div style={styles.actions}>
-                          {purchaseOrder.status === 'draft' ? <button type="button" style={canSubmitPurchaseOrders ? styles.secondarySmallButton : styles.disabledButton} disabled={purchaseOrderLifecycleMutation.isPending || !canSubmitPurchaseOrders} onClick={() => handlePurchaseOrderLifecycleAction(purchaseOrder, 'submit')}>Submit</button> : null}
+                          {purchaseOrder.status === 'draft' ? <button type="button" style={canSubmitPurchaseOrders ? styles.secondarySmallButton : styles.disabledButton} disabled={purchaseOrderLifecycleMutation.isPending || !canSubmitPurchaseOrders} data-tenant-workflow-action="operation" onClick={() => handlePurchaseOrderLifecycleAction(purchaseOrder, 'submit')}>Submit</button> : null}
                           {purchaseOrder.status === 'submitted' ? (() => {
                             const selfApprovalBlocked = purchaseOrder.require_separate_purchase_order_approver !== false
                               && Boolean(currentUserId)
                               && purchaseOrder.created_by_user_id === currentUserId;
                             const approveEnabled = canApprovePurchaseOrders && !selfApprovalBlocked && !purchaseOrderLifecycleMutation.isPending;
-                            return <button type="button" style={approveEnabled ? styles.smallButton : styles.disabledButton} disabled={!approveEnabled} title={selfApprovalBlocked ? 'A different employee must approve this purchase order.' : undefined} onClick={() => handlePurchaseOrderLifecycleAction(purchaseOrder, 'approve')}>{selfApprovalBlocked ? 'Different approver required' : 'Approve'}</button>;
+                            return <button type="button" style={approveEnabled ? styles.smallButton : styles.disabledButton} disabled={!approveEnabled} title={selfApprovalBlocked ? 'A different employee must approve this purchase order.' : undefined} data-tenant-workflow-action="approve" onClick={() => handlePurchaseOrderLifecycleAction(purchaseOrder, 'approve')}>{selfApprovalBlocked ? 'Different approver required' : 'Approve'}</button>;
                           })() : null}
                           {['approved', 'completed'].includes(purchaseOrder.status) ? <button type="button" style={canCancelPurchaseOrders ? styles.secondarySmallButton : styles.disabledButton} disabled={purchaseOrderLifecycleMutation.isPending || !canCancelPurchaseOrders} onClick={() => handlePurchaseOrderLifecycleAction(purchaseOrder, 'close')}>Close</button> : null}
-                          {purchaseOrder.status === 'cancelled' ? <button type="button" style={canCancelPurchaseOrders ? styles.secondarySmallButton : styles.disabledButton} disabled={purchaseOrderLifecycleMutation.isPending || !canCancelPurchaseOrders} onClick={() => handlePurchaseOrderLifecycleAction(purchaseOrder, 'reopen')}>Reopen</button> : null}
-                          {!['cancelled', 'completed'].includes(purchaseOrder.status) ? <button type="button" style={canCancelPurchaseOrders ? styles.dangerButton : styles.disabledButton} disabled={purchaseOrderLifecycleMutation.isPending || !canCancelPurchaseOrders} onClick={() => handlePurchaseOrderLifecycleAction(purchaseOrder, 'cancel')}>Cancel</button> : null}
+                          {purchaseOrder.status === 'cancelled' ? <button type="button" style={canCancelPurchaseOrders ? styles.secondarySmallButton : styles.disabledButton} disabled={purchaseOrderLifecycleMutation.isPending || !canCancelPurchaseOrders} data-tenant-workflow-action="operation" onClick={() => handlePurchaseOrderLifecycleAction(purchaseOrder, 'reopen')}>Reopen</button> : null}
+                          {!['cancelled', 'completed'].includes(purchaseOrder.status) ? <button type="button" style={canCancelPurchaseOrders ? styles.dangerButton : styles.disabledButton} disabled={purchaseOrderLifecycleMutation.isPending || !canCancelPurchaseOrders} data-tenant-workflow-action="business-cancel" onClick={() => handlePurchaseOrderLifecycleAction(purchaseOrder, 'cancel')}>Cancel</button> : null}
                         </div>
                       </td>
                     </tr>

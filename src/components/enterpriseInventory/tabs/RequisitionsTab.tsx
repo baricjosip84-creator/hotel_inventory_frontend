@@ -137,7 +137,7 @@ export function RequisitionsTab({
                             disabled={!canSubmit || submitRequisitionMutation.isPending}
                             style={canSubmit && !submitRequisitionMutation.isPending ? styles.smallButton : styles.disabledButton}
                             title={!canCreateRequisitions ? `Requires ${TENANT_PERMISSIONS.REQUISITIONS_CREATE} permission.` : undefined}
-                            onClick={() => {
+                            data-tenant-workflow-action="operation" onClick={() => {
                               if (window.confirm('Submit this requisition for approval?')) submitRequisitionMutation.mutate(item.id);
                             }}
                           >

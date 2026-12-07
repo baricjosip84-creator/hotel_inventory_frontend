@@ -469,7 +469,7 @@ export default function TenantPermissionsPage() {
               type="button"
               className="app-button app-button--danger"
               disabled={managing || activeRole.can_delete === false}
-              onClick={() => void removeCustomRole()}
+              data-tenant-workflow-action="delete" onClick={() => void removeCustomRole()}
               title={activeRole.can_delete === false ? ui("Reassign all users before deleting this role.") : undefined}
             >
               {ui("Delete role")}

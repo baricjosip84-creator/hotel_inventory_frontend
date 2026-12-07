@@ -141,7 +141,7 @@ export function SuppliersTab({
                         <div style={styles.inlineActions}>
                           <button type="button" style={canWriteSuppliers ? styles.secondaryButton : styles.disabledButton} disabled={!canWriteSuppliers} title={!canWriteSuppliers ? `Requires ${TENANT_PERMISSIONS.SUPPLIERS_WRITE} permission.` : undefined} onClick={() => startSupplierEdit(supplier)} data-tenant-record-action="edit">Edit</button>
                           <button type="button" style={styles.smallButton} onClick={() => setSelectedSupplierPerformanceId(supplier.id)}>Performance</button>
-                          <button type="button" style={styles.dangerButton} disabled={deleteSupplierMutation.isPending || !canWriteSuppliers} onClick={() => deleteSupplierMutation.mutate(supplier.id)}>Delete</button>
+                          <button type="button" style={styles.dangerButton} disabled={deleteSupplierMutation.isPending || !canWriteSuppliers} data-tenant-workflow-action="delete" onClick={() => deleteSupplierMutation.mutate(supplier.id)}>Delete</button>
                         </div>
                       </td>
                     </tr>

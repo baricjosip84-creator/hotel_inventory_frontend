@@ -511,7 +511,7 @@ export function LabelsTab({
                           type="button"
                           style={!canWriteBarcodeLabels || deleteBarcodeLabelMutation.isPending ? styles.disabledButton : styles.dangerButton}
                           disabled={!canWriteBarcodeLabels || deleteBarcodeLabelMutation.isPending}
-                          onClick={() => {
+                          data-tenant-workflow-action="archive" onClick={() => {
                             if (window.confirm(ui('Retire barcode label {barcode}? The retired code will stop resolving in scanners.').replace('{barcode}', label.barcode_value))) {
                               deleteBarcodeLabelMutation.mutate(label.id);
                             }

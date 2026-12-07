@@ -58,6 +58,7 @@ type ProcurementRecommendationOptionsResponse = {
 type ConfirmationState = {
   title: string;
   message: string;
+  visualAction: "approve" | "reject" | "create" | "operation";
   confirmLabel: string;
   tone: "primary" | "danger";
   action: () => void;
@@ -2654,10 +2655,11 @@ export default function ProcurementRecommendationsPage() {
               !approvalPreviewReady ||
               bulkDecisionMutation.isPending
             }
-            onClick={() =>
+            data-tenant-workflow-action="approve" onClick={() =>
               requestConfirmation({
                 title: ui("Approve {count} recommendation(s)?").replace("{count}", formatUiNumber(selectedProductIds.length, 0)),
                 message: ui("This records approval decisions only after the server rechecks every selected recommendation under transaction locks."),
+                visualAction: "approve",
                 confirmLabel: ui("Bulk approve"),
                 tone: "primary",
                 action: () =>
@@ -2685,6 +2687,7 @@ export default function ProcurementRecommendationsPage() {
               requestConfirmation({
                 title: ui("Create purchase order draft(s) from {count} approval(s)?").replace("{count}", formatUiNumber(selectedProductIds.length, 0)),
                 message: ui("The server rechecks approved supplier, quantity, cost, package, and threshold evidence under transaction locks before creating supplier-grouped purchase order drafts. Stock is not changed."),
+                visualAction: "create",
                 confirmLabel: ui("Create PO drafts"),
                 tone: "primary",
                 action: () =>
@@ -2721,10 +2724,11 @@ export default function ProcurementRecommendationsPage() {
               !canApproveRecommendations ||
               selectedProductIds.length === 0 || bulkDecisionMutation.isPending
             }
-            onClick={() =>
+            data-tenant-workflow-action="reject" onClick={() =>
               requestConfirmation({
                 title: ui("Reject {count} recommendation(s)?").replace("{count}", formatUiNumber(selectedProductIds.length, 0)),
                 message: ui("This records a rejection decision for every selected recommendation."),
+                visualAction: "reject",
                 confirmLabel: ui("Bulk reject"),
                 tone: "danger",
                 action: () =>
@@ -3262,10 +3266,11 @@ export default function ProcurementRecommendationsPage() {
                     !selectedDetail.detail?.can_enter_approval_review ||
                     decisionMutation.isPending
                   }
-                  onClick={() =>
+                  data-tenant-workflow-action="approve" onClick={() =>
                     requestConfirmation({
                       title: ui("Approve recommendation?"),
                       message: ui("The server rechecks approval readiness under a transaction lock, then records the current commercial snapshot. Purchase order creation remains a separate action."),
+                      visualAction: "approve",
                       confirmLabel: ui("Approve"),
                       tone: "primary",
                       action: () =>
@@ -3298,10 +3303,11 @@ export default function ProcurementRecommendationsPage() {
                   style={styles.dangerButton}
                   type="button"
                   disabled={!canApproveRecommendations || Boolean(selectedDetail.detail?.current_conversion_open) || decisionMutation.isPending}
-                  onClick={() =>
+                  data-tenant-workflow-action="reject" onClick={() =>
                     requestConfirmation({
                       title: ui("Reject recommendation?"),
                       message: ui("This records a rejection decision for the current recommendation evidence."),
+                      visualAction: "reject",
                       confirmLabel: ui("Reject"),
                       tone: "danger",
                       action: () =>
@@ -3770,12 +3776,13 @@ export default function ProcurementRecommendationsPage() {
               data-skip-global-confirm="true"
               style={styles.primaryButton}
               type="button"
-              onClick={() =>
+              data-tenant-workflow-action="operation" onClick={() =>
                 requestConfirmation({
                   title: ui("Execute scheduled procurement run?"),
                   message: scheduledConvertToPo && canCreatePurchaseOrderDrafts
                     ? ui("This can approve up to {count} ready recommendations and create purchase order drafts.").replace("{count}", formatUiNumber(scheduledMaxApprovals, 0))
                     : ui("This can approve up to {count} ready recommendations. It will not create purchase order drafts.").replace("{count}", formatUiNumber(scheduledMaxApprovals, 0)),
+                  visualAction: "operation",
                   confirmLabel: ui("Execute run"),
                   tone: "primary",
                   action: () => scheduledRunMutation.mutate({ dryRun: false }),
@@ -4270,10 +4277,11 @@ export default function ProcurementRecommendationsPage() {
                               style={styles.secondaryButton}
                               type="button"
                               disabled={!canApproveRecommendations || !canManageProducts || !canViewSuppliers || !exceptionSupplierIds[exception.exception_key] || exceptionResolutionMutation.isPending}
-                              onClick={() =>
+                              data-tenant-workflow-action="operation" onClick={() =>
                                 requestConfirmation({
                                   title: ui("Assign supplier to product?"),
                                   message: ui("This changes the product's default supplier and records the change in the audit trail."),
+                                  visualAction: "operation",
                                   confirmLabel: ui("Assign supplier"),
                                   tone: "primary",
                                   action: () => resolveException(exception, "assign_supplier"),
@@ -4287,7 +4295,7 @@ export default function ProcurementRecommendationsPage() {
                             style={styles.secondaryButton}
                             type="button"
                             disabled={!canApproveRecommendations || exceptionResolutionMutation.isPending}
-                            onClick={() => resolveException(exception, "rerun")}
+                            data-tenant-workflow-action="operation" onClick={() => resolveException(exception, "rerun")}
                           >
                             {ui("Re-run")}
                           </button>
@@ -4307,10 +4315,11 @@ export default function ProcurementRecommendationsPage() {
                                   style={styles.primaryButton}
                                   type="button"
                                   disabled={!canApproveRecommendations || exceptionResolutionMutation.isPending}
-                                  onClick={() =>
+                                  data-tenant-workflow-action="approve" onClick={() =>
                                     requestConfirmation({
                                       title: ui("Approve recommendation?"),
                                       message: ui("Approval records a governed procurement decision. It does not create a purchase order until conversion is requested."),
+                                      visualAction: "approve",
                                       confirmLabel: ui("Approve"),
                                       tone: "primary",
                                       action: () => resolveException(exception, "approve"),
@@ -4325,10 +4334,11 @@ export default function ProcurementRecommendationsPage() {
                                 style={styles.dangerButton}
                                 type="button"
                                 disabled={!canApproveRecommendations || exceptionResolutionMutation.isPending}
-                                onClick={() =>
+                                data-tenant-workflow-action="reject" onClick={() =>
                                   requestConfirmation({
                                     title: ui("Reject recommendation?"),
                                     message: ui("This records a rejection decision for the current recommendation evidence."),
+                                    visualAction: "reject",
                                     confirmLabel: ui("Reject"),
                                     tone: "danger",
                                     action: () => resolveException(exception, "reject"),
@@ -4384,7 +4394,7 @@ export default function ProcurementRecommendationsPage() {
                 data-skip-global-confirm="true"
                 type="button"
                 style={confirmation.tone === "danger" ? styles.dangerButton : styles.primaryButton}
-                onClick={() => {
+                data-tenant-workflow-action={confirmation.visualAction === "create" ? undefined : confirmation.visualAction} data-tenant-form-action={confirmation.visualAction === "create" ? "create" : undefined} onClick={() => {
                   const action = confirmation.action;
                   setConfirmation(null);
                   action();

@@ -1080,7 +1080,7 @@ export default function InventoryReservationsPage() {
                     </td>
                     <td style={pageStyles.td}><input style={pageStyles.input} value={item.allocation_note} onChange={(event) => updateDraftLine(index, { allocation_note: event.target.value })} /></td>
                     <td style={pageStyles.td}>
-                      <button type="button" style={pageStyles.secondaryButton} onClick={() => setDraft((current) => {
+                      <button type="button" style={pageStyles.secondaryButton} data-tenant-workflow-action="remove" onClick={() => setDraft((current) => {
                         const items = current.items.filter((_, itemIndex) => itemIndex !== index);
                         return { ...current, items: items.length ? items : [emptyLine()] };
                       })}>{ui("Remove")}</button>
@@ -1121,7 +1121,7 @@ export default function InventoryReservationsPage() {
               </button>
               <button type="button" style={pageStyles.secondaryButton} onClick={() => { setFilters(defaultFilters); setOffset(0); }}>{ui("Clear filters")}</button>
               {permissions.canExpireInventoryReservations ? (
-                <button type="button" style={pageStyles.secondaryButton} disabled={expireDueMutation.isPending || !toNumber(summaryQuery.data?.expiration_attention_count)} onClick={() => {
+                <button type="button" style={pageStyles.secondaryButton} disabled={expireDueMutation.isPending || !toNumber(summaryQuery.data?.expiration_attention_count)} data-tenant-workflow-action="operation" onClick={() => {
                   if (window.confirm(ui('Expire all currently due reservations in this tenant? Open reserved quantities will be released.'))) expireDueMutation.mutate();
                 }}>
                   {expireDueMutation.isPending ? ui('Expiring due…') : ui('Expire due reservations')}
@@ -1291,12 +1291,12 @@ export default function InventoryReservationsPage() {
 
               return (
                 <div style={pageStyles.buttonRow}>
-                  {permissions.canAllocateInventoryReservations && actionState.canActivate ? <button type="button" style={pageStyles.button} disabled={actionMutation.isPending || fulfillSelectedMutation.isPending} onClick={() => runLifecycleAction('activate')}>{ui("Activate")}</button> : null}
-                  {permissions.canAllocateInventoryReservations && actionState.canAllocate ? <button type="button" style={pageStyles.button} disabled={actionMutation.isPending || fulfillSelectedMutation.isPending} onClick={() => runLifecycleAction('allocate')}>{ui("Allocate")}</button> : null}
-                  {permissions.canFulfillInventoryReservations && actionState.canFulfill ? <button type="button" style={pageStyles.button} disabled={actionMutation.isPending || fulfillSelectedMutation.isPending} onClick={() => runLifecycleAction('fulfill')}>{ui("Fulfill all reserved")}</button> : null}
-                  {permissions.canReleaseInventoryReservations && actionState.canRelease ? <button type="button" style={pageStyles.secondaryButton} disabled={actionMutation.isPending || fulfillSelectedMutation.isPending} onClick={() => runLifecycleAction('release')}>{ui("Release remaining")}</button> : null}
-                  {permissions.canExpireInventoryReservations && actionState.canExpire ? <button type="button" style={pageStyles.secondaryButton} disabled={actionMutation.isPending || fulfillSelectedMutation.isPending} onClick={() => runLifecycleAction('expire')}>{selectedReservation.expires_at ? ui('Expire due reservation') : ui('Expire manually')}</button> : null}
-                  {(permissions.canCancelAnyInventoryReservations || (permissions.canCancelOwnInventoryReservations && currentUserId && selectedReservation?.created_by_user_id === currentUserId)) && actionState.canCancel ? <button type="button" style={pageStyles.dangerButton} disabled={actionMutation.isPending || fulfillSelectedMutation.isPending || !actionNote.trim()} onClick={() => runLifecycleAction('cancel')}>{ui("Cancel")}</button> : null}
+                  {permissions.canAllocateInventoryReservations && actionState.canActivate ? <button type="button" style={pageStyles.button} disabled={actionMutation.isPending || fulfillSelectedMutation.isPending} data-tenant-workflow-action="operation" onClick={() => runLifecycleAction('activate')}>{ui("Activate")}</button> : null}
+                  {permissions.canAllocateInventoryReservations && actionState.canAllocate ? <button type="button" style={pageStyles.button} disabled={actionMutation.isPending || fulfillSelectedMutation.isPending} data-tenant-workflow-action="operation" onClick={() => runLifecycleAction('allocate')}>{ui("Allocate")}</button> : null}
+                  {permissions.canFulfillInventoryReservations && actionState.canFulfill ? <button type="button" style={pageStyles.button} disabled={actionMutation.isPending || fulfillSelectedMutation.isPending} data-tenant-workflow-action="receive" onClick={() => runLifecycleAction('fulfill')}>{ui("Fulfill all reserved")}</button> : null}
+                  {permissions.canReleaseInventoryReservations && actionState.canRelease ? <button type="button" style={pageStyles.secondaryButton} disabled={actionMutation.isPending || fulfillSelectedMutation.isPending} data-tenant-workflow-action="transfer" onClick={() => runLifecycleAction('release')}>{ui("Release remaining")}</button> : null}
+                  {permissions.canExpireInventoryReservations && actionState.canExpire ? <button type="button" style={pageStyles.secondaryButton} disabled={actionMutation.isPending || fulfillSelectedMutation.isPending} data-tenant-workflow-action="operation" onClick={() => runLifecycleAction('expire')}>{selectedReservation.expires_at ? ui('Expire due reservation') : ui('Expire manually')}</button> : null}
+                  {(permissions.canCancelAnyInventoryReservations || (permissions.canCancelOwnInventoryReservations && currentUserId && selectedReservation?.created_by_user_id === currentUserId)) && actionState.canCancel ? <button type="button" style={pageStyles.dangerButton} disabled={actionMutation.isPending || fulfillSelectedMutation.isPending || !actionNote.trim()} data-tenant-workflow-action="business-cancel" onClick={() => runLifecycleAction('cancel')}>{ui("Cancel")}</button> : null}
                 </div>
               );
             })()}
@@ -1370,7 +1370,7 @@ export default function InventoryReservationsPage() {
                             </select>
                           </td>
                           <td style={pageStyles.td}><input style={pageStyles.input} value={item.allocation_note} onChange={(event) => updateEditDraftLine(index, { allocation_note: event.target.value })} /></td>
-                          <td style={pageStyles.td}><button type="button" style={pageStyles.secondaryButton} onClick={() => setEditDraft((current) => {
+                          <td style={pageStyles.td}><button type="button" style={pageStyles.secondaryButton} data-tenant-workflow-action="remove" onClick={() => setEditDraft((current) => {
                             if (!current) return current;
                             const items = current.items.filter((_, itemIndex) => itemIndex !== index);
                             return { ...current, items: items.length ? items : [emptyLine()] };
@@ -1431,7 +1431,7 @@ export default function InventoryReservationsPage() {
             </div>
             {permissions.canFulfillInventoryReservations && selectedActionState?.canFulfill ? (
               <div style={{ ...pageStyles.buttonRow, marginTop: '0.75rem' }}>
-                <button type="button" style={pageStyles.button} disabled={fulfillSelectedMutation.isPending || !selectedFulfillmentLines.length || Boolean(selectedFulfillmentValidationMessage)} onClick={handleFulfillSelected}>
+                <button type="button" style={pageStyles.button} disabled={fulfillSelectedMutation.isPending || !selectedFulfillmentLines.length || Boolean(selectedFulfillmentValidationMessage)} data-tenant-workflow-action="receive" onClick={handleFulfillSelected}>
                   {fulfillSelectedMutation.isPending ? ui('Fulfilling…') : ui('Fulfill entered quantities')}
                 </button>
                 <span style={pageStyles.muted}>{selectedFulfillmentValidationMessage || ui('Enter one or more line quantities to perform a partial fulfillment. Stock is reduced immediately.')}</span>
@@ -1517,9 +1517,9 @@ export default function InventoryReservationsPage() {
                   <td style={pageStyles.td}>
                     <div style={pageStyles.buttonRow}>
                       <button type="button" style={pageStyles.secondaryButton} onClick={() => handleSelectReservation(row.reservation_id)}>{ui("Open")}</button>
-                      {row.source_type !== 'outbound' && row.source_type !== 'procurement_inbound' && permissions.canAllocateInventoryReservations ? <button type="button" style={pageStyles.button} disabled={conflictResolutionMutation.isPending} onClick={() => { if (window.confirm(`${ui('Allocate currently available stock to')} ${row.reservation_number}?`)) conflictResolutionMutation.mutate({ id: row.reservation_id, action: 'allocate_remaining' }); }}>{ui("Allocate")}</button> : null}
-                      {row.source_type !== 'outbound' && permissions.canReleaseInventoryReservations ? <button type="button" style={pageStyles.secondaryButton} disabled={conflictResolutionMutation.isPending} onClick={() => { if (window.confirm(`${ui('Release the open protected quantity for')} ${row.reservation_number}?`)) conflictResolutionMutation.mutate({ id: row.reservation_id, action: 'release_open' }); }}>{ui("Release")}</button> : null}
-                      {row.source_type !== 'outbound' && (permissions.canCancelAnyInventoryReservations || (permissions.canCancelOwnInventoryReservations && currentUserId && row.created_by_user_id === currentUserId)) ? <button type="button" style={pageStyles.dangerButton} disabled={conflictResolutionMutation.isPending} onClick={() => { if (window.confirm(`${ui('Cancel')} ${row.reservation_number} ${ui('to resolve this conflict?')}`)) conflictResolutionMutation.mutate({ id: row.reservation_id, action: 'cancel_reservation' }); }}>{ui("Cancel")}</button> : null}
+                      {row.source_type !== 'outbound' && row.source_type !== 'procurement_inbound' && permissions.canAllocateInventoryReservations ? <button type="button" style={pageStyles.button} disabled={conflictResolutionMutation.isPending} data-tenant-workflow-action="transfer" onClick={() => { if (window.confirm(`${ui('Allocate currently available stock to')} ${row.reservation_number}?`)) conflictResolutionMutation.mutate({ id: row.reservation_id, action: 'allocate_remaining' }); }}>{ui("Allocate")}</button> : null}
+                      {row.source_type !== 'outbound' && permissions.canReleaseInventoryReservations ? <button type="button" style={pageStyles.secondaryButton} disabled={conflictResolutionMutation.isPending} data-tenant-workflow-action="transfer" onClick={() => { if (window.confirm(`${ui('Release the open protected quantity for')} ${row.reservation_number}?`)) conflictResolutionMutation.mutate({ id: row.reservation_id, action: 'release_open' }); }}>{ui("Release")}</button> : null}
+                      {row.source_type !== 'outbound' && (permissions.canCancelAnyInventoryReservations || (permissions.canCancelOwnInventoryReservations && currentUserId && row.created_by_user_id === currentUserId)) ? <button type="button" style={pageStyles.dangerButton} disabled={conflictResolutionMutation.isPending} data-tenant-workflow-action="business-cancel" onClick={() => { if (window.confirm(`${ui('Cancel')} ${row.reservation_number} ${ui('to resolve this conflict?')}`)) conflictResolutionMutation.mutate({ id: row.reservation_id, action: 'cancel_reservation' }); }}>{ui("Cancel")}</button> : null}
                     </div>
                   </td>
                 </tr>

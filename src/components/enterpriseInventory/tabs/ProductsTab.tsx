@@ -143,7 +143,7 @@ export function ProductsTab({
                       <div style={styles.inlineActions}>
                         <button type="button" style={canWriteProducts ? styles.secondaryButton : styles.disabledButton} disabled={!canWriteProducts} title={!canWriteProducts ? `Requires ${TENANT_PERMISSIONS.PRODUCTS_WRITE} permission.` : undefined} onClick={() => startProductEdit(product)} data-tenant-record-action="edit">Edit</button>
                         <button type="button" style={canReadPackages ? styles.secondaryButton : styles.disabledButton} disabled={!canReadPackages} title={!canReadPackages ? `Requires ${TENANT_PERMISSIONS.PRODUCT_PACKAGES_READ} permission.` : undefined} onClick={() => { setProductPackageForm({ ...emptyProductPackageForm, product_id: product.id }); setActiveTab('packages'); }}>Packages</button>
-                        <button type="button" style={styles.dangerButton} disabled={deleteProductMutation.isPending || !canWriteProducts} onClick={() => deleteProductMutation.mutate(product)}>Delete</button>
+                        <button type="button" style={styles.dangerButton} disabled={deleteProductMutation.isPending || !canWriteProducts} data-tenant-workflow-action="delete" onClick={() => deleteProductMutation.mutate(product)}>Delete</button>
                       </div>
                     </td>
                   </tr>

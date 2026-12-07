@@ -1028,9 +1028,9 @@ export default function AutomationSchedulesPage() {
                         <button type="button" onClick={() => void loadScheduleDetail(schedule)}>{ui('View')}</button>
                         <button type="button" disabled={saving || schedule.status === 'disabled'} onClick={() => void dryRunSchedule(schedule)}>{ui('Preview')}</button>
                         {canCreateAutomationSchedules && canCreateExecutionRequests ? <button type="button" disabled={saving || schedule.status === 'disabled' || !manualRequestCreationAllowed} title={!manualRequestCreationAllowed ? manualRequestCreationBlockedMessage : undefined} onClick={() => requestManualRunConfirmation(schedule)} data-tenant-form-action="create">{ui('Create request')}</button> : null}
-                        {(schedule.status === 'draft' || schedule.status === 'paused') && canResumeAutomationSchedules ? <button type="button" disabled={saving} onClick={() => setConfirmation({ kind: 'activate', schedule })}>{ui('Activate')}</button> : null}
+                        {(schedule.status === 'draft' || schedule.status === 'paused') && canResumeAutomationSchedules ? <button type="button" disabled={saving} data-tenant-workflow-action="operation" onClick={() => setConfirmation({ kind: 'activate', schedule })}>{ui('Activate')}</button> : null}
                         {(schedule.status === 'draft' || schedule.status === 'active') && canPauseAutomationSchedules ? <button type="button" disabled={saving} onClick={() => void pauseSchedule(schedule)}>{ui('Pause')}</button> : null}
-                        {schedule.status !== 'disabled' && canDisableAutomationSchedules ? <button type="button" className="automation-schedules-danger-link" disabled={saving} onClick={() => { setConfirmation({ kind: 'disable', schedule }); setConfirmationText(''); }}>{ui('Disable')}</button> : null}
+                        {schedule.status !== 'disabled' && canDisableAutomationSchedules ? <button type="button" className="automation-schedules-danger-link" disabled={saving} data-tenant-workflow-action="business-cancel" onClick={() => { setConfirmation({ kind: 'disable', schedule }); setConfirmationText(''); }}>{ui('Disable')}</button> : null}
                         {canViewExecutionRequests ? <button type="button" onClick={() => void loadAuditPack(schedule)}>{ui('Audit')}</button> : null}
                       </div>
                     </td>
@@ -1080,9 +1080,9 @@ export default function AutomationSchedulesPage() {
           <div className="automation-schedules-detail-actions" aria-label={ui('Selected schedule actions')}>
             <button type="button" className="btn btn-secondary" disabled={saving || selected.status === 'disabled'} onClick={() => void dryRunSchedule(selected)}>{ui('Preview')}</button>
             {canCreateAutomationSchedules && canCreateExecutionRequests ? <button type="button" className="btn btn-secondary" disabled={saving || selected.status === 'disabled' || !manualRequestCreationAllowed} title={!manualRequestCreationAllowed ? manualRequestCreationBlockedMessage : undefined} onClick={() => requestManualRunConfirmation(selected)} data-tenant-form-action="create">{ui('Create request')}</button> : null}
-            {(selected.status === 'draft' || selected.status === 'paused') && canResumeAutomationSchedules ? <button type="button" className="btn btn-primary" disabled={saving} onClick={() => setConfirmation({ kind: 'activate', schedule: selected })}>{ui('Activate')}</button> : null}
+            {(selected.status === 'draft' || selected.status === 'paused') && canResumeAutomationSchedules ? <button type="button" className="btn btn-primary" disabled={saving} data-tenant-workflow-action="operation" onClick={() => setConfirmation({ kind: 'activate', schedule: selected })}>{ui('Activate')}</button> : null}
             {(selected.status === 'draft' || selected.status === 'active') && canPauseAutomationSchedules ? <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => void pauseSchedule(selected)}>{ui('Pause')}</button> : null}
-            {selected.status !== 'disabled' && canDisableAutomationSchedules ? <button type="button" className="btn btn-danger" disabled={saving} onClick={() => { setConfirmation({ kind: 'disable', schedule: selected }); setConfirmationText(''); }}>{ui('Disable')}</button> : null}
+            {selected.status !== 'disabled' && canDisableAutomationSchedules ? <button type="button" className="btn btn-danger" disabled={saving} data-tenant-workflow-action="business-cancel" onClick={() => { setConfirmation({ kind: 'disable', schedule: selected }); setConfirmationText(''); }}>{ui('Disable')}</button> : null}
             {canViewExecutionRequests ? <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => void loadAuditPack(selected)}>{ui('Load audit history')}</button> : null}
           </div>
           {canCreateAutomationSchedules && canCreateExecutionRequests && !manualRequestCreationAllowed ? (
@@ -1232,7 +1232,7 @@ export default function AutomationSchedulesPage() {
 
                 {canCreateAutomationSchedules && canCreateExecutionRequests ? (
                   <div className="automation-schedules-actions">
-                    <button type="button" className="btn btn-primary" disabled={saving || !runnerStatus.request_creation_enabled} onClick={() => setConfirmation({ kind: 'run_due' })}>{ui('Process due schedules now')}</button>
+                    <button type="button" className="btn btn-primary" disabled={saving || !runnerStatus.request_creation_enabled} data-tenant-workflow-action="operation" onClick={() => setConfirmation({ kind: 'run_due' })}>{ui('Process due schedules now')}</button>
                     <span className="automation-schedules-muted">{ui('This can prepare reviewable requests only; it cannot approve or execute them.')}</span>
                   </div>
                 ) : null}
@@ -1316,7 +1316,7 @@ export default function AutomationSchedulesPage() {
                 className={`automation-schedules-button ${confirmation.kind === 'disable' ? 'automation-schedules-button--danger' : 'automation-schedules-button--primary'}`}
                 disabled={saving || (confirmation.kind === 'disable' && confirmationText.trim().length < 3)}
                 title={confirmation.kind === 'disable' && confirmationText.trim().length < 3 ? ui('Enter a disable reason of at least 3 characters.') : undefined}
-                onClick={() => void confirmAction()}
+                data-tenant-workflow-action={confirmation.kind === 'disable' ? "business-cancel" : "operation"} onClick={() => void confirmAction()}
               >{saving ? ui('Working…') : ui('Confirm')}</button>
             </div>
           </section>

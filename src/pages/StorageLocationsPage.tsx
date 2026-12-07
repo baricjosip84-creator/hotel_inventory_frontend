@@ -732,7 +732,7 @@ export default function StorageLocationsPage() {
                               <button
                                 type="button"
                                 style={styles.smallDangerButton}
-                                onClick={() => handleRetire(location)}
+                                data-tenant-workflow-action="archive" onClick={() => handleRetire(location)}
                                 disabled={writeBusy}
                                 title={ui("Retire this location from new operations while preserving history")}
                               >

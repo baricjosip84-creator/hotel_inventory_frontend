@@ -109,7 +109,7 @@ export function InventoryUsageScheduledTemplatesPanel({ scheduled, loading, erro
                 type="button"
                 style={styles.secondaryButton}
                 disabled={runningDueTemplates || toNumber(summary?.due_count) <= 0}
-                onClick={onRunDueTemplates}
+                data-tenant-workflow-action="operation" onClick={onRunDueTemplates}
               >
                 {runningDueTemplates ? ui('Recording due...') : ui('Record due templates')}
               </button>

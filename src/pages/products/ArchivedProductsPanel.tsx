@@ -85,7 +85,7 @@ export function ArchivedProductsPanel({ canManageProducts }: { canManageProducts
                     type="button"
                     style={!canManageProducts ? styles.disabledButton : styles.secondaryButton}
                     disabled={!canManageProducts || restoreMutation.isPending}
-                    onClick={() => handleRestore(product)}
+                    data-tenant-workflow-action="operation" onClick={() => handleRestore(product)}
                     title={!canManageProducts ? ui('Products write permission required') : undefined}
                   >
                     {ui('Restore')}

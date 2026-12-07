@@ -3022,7 +3022,7 @@ button[data-tenant-record-action="print"][aria-disabled="true"] {
               <div key={index} className="purchase-orders-item-card">
                 <div className="purchase-orders-item-card-header">
                   <strong>{ui("Item")} {index + 1}</strong>
-                  <button type="button" className="purchase-orders-remove-button" onClick={() => removeItem(index)} disabled={form.items.length <= 1}>{ui("Remove")}</button>
+                  <button type="button" className="purchase-orders-remove-button" data-tenant-workflow-action="remove" onClick={() => removeItem(index)} disabled={form.items.length <= 1}>{ui("Remove")}</button>
                 </div>
                 <div className="purchase-orders-item-grid">
                   <label className="purchase-orders-field">
@@ -3199,12 +3199,12 @@ button[data-tenant-record-action="print"][aria-disabled="true"] {
               <div className="purchase-orders-primary-actions">
                 {selectedCanEdit && capabilities.canUpdatePurchaseOrders ? <button type="button" className="app-button app-button--secondary" onClick={startEdit} data-tenant-record-action="edit">{ui("Edit draft")}</button> : null}
                 {selectedCanSubmit && capabilities.canSubmitPurchaseOrders ? (
-                  <button type="button" className={`app-button ${selectedCostIssue ? 'purchase-orders-blocked-action' : 'app-button--primary'}`} disabled={actionMutation.isPending} aria-disabled={Boolean(selectedCostIssue)} title={selectedCostIssue || ui('Submit this purchase order for approval')} onClick={submitSelectedPurchaseOrder}>
+                  <button type="button" className={`app-button ${selectedCostIssue ? 'purchase-orders-blocked-action' : 'app-button--primary'}`} disabled={actionMutation.isPending} aria-disabled={Boolean(selectedCostIssue)} title={selectedCostIssue || ui('Submit this purchase order for approval')} data-tenant-workflow-action="operation" onClick={submitSelectedPurchaseOrder}>
                     {actionMutation.isPending ? ui('Submitting…') : selectedCostIssue ? ui('Submit blocked') : ui('Submit for approval')}
                   </button>
                 ) : null}
                 {selectedCanApprove && capabilities.canApprovePurchaseOrders ? (
-                  <button type="button" className={`app-button ${selectedCostIssue || selectedSelfApprovalBlocked ? 'purchase-orders-blocked-action' : 'app-button--primary'}`} disabled={actionMutation.isPending || selectedSelfApprovalBlocked} aria-disabled={Boolean(selectedCostIssue || selectedSelfApprovalBlocked)} title={selectedCostIssue || (selectedSelfApprovalBlocked ? ui('A different employee must approve this purchase order.') : ui('Approve this purchase order'))} onClick={approveSelectedPurchaseOrder}>
+                  <button type="button" className={`app-button ${selectedCostIssue || selectedSelfApprovalBlocked ? 'purchase-orders-blocked-action' : 'app-button--primary'}`} disabled={actionMutation.isPending || selectedSelfApprovalBlocked} aria-disabled={Boolean(selectedCostIssue || selectedSelfApprovalBlocked)} title={selectedCostIssue || (selectedSelfApprovalBlocked ? ui('A different employee must approve this purchase order.') : ui('Approve this purchase order'))} data-tenant-workflow-action="approve" onClick={approveSelectedPurchaseOrder}>
                     {actionMutation.isPending ? ui('Approving…') : selectedCostIssue ? ui('Approve blocked') : selectedSelfApprovalBlocked ? ui('Different approver required') : ui('Approve order')}
                   </button>
                 ) : null}
@@ -3328,7 +3328,7 @@ button[data-tenant-record-action="print"][aria-disabled="true"] {
               {selectedCanReopen && capabilities.canCancelPurchaseOrders ? (
                 <div className="purchase-orders-action-panel">
                   <div><strong>{ui("Reopen manually closed order")}</strong><span>{ui("Use this only when remaining quantity still needs to be received.")}</span></div>
-                  <button type="button" className="app-button app-button--secondary" disabled={actionMutation.isPending} onClick={() => { if (window.confirm(ui('Reopen this manually closed purchase order?'))) actionMutation.mutate({ id: selectedDetail.id, action: 'reopen', version: selectedDetail.version }); }}>{actionMutation.isPending ? ui('Reopening…') : ui('Reopen order')}</button>
+                  <button type="button" className="app-button app-button--secondary" disabled={actionMutation.isPending} data-tenant-workflow-action="operation" onClick={() => { if (window.confirm(ui('Reopen this manually closed purchase order?'))) actionMutation.mutate({ id: selectedDetail.id, action: 'reopen', version: selectedDetail.version }); }}>{actionMutation.isPending ? ui('Reopening…') : ui('Reopen order')}</button>
                 </div>
               ) : null}
 
@@ -3336,7 +3336,7 @@ button[data-tenant-record-action="print"][aria-disabled="true"] {
                 <div className="purchase-orders-action-panel purchase-orders-action-panel--danger">
                   <div><strong>{ui("Cancel order")}</strong><span>{ui("Available while the order is still draft or submitted.")}</span></div>
                   <label className="purchase-orders-field"><span>{ui("Cancellation reason")}</span><input value={cancelReason} onChange={(event) => setCancelReason(event.target.value)} placeholder={ui("Optional reason")} /></label>
-                  <button type="button" className="app-button purchase-orders-danger-button" disabled={actionMutation.isPending} onClick={() => { if (window.confirm(ui('Cancel this purchase order?'))) actionMutation.mutate({ id: selectedDetail.id, action: 'cancel', body: { reason: cancelReason }, version: selectedDetail.version }); }}>{actionMutation.isPending ? ui('Cancelling…') : ui('Cancel order')}</button>
+                  <button type="button" className="app-button purchase-orders-danger-button" disabled={actionMutation.isPending} data-tenant-workflow-action="business-cancel" onClick={() => { if (window.confirm(ui('Cancel this purchase order?'))) actionMutation.mutate({ id: selectedDetail.id, action: 'cancel', body: { reason: cancelReason }, version: selectedDetail.version }); }}>{actionMutation.isPending ? ui('Cancelling…') : ui('Cancel order')}</button>
                 </div>
               ) : null}
 

@@ -911,7 +911,7 @@ export default function SuppliersPage() {
                               <button
                                 type="button"
                                 style={styles.dangerButton}
-                                onClick={() => handleDelete(supplier)}
+                                data-tenant-workflow-action="archive" onClick={() => handleDelete(supplier)}
                                 disabled={deleteMutation.isPending}
                               >
                                 {deleteMutation.isPending ? ui('Archiving...') : ui('Archive')}

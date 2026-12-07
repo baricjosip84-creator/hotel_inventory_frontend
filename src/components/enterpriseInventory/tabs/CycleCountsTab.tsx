@@ -151,7 +151,7 @@ export function CycleCountsTab({
                               disabled={!canSubmitCount || isSubmitting}
                               style={canSubmitCount && !isSubmitting ? styles.smallButton : styles.disabledButton}
                               title={!canCreateCycleCounts ? ui('Requires {permission} permission.').replace('{permission}', TENANT_PERMISSIONS.CYCLE_COUNTS_WRITE) : undefined}
-                              onClick={() => {
+                              data-tenant-workflow-action="operation" onClick={() => {
                                 if (window.confirm(ui('Submit this cycle count for approval?'))) onSubmit(item.id);
                               }}
                             >
@@ -164,7 +164,7 @@ export function CycleCountsTab({
                               disabled={!canReconcile || isReconciling}
                               style={canReconcile && !isReconciling ? styles.smallButton : styles.disabledButton}
                               title={!hasPermission(TENANT_PERMISSIONS.CYCLE_COUNTS_APPROVE) ? ui('Requires {permission} permission.').replace('{permission}', TENANT_PERMISSIONS.CYCLE_COUNTS_APPROVE) : !hasPermission(TENANT_PERMISSIONS.STOCK_ADJUST) ? ui('Requires {permission} permission.').replace('{permission}', TENANT_PERMISSIONS.STOCK_ADJUST) : isReconciling ? ui('Reconciliation is already running.') : undefined}
-                              onClick={() => {
+                              data-tenant-workflow-action="operation" onClick={() => {
                                 if (window.confirm(ui('Reconcile this approved cycle count and post its stock changes?'))) onReconcile(item.id);
                               }}
                             >

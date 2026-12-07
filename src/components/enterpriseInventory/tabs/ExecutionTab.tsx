@@ -189,12 +189,12 @@ export function ExecutionTab({
             <p>Status: <strong>{request.status}</strong></p>
             <p>Execution: <strong>{request.execution_status || 'not executed'}</strong></p>
             <div style={styles.actions}>
-              {canSubmitRequests && canSubmitExecutionRequest(request) ? <button type="button" style={styles.secondaryButton} onClick={() => handleExecutionAction(request, 'submit')}>Submit</button> : null}
-              {canReviewRequests && canReviewExecutionRequest(request) ? <button type="button" style={styles.secondaryButton} onClick={() => handleExecutionAction(request, 'approve')}>Approve</button> : null}
-              {canReviewRequests && canReviewExecutionRequest(request) ? <button type="button" style={styles.dangerButton} onClick={() => handleExecutionAction(request, 'reject')}>Reject</button> : null}
-              {canExecuteRequests && canRunExecutionRequest(request) ? <button type="button" style={styles.primaryButton} onClick={() => handleExecutionAction(request, 'execute')}>Execute</button> : null}
-              {canExecuteRequests && canRunExecutionRequest(request) ? <button type="button" style={styles.secondaryButton} onClick={() => handleExecutionAction(request, 'noop')}>No-op</button> : null}
-              {canCancelRequests && canCancelExecutionRequest(request) ? <button type="button" style={styles.dangerButton} onClick={() => handleExecutionAction(request, 'cancel')}>Cancel</button> : null}
+              {canSubmitRequests && canSubmitExecutionRequest(request) ? <button type="button" style={styles.secondaryButton} data-tenant-workflow-action="operation" onClick={() => handleExecutionAction(request, 'submit')}>Submit</button> : null}
+              {canReviewRequests && canReviewExecutionRequest(request) ? <button type="button" style={styles.secondaryButton} data-tenant-workflow-action="approve" onClick={() => handleExecutionAction(request, 'approve')}>Approve</button> : null}
+              {canReviewRequests && canReviewExecutionRequest(request) ? <button type="button" style={styles.dangerButton} data-tenant-workflow-action="reject" onClick={() => handleExecutionAction(request, 'reject')}>Reject</button> : null}
+              {canExecuteRequests && canRunExecutionRequest(request) ? <button type="button" style={styles.primaryButton} data-tenant-workflow-action="operation" onClick={() => handleExecutionAction(request, 'execute')}>Execute</button> : null}
+              {canExecuteRequests && canRunExecutionRequest(request) ? <button type="button" style={styles.secondaryButton} data-tenant-workflow-action="operation" onClick={() => handleExecutionAction(request, 'noop')}>No-op</button> : null}
+              {canCancelRequests && canCancelExecutionRequest(request) ? <button type="button" style={styles.dangerButton} data-tenant-workflow-action="business-cancel" onClick={() => handleExecutionAction(request, 'cancel')}>Cancel</button> : null}
             </div>
           </article>
         ))}

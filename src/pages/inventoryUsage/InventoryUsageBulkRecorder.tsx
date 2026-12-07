@@ -489,7 +489,7 @@ export function InventoryUsageBulkRecorder({
               onChange={(event) => updateLine(index, 'missing_evidence_acknowledged', event.target.checked)}
             />
             {ui("Missing evidence acknowledged")}</label>
-          <button type="button" style={styles.secondaryButton} onClick={() => removeLine(index)} disabled={lines.length === 1}>{ui("Remove")}</button>
+          <button type="button" style={styles.secondaryButton} data-tenant-workflow-action="remove" onClick={() => removeLine(index)} disabled={lines.length === 1}>{ui("Remove")}</button>
         </div>
       ))}
 
@@ -498,7 +498,7 @@ export function InventoryUsageBulkRecorder({
         <button type="button" style={styles.secondaryButton} onClick={handlePreview} disabled={!onPreviewBulkUsage || previewing || recording || validLineCount === 0}>
           {previewing ? ui('Checking readiness...') : ui('Preview readiness')}
         </button>
-        <button type="button" style={styles.primaryButton} onClick={handleSubmit} disabled={recording || previewResult?.can_record === false || validLineCount === 0}>
+        <button type="button" style={styles.primaryButton} data-tenant-workflow-action="operation" onClick={handleSubmit} disabled={recording || previewResult?.can_record === false || validLineCount === 0}>
           {recording ? ui('Recording bulk usage...') : ui('Record bulk usage')}
         </button>
       </div>

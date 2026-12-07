@@ -219,7 +219,7 @@ export function ProductPackagesPanel({
                             type="button"
                             style={!canManageProductPackages ? styles.disabledButton : styles.dangerButton}
                             data-skip-global-confirm="true"
-                            onClick={() => onDeletePackage(packageItem)}
+                            data-tenant-workflow-action="archive" onClick={() => onDeletePackage(packageItem)}
                             disabled={deletePackagePending || !canManageProductPackages}
                           >
                             {ui("Archive")}

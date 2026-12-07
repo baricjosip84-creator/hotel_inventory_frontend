@@ -3472,7 +3472,7 @@ export default function InventoryRequisitionsPage() {
                 value={item.notes}
                 onChange={(event) => updateFormLine(index, 'notes', event.target.value)}
               />
-              <button type="button" style={styles.lineRemoveButton} onClick={() => removeFormLine(index)}>{ui('Remove')}</button>
+              <button type="button" style={styles.lineRemoveButton} data-tenant-workflow-action="remove" onClick={() => removeFormLine(index)}>{ui('Remove')}</button>
             </div>
           ))}
           {draftHasStarted && !draftDepartmentValid && <p style={styles.warningBox}>{ui('Enter the requesting department.')}</p>}
@@ -3694,7 +3694,7 @@ export default function InventoryRequisitionsPage() {
                   type="button"
                   style={styles.primaryButton}
                   disabled={!canBulkFulfill || bulkFulfillmentMutation.isPending}
-                  onClick={() => bulkFulfillmentMutation.mutate()}
+                  data-tenant-workflow-action="receive" onClick={() => bulkFulfillmentMutation.mutate()}
                 >
                   {bulkFulfillmentMutation.isPending ? ui('Bulk fulfilling…') : ui('Fulfill all remaining')}
                 </button>
@@ -4064,19 +4064,19 @@ export default function InventoryRequisitionsPage() {
                 )}
                 <div style={styles.actionsRow}>
                   {showSubmitAction && (
-                    <button style={styles.secondaryButton} disabled={!canSubmit || workflowMutation.isPending} onClick={() => runWorkflow('submit')}>{ui('Submit')}</button>
+                    <button style={styles.secondaryButton} disabled={!canSubmit || workflowMutation.isPending} data-tenant-workflow-action="operation" onClick={() => runWorkflow('submit')}>{ui('Submit')}</button>
                   )}
                   {showApproveAction && (
-                    <button style={styles.primaryButton} disabled={!canApprove || workflowMutation.isPending} onClick={() => runWorkflow('approve')}>{ui('Approve')}</button>
+                    <button style={styles.primaryButton} disabled={!canApprove || workflowMutation.isPending} data-tenant-workflow-action="approve" onClick={() => runWorkflow('approve')}>{ui('Approve')}</button>
                   )}
                   {showRejectAction && (
-                    <button style={styles.dangerButton} disabled={!canReject || !workflowNotes.trim() || workflowMutation.isPending} onClick={() => runWorkflow('reject')}>{ui('Reject')}</button>
+                    <button style={styles.dangerButton} disabled={!canReject || !workflowNotes.trim() || workflowMutation.isPending} data-tenant-workflow-action="reject" onClick={() => runWorkflow('reject')}>{ui('Reject')}</button>
                   )}
                   {showCancelAction && (
-                    <button style={styles.dangerButton} disabled={!canCancel || !workflowNotes.trim() || workflowMutation.isPending} onClick={() => runWorkflow('cancel')}>{ui('Cancel')}</button>
+                    <button style={styles.dangerButton} disabled={!canCancel || !workflowNotes.trim() || workflowMutation.isPending} data-tenant-workflow-action="business-cancel" onClick={() => runWorkflow('cancel')}>{ui('Cancel')}</button>
                   )}
                   {showReopenAction && (
-                    <button style={styles.secondaryButton} disabled={!canReopen || !workflowNotes.trim() || workflowMutation.isPending} onClick={() => runWorkflow('reopen')}>{ui('Reopen to draft')}</button>
+                    <button style={styles.secondaryButton} disabled={!canReopen || !workflowNotes.trim() || workflowMutation.isPending} data-tenant-workflow-action="operation" onClick={() => runWorkflow('reopen')}>{ui('Reopen to draft')}</button>
                   )}
                 </div>
               </div>
@@ -4142,7 +4142,7 @@ export default function InventoryRequisitionsPage() {
               <button
                 style={styles.primaryButton}
                 disabled={!canFulfill || fulfillMutation.isPending || readinessQuery.data?.ready === false || (!fulfillAllRemaining && selectedFulfillmentLineCount === 0) || !fulfillmentThresholdLinesMeetNoteDepth}
-                onClick={() => fulfillMutation.mutate()}
+                data-tenant-workflow-action="receive" onClick={() => fulfillMutation.mutate()}
               >
                 {fulfillMutation.isPending ? ui('Fulfilling…') : ui('Record fulfillment')}
               </button>

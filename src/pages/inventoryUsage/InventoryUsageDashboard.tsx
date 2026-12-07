@@ -1646,7 +1646,7 @@ export function InventoryUsageDashboard({
                             type="button"
                             style={styles.dangerButton}
                             data-skip-global-action-feedback="true"
-                            onClick={() => onReverseUsage(usage.id)}
+                            data-tenant-workflow-action="operation" onClick={() => onReverseUsage(usage.id)}
                             disabled={reversingUsageId === usage.id}
                           >
                             {reversingUsageId === usage.id

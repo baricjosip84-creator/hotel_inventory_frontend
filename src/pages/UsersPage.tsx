@@ -689,7 +689,7 @@ export default function UsersPage() {
                           <button
                             type="button"
                             className="app-button app-button--danger users-action-button"
-                            onClick={() => handleDelete(user)}
+                            data-tenant-workflow-action="delete" onClick={() => handleDelete(user)}
                             data-skip-global-confirm="true"
                             disabled={!canWrite || deleteMutation.isPending}
                             title={ui("Permanently delete this inactive account when retention constraints allow it")}

@@ -334,7 +334,7 @@ export function InventoryUsagePeriodClosuresPanel({
         <button
           type="button"
           style={styles.primaryButton}
-          onClick={handleSubmit}
+          data-tenant-workflow-action="operation" onClick={handleSubmit}
           disabled={!canClose || Boolean(previewResult?.preview?.blocked)}
         >
           {closing ? ui("Closing period...") : ui("Close usage period")}

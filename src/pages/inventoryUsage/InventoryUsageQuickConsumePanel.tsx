@@ -849,7 +849,7 @@ export function InventoryUsageQuickConsumePanel({
               ...styles.primaryButton,
               ...(!canSubmit ? styles.disabledButton : {})
             }}
-            onClick={handleSubmit}
+            data-tenant-workflow-action="operation" onClick={handleSubmit}
             disabled={!canSubmit}
             aria-disabled={!canSubmit}
             title={!canSubmit ? actionGuidance : ui("Record this barcode quick consume")}

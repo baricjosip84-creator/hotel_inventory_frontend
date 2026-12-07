@@ -3032,7 +3032,7 @@ export default function ShipmentsPage() {
                   <button
                     type="button"
                     style={styles.dangerButton}
-                    onClick={handleDeleteShipment}
+                    data-tenant-workflow-action="delete" onClick={handleDeleteShipment}
                     disabled={deleteShipmentMutation.isPending}
                   >
                     {deleteShipmentMutation.isPending ? ui('Deleting...') : ui('Delete Shipment')}
@@ -3498,7 +3498,7 @@ export default function ShipmentsPage() {
                       width: isMobile ? '100%' : undefined,
                       ...(!canFinalizeShipments || !canFinalizeSelectedShipment ? styles.finalizeButtonDisabled : {})
                     }}
-                    onClick={handleFinalizeShipment}
+                    data-tenant-workflow-action="receive" onClick={handleFinalizeShipment}
                     disabled={
                       finalizeShipmentMutation.isPending ||
                       selectedShipment.status === 'received' ||
@@ -3679,7 +3679,7 @@ export default function ShipmentsPage() {
                               <button
                                 type="button"
                                 style={styles.dangerButton}
-                                onClick={() => handleDeleteShipmentItem(item)}
+                                data-tenant-workflow-action="delete" onClick={() => handleDeleteShipmentItem(item)}
                                 disabled={deleteShipmentItemMutation.isPending}
                               >
                                 {deleteShipmentItemMutation.isPending ? ui('Deleting...') : ui('Remove shipment line')}
@@ -3870,7 +3870,7 @@ export default function ShipmentsPage() {
                                   ...styles.mobileReceiveButton,
                                   ...(!canSubmitReceiveLine ? styles.mobileReceiveButtonDisabled : {})
                                 }}
-                                onClick={() => handleReceiveLine(item)}
+                                data-tenant-workflow-action="receive" onClick={() => handleReceiveLine(item)}
                                 disabled={!canSubmitReceiveLine}
                                 title={receiveLineDisabledReason || ui('Receive this shipment line into stock.')}
                               >
@@ -3910,7 +3910,7 @@ export default function ShipmentsPage() {
             <button
               type="button"
               style={styles.secondaryButton}
-              onClick={handleAutoReorderShipments}
+              data-tenant-workflow-action="operation" onClick={handleAutoReorderShipments}
               disabled={autoReorderShipmentMutation.isPending}
             >
               {autoReorderShipmentMutation.isPending ? ui('Running direct reorder...') : ui('Run direct reorder')}
