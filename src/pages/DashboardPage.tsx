@@ -1,4 +1,4 @@
-import { ShipmentReference, ShipmentStatusBadge, ShipmentDeliveryDate, ShipmentQuantity } from '../components/ui/ShipmentPresentation';
+import { ShipmentReference, ShipmentStatusBadge, ShipmentDeliveryDate, ShipmentQuantity, ShipmentSupplier } from '../components/ui/ShipmentPresentation';
 import { shipmentQuantityLabel, formatShipmentTotal } from '../utils/shipmentPresentation';
 import { useMemo } from 'react';
 import type { CSSProperties } from 'react';
@@ -1279,7 +1279,7 @@ export default function DashboardPage() {
                             <ShipmentReference>{row.po_number || '-'}</ShipmentReference>
                           </Link>
                         ) : <strong><ShipmentReference>{row.po_number || '-'}</ShipmentReference></strong>}
-                        <span>{canViewSuppliers ? <Link to={`/suppliers?supplier_id=${encodeURIComponent(row.supplier_id)}`} style={styles.tableRecordLink} title={ui('Open Supplier')}>{row.supplier_name}</Link> : row.supplier_name}</span>
+                        <ShipmentSupplier>{canViewSuppliers ? <Link to={`/suppliers?supplier_id=${encodeURIComponent(row.supplier_id)}`} style={styles.tableRecordLink} title={ui('Open Supplier')}>{row.supplier_name}</Link> : row.supplier_name}</ShipmentSupplier>
                       </div>
                       <ShipmentStatusBadge status={row.status} label={enumDisplayLabel(row.status, ui)}
                         fallback={<span style={urgencyBadgeStyle(row.status)}>{enumDisplayLabel(row.status, ui)}</span>} />

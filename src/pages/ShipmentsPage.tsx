@@ -1,4 +1,4 @@
-import { ShipmentReference, ShipmentStatusBadge, ShipmentDeliveryDate, ShipmentQuantity } from '../components/ui/ShipmentPresentation';
+import { ShipmentReference, ShipmentStatusBadge, ShipmentDeliveryDate, ShipmentQuantity, ShipmentSupplier } from '../components/ui/ShipmentPresentation';
 import { shipmentQuantityLabel, formatShipmentTotal } from '../utils/shipmentPresentation';
 import { quantitySubtract, receiptBaseQuantity } from '../utils/inventoryQuantity';
 import { resolveShipmentForHandoff } from '../utils/resolveShipmentForHandoff';
@@ -2654,8 +2654,8 @@ export default function ShipmentsPage() {
 
                     <div style={styles.shipmentCardMeta}>
                       <div>
-                        <strong>{ui('Supplier:')}</strong> {shipment.supplier_name || shipment.supplier_id}
-                        {shipment.supplier_retired ? ` ${ui('(retired)')}` : ''}
+                        <ShipmentSupplier><strong>{ui('Supplier:')}</strong> {shipment.supplier_name || shipment.supplier_id}
+                        {shipment.supplier_retired ? ` ${ui('(retired)')}` : ''}</ShipmentSupplier>
                       </div>
                       <div>
                         <strong>{ui('Linked PO:')}</strong> {shipment.linked_purchase_order_number || '-'}
@@ -2957,8 +2957,8 @@ export default function ShipmentsPage() {
                   <div>
                     <strong>{ui('Supplier')}</strong>
                     <div style={{ wordBreak: 'break-word' }}>
-                      {selectedShipment.supplier_name || selectedShipment.supplier_id}
-                      {selectedShipment.supplier_retired ? ` (${ui('Retired')})` : ''}
+                      <ShipmentSupplier>{selectedShipment.supplier_name || selectedShipment.supplier_id}
+                      {selectedShipment.supplier_retired ? ` (${ui('Retired')})` : ''}</ShipmentSupplier>
                     </div>
                   </div>
                   <div>

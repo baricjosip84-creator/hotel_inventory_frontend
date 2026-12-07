@@ -43,8 +43,8 @@ export function ShipmentStatusBadge({ status, label, fallback }: {
   const { background, color, icon } = receiptStyles[status];
   return <span data-shipment-receipt-status={status} style={{ ...inlineStyle, background, color,
     borderRadius: 8, padding: '4px 8px', fontSize: 12, fontWeight: 700,
-    overflowWrap: 'normal', wordBreak: 'normal', flexShrink: 1, whiteSpace: 'normal' }}>
-    <ShipmentIcon name={icon}/><span style={{ color: 'inherit', fontSize: 'inherit', lineHeight: 'inherit', minWidth: 0, overflowWrap: 'anywhere' }}>{label}</span>
+    overflowWrap: 'normal', wordBreak: 'normal', flexShrink: 0, whiteSpace: 'nowrap' }}>
+    <ShipmentIcon name={icon}/><span style={{ color: 'inherit', fontSize: 'inherit', lineHeight: 'inherit', minWidth: 0, flexShrink: 0, whiteSpace: 'nowrap', wordBreak: 'normal', overflowWrap: 'normal' }}>{label}</span>
   </span>;
 }
 
@@ -66,5 +66,10 @@ export function ShipmentQuantity({ received, ordered }: { received: string; orde
 
 // Presentation only: inherit the host's existing link or non-link color.
 export function ShipmentReference({ children }: { children: ReactNode }) {
-  return <span data-shipment-reference="true" style={{ color: 'inherit', fontSize: 13, fontWeight: 800, overflowWrap: 'anywhere' }}>{children}</span>;
+  return <span data-shipment-reference="true" style={{ color: 'inherit', fontSize: 16, fontWeight: 800, lineHeight: 1.35, wordBreak: 'normal', overflowWrap: 'anywhere' }}>{children}</span>;
+}
+
+// Presentation only: keep the existing supplier link, label and retired marker.
+export function ShipmentSupplier({ children }: { children: ReactNode }) {
+  return <span data-shipment-supplier="true" style={{ color: 'inherit', fontSize: 14, fontWeight: 600, lineHeight: 1.35, wordBreak: 'normal', overflowWrap: 'anywhere' }}>{children}</span>;
 }
