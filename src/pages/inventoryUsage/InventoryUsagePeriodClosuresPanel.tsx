@@ -344,7 +344,7 @@ export function InventoryUsagePeriodClosuresPanel({
           style={styles.secondaryButton}
           onClick={handleExportPreviewCsv}
           disabled={!previewResult?.preview}
-        >
+         data-tenant-file-action="true">
           {ui("Export preview CSV")}
         </button>
         <button
@@ -352,7 +352,7 @@ export function InventoryUsagePeriodClosuresPanel({
           style={styles.secondaryButton}
           onClick={() => void handleExportClosuresCsv()}
           disabled={exportingClosures}
-        >
+         data-tenant-file-action="true">
           {exportingClosures ? ui("Exporting…") : ui("Export closures CSV")}
         </button>
         {currentPeriodAlreadyClosed ? (

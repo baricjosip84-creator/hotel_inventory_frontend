@@ -1902,7 +1902,7 @@ export default function InsightsPage() {
                   style={styles.secondaryButton}
                   onClick={exportSupplierTrustCsv}
                   disabled={!visibleSupplierTrustRows.length}
-                >
+                 data-tenant-file-action="true">
                   {ui("Export supplier CSV")}
                 </button>
                 <button
@@ -2053,7 +2053,7 @@ export default function InsightsPage() {
                         className="app-button app-button--secondary"
                         style={styles.secondaryButton}
                         onClick={() => exportSupplierTrustDetailCsv(selectedSupplierTrustRow)}
-                      >
+                       data-tenant-file-action="true">
                         {ui("Export detail CSV")}
                       </button>
                       <button

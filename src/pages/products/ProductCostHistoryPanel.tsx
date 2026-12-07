@@ -71,7 +71,7 @@ export function ProductCostHistoryPanel({
             style={styles.secondaryButton}
             onClick={onExportCostHistoryCsv}
             disabled={costHistory.length === 0}
-          >
+           data-tenant-file-action="true">
             {ui("Export Cost History CSV")}
           </button>
           <button
@@ -79,7 +79,7 @@ export function ProductCostHistoryPanel({
             style={styles.secondaryButton}
             onClick={onExportStandardCostHistoryCsv}
             disabled={standardCostHistory.length === 0}
-          >
+           data-tenant-file-action="true">
             {ui("Export Standard Cost CSV")}
           </button>
           <button type="button" style={styles.secondaryButton} onClick={onCloseCostHistory}>

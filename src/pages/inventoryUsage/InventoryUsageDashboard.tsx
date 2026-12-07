@@ -543,7 +543,7 @@ export function InventoryUsageDashboard({
               style={styles.primaryButton}
               onClick={onExportCsv}
               disabled={!exportRowCount || exportingCsv}
-            >
+             data-tenant-file-action="true">
               {exportingCsv ? ui("Preparing CSV...") : ui("Export filtered CSV")}
             </button>
           </div>
@@ -1070,7 +1070,7 @@ export function InventoryUsageDashboard({
                 style={styles.secondaryButton}
                 onClick={exportImpactCsv}
                 disabled={exportingImpact || !impact?.rows?.length}
-              >
+               data-tenant-file-action="true">
                 {exportingImpact ? ui("Preparing impact CSV...") : ui("Export filtered impact CSV")}
               </button>
             }
@@ -1185,7 +1185,7 @@ export function InventoryUsageDashboard({
                 style={styles.secondaryButton}
                 onClick={exportAnomaliesCsv}
                 disabled={exportingAnomalies || !anomalies?.rows?.length}
-              >
+               data-tenant-file-action="true">
                 {exportingAnomalies ? ui("Preparing anomalies CSV...") : ui("Export filtered anomalies CSV")}
               </button>
             }

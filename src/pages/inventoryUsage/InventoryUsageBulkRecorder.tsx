@@ -514,7 +514,7 @@ export function InventoryUsageBulkRecorder({
             </div>
             <div style={styles.heroActions}>
               {previewResult.lines?.length ? (
-                <button type="button" style={styles.secondaryButton} onClick={handleExportBulkReadinessCsv}>
+                <button type="button" style={styles.secondaryButton} onClick={handleExportBulkReadinessCsv} data-tenant-file-action="true">
                   {ui("Export readiness CSV")}</button>
               ) : null}
               <span style={previewResult.can_record ? styles.successPill : styles.dangerPill}>{previewResult.can_record ? ui('Ready') : ui('Blocked')}</span>
@@ -579,7 +579,7 @@ export function InventoryUsageBulkRecorder({
             </div>
             <div style={styles.heroActions}>
               {result.items?.length ? (
-                <button type="button" style={styles.secondaryButton} onClick={handleExportBulkResultCsv}>
+                <button type="button" style={styles.secondaryButton} onClick={handleExportBulkResultCsv} data-tenant-file-action="true">
                   {ui("Export result CSV")}</button>
               ) : null}
               <span style={styles.successPill}>{ui("Recorded")}</span>

@@ -765,7 +765,7 @@ export default function StockMovementsPage() {
             <label>{ui("Rows per page")}
               <select value={paging.pageSize} onChange={(event) => pushState(filters, { page: 1, pageSize: Number(event.target.value) })}><option value={25}>25</option><option value={50}>50</option><option value={100}>100</option></select>
             </label>
-            <button type="button" className="app-button app-button--secondary" onClick={exportAll} disabled={isExporting || (summaryAvailable && totalRows === 0)}>{isExporting ? ui("Preparing CSV…") : ui("Export Filtered CSV")}</button>
+            <button type="button" className="app-button app-button--secondary" onClick={exportAll} disabled={isExporting || (summaryAvailable && totalRows === 0)} data-tenant-file-action="true">{isExporting ? ui("Preparing CSV…") : ui("Export Filtered CSV")}</button>
           </div>
         </div>
 

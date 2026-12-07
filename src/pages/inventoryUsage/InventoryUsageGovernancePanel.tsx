@@ -237,7 +237,7 @@ export function InventoryUsageGovernancePanel({
               style={styles.secondaryButton}
               onClick={exportExceptionsCsv}
               disabled={exportingExceptions || !exceptionRows.length}
-            >
+             data-tenant-file-action="true">
               {exportingExceptions ? ui('Preparing exceptions CSV...') : ui('Export filtered exceptions CSV')}
             </button>
             {canScanAlerts && onScanAlerts ? (

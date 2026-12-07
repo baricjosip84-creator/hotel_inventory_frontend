@@ -29,7 +29,7 @@ export function ProductCostGovernanceHandoffPanel({
                   <h4 style={styles.sectionTitle}>{ui("Governance handoff summary")}</h4>
                   <p style={styles.panelSubtitle}>{ui("Operational ownership handoff for completed costing governance. Derived and read-only.")}</p>
                 </div>
-                <button type="button" style={styles.secondaryButton} onClick={handleExportCostGovernanceHandoffCsv} disabled={!costGovernanceHandoffSummary?.handoff_rows?.length}>
+                <button type="button" style={styles.secondaryButton} onClick={handleExportCostGovernanceHandoffCsv} disabled={!costGovernanceHandoffSummary?.handoff_rows?.length} data-tenant-file-action="true">
                   {ui("Export Handoff CSV")}
                 </button>
               </div>

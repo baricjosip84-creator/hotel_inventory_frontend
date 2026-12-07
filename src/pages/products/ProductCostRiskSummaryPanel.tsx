@@ -125,7 +125,7 @@ export function ProductCostRiskSummaryPanel({
               style={styles.secondaryButton}
               onClick={onExportCostRiskDetailsCsv}
               disabled={(costRiskDetails?.rows ?? []).length === 0}
-            >
+             data-tenant-file-action="true">
               {ui("Export Risk CSV")}
             </button>
           </div>

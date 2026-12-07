@@ -612,7 +612,7 @@ export default function TenantAuditPage() {
                 className="app-button app-button--secondary"
                 onClick={handleExport}
                 disabled={exporting || auditQuery.isFetching || filtersChanged || draftDateRangeInvalid}
-              >
+               data-tenant-file-action="true">
                 {exporting ? ui('Exporting…') : ui('Export CSV')}
               </button>
               <button

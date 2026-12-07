@@ -2275,7 +2275,7 @@ export default function ProcurementRecommendationsPage() {
               type="button"
               disabled={rows.length === 0 || exportFilteredMutation.isPending}
               onClick={() => exportFilteredMutation.mutate()}
-            >
+             data-tenant-file-action="true">
               {exportFilteredMutation.isPending ? ui("Preparing export...") : ui("Export filtered CSV")}
             </button>
             <button
@@ -2289,7 +2289,7 @@ export default function ProcurementRecommendationsPage() {
                   scope: "selected",
                 })
               }
-            >
+             data-tenant-file-action="true">
               {ui("Export selected CSV")}
             </button>
             <button
@@ -2758,7 +2758,7 @@ export default function ProcurementRecommendationsPage() {
               type="button"
               disabled={!canViewGeneratedPurchaseOrderDrafts || toNumber(poDraftReviewQuery.data?.pagination.total) === 0 || exportPoDraftReviewMutation.isPending}
               onClick={() => exportPoDraftReviewMutation.mutate()}
-            >
+             data-tenant-file-action="true">
               {exportPoDraftReviewMutation.isPending ? ui("Preparing export...") : ui("Export draft CSV")}
             </button>
             <button
@@ -3019,7 +3019,7 @@ export default function ProcurementRecommendationsPage() {
                       })
                     : undefined
                 }
-              >
+               data-tenant-file-action="true">
                 {ui("Export detail CSV")}
               </button>
               <button

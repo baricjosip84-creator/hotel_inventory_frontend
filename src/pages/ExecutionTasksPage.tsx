@@ -987,7 +987,7 @@ export default function ExecutionTasksPage() {
         }
         aside={
           <div className="execution-tasks-actions">
-            <button type="button" className="btn btn-secondary" disabled={saving || loading} onClick={() => void exportTaskAnalytics()}>{ui("Export filtered CSV")}</button>
+            <button type="button" className="btn btn-secondary" disabled={saving || loading} onClick={() => void exportTaskAnalytics()} data-tenant-file-action="true">{ui("Export filtered CSV")}</button>
             <button type="button" className="btn btn-secondary" disabled={loading || saving} onClick={() => void Promise.all([loadOptions(), loadOperationalData(true), analyticsOpen ? loadAnalytics() : Promise.resolve()])}>
               {ui(loading ? 'Refreshing…' : 'Refresh')}
             </button>
@@ -1262,7 +1262,7 @@ export default function ExecutionTasksPage() {
             <section className="execution-tasks-card">
               <div className="execution-tasks-card-header">
                 <div><h3>{ui("Advisory optimization")}</h3><p>{ui("Read-only planning signals. Generating scaffolds creates advisory evidence only; it does not apply recommendations or change tasks.")}</p></div>
-                <div className="execution-tasks-actions">{canCreateOptimization ? <button type="button" className="btn btn-secondary" disabled={saving || !optimizationDashboard} onClick={() => void generateAiRecommendationScaffolds()}>{ui("Generate planning recommendations")}</button> : null}<button type="button" className="btn btn-secondary" disabled={saving || !optimizationDashboard} onClick={() => void exportOptimizationAnalytics()}>{ui("Export optimization CSV")}</button></div>
+                <div className="execution-tasks-actions">{canCreateOptimization ? <button type="button" className="btn btn-secondary" disabled={saving || !optimizationDashboard} onClick={() => void generateAiRecommendationScaffolds()}>{ui("Generate planning recommendations")}</button> : null}<button type="button" className="btn btn-secondary" disabled={saving || !optimizationDashboard} onClick={() => void exportOptimizationAnalytics()} data-tenant-file-action="true">{ui("Export optimization CSV")}</button></div>
               </div>
               <div className="execution-tasks-summary-grid execution-tasks-summary-grid--compact">
                 <SummaryCard label={ui("Plans")} value={formatNumber(optimizationDashboard?.summary.plan_count ?? 0, locale)} />
@@ -1491,7 +1491,7 @@ function ExecutionTaskEvidence({ taskId }: { taskId: string }) {
               <span>{file.original_filename}</span>
               <button className="button button--secondary" type="button"
                 disabled={downloadingId !== null || file.can_download === false}
-                onClick={() => void download(file)}>
+                onClick={() => void download(file)} data-tenant-file-action="true">
                 {downloadingId === file.id ? ui('Downloading…') : ui('Download')}
               </button>
             </li>

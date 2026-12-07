@@ -748,7 +748,7 @@ export default function MobileExecutionPage() {
                 <div className="mobile-execution-task-actions">
                   <Link className="button button--secondary" to={`/execution-tasks?task_id=${encodeURIComponent(item.entity_id)}`}>{ui('Open task details')}</Link>
                   <button type="button" className="button button--secondary" disabled={!item.can_download || evidenceDownloadId !== null}
-                    onClick={() => void downloadRecentEvidence(item)}>{ui(evidenceDownloadId === item.id ? 'Downloading…' : 'Download')}</button>
+                    onClick={() => void downloadRecentEvidence(item)} data-tenant-file-action="true">{ui(evidenceDownloadId === item.id ? 'Downloading…' : 'Download')}</button>
                 </div>
               </div>)}
             </div> : null}

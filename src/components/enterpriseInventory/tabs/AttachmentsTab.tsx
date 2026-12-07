@@ -281,7 +281,7 @@ export function AttachmentsTab({
                     </td>
                     <td style={styles.td}>
                       <div style={styles.actions}>
-                        <button type="button" style={item.can_download && downloadingId === null ? styles.smallButton : styles.disabledButton} disabled={!item.can_download || downloadingId !== null} onClick={() => void downloadAttachment(item)}>{downloadingId === item.id ? ui('Downloading…') : item.can_download ? ui('Download') : ui('Metadata only')}</button>
+                        <button type="button" style={item.can_download && downloadingId === null ? styles.smallButton : styles.disabledButton} disabled={!item.can_download || downloadingId !== null} onClick={() => void downloadAttachment(item)} data-tenant-file-action={item.can_download ? "true" : undefined}>{downloadingId === item.id ? ui('Downloading…') : item.can_download ? ui('Download') : ui('Metadata only')}</button>
                         <button type="button" style={canWriteAttachments && !selectedRecordArchived ? styles.dangerButton : styles.disabledButton} disabled={!canWriteAttachments || selectedRecordArchived || deleteAttachmentMutation.isPending} onClick={() => { if (window.confirm(ui('Delete attachment "{filename}"?').replace('{filename}', item.original_filename))) deleteAttachmentMutation.mutate(item.id); }}>{ui('Delete')}</button>
                       </div>
                     </td>

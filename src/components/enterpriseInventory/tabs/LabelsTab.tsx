@@ -443,7 +443,7 @@ export function LabelsTab({
                               window.alert(error instanceof Error ? localizeBarcodeError(error, ui) : ui('Unable to download this label.'));
                             }
                           }}
-                        >
+                         data-tenant-file-action="true">
                           {ui('Download SVG')}
                         </button>
                         <button

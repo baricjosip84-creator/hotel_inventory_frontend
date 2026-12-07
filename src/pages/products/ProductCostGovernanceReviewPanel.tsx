@@ -92,7 +92,7 @@ export function ProductCostGovernanceReviewPanel({
                     style={styles.secondaryButton}
                     onClick={handleExportCostGovernanceReviewPackCsv}
                     disabled={!costGovernanceReviewPack?.review_export_rows?.length}
-                  >
+                   data-tenant-file-action="true">
                     {ui("Export Review Pack CSV")}
                   </button>
                 </div>
@@ -163,7 +163,7 @@ export function ProductCostGovernanceReviewPanel({
                   <h4 style={styles.sectionTitle}>{ui("Governance review pack")}</h4>
                   <div style={styles.rowSubtle}>{ui("Closure-ready bundle combining sign-off, review queue, priority products, and audit evidence. Read-only export only.")}</div>
                 </div>
-                <button type="button" style={styles.secondaryButton} onClick={handleExportCostGovernanceReviewPackCsv} disabled={!costGovernanceReviewPack?.review_export_rows?.length}>
+                <button type="button" style={styles.secondaryButton} onClick={handleExportCostGovernanceReviewPackCsv} disabled={!costGovernanceReviewPack?.review_export_rows?.length} data-tenant-file-action="true">
                   {ui("Export Review Pack CSV")}
                 </button>
               </div>
@@ -209,7 +209,7 @@ export function ProductCostGovernanceReviewPanel({
                   <h4 style={styles.sectionTitle}>{ui("Governance closure summary")}</h4>
                   <p style={styles.panelSubtitle}>{ui("Final archive-readiness layer for costing governance. Derived and read-only.")}</p>
                 </div>
-                <button type="button" style={styles.secondaryButton} onClick={handleExportCostGovernanceClosureCsv} disabled={!costGovernanceClosureSummary?.archive_rows?.length}>
+                <button type="button" style={styles.secondaryButton} onClick={handleExportCostGovernanceClosureCsv} disabled={!costGovernanceClosureSummary?.archive_rows?.length} data-tenant-file-action="true">
                   {ui("Export Closure CSV")}
                 </button>
               </div>

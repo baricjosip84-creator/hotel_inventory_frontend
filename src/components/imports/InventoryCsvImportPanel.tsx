@@ -190,7 +190,7 @@ export function InventoryCsvImportPanel({
       {!canImport ? <div style={errorBox}>{disabledReason || ui("Your current role cannot perform this import.")}</div> : null}
 
       <div style={row}>
-        <button type="button" style={button} onClick={downloadTemplate}>{ui("Download CSV Template")}</button>
+        <button type="button" style={button} onClick={downloadTemplate} data-tenant-file-action="true">{ui("Download CSV Template")}</button>
         {/* Keep the native CSV chooser and File object; replace only its inconsistent visual chrome. */}
         <input
           ref={fileInputRef}
@@ -230,7 +230,7 @@ export function InventoryCsvImportPanel({
         >
           {ui("Commit Validated Import")}
         </button>
-        {validationErrors.length ? <button type="button" style={button} onClick={downloadValidationErrors} disabled={busy}>{ui("Download Validation Errors")}</button> : null}
+        {validationErrors.length ? <button type="button" style={button} onClick={downloadValidationErrors} disabled={busy} data-tenant-file-action="true">{ui("Download Validation Errors")}</button> : null}
         {(file || batch) ? <button type="button" style={button} onClick={startOver} disabled={busy}>{ui("Start Over")}</button> : null}
       </div>
 

@@ -2666,7 +2666,7 @@ export default function InventoryRequisitionsPage() {
             <div style={styles.bulkResultList}>
               <div style={styles.lineHeader}>
                 <span style={styles.muted}>{ui("Bulk fulfillment result rows are available for governance review.")}</span>
-                <button type="button" style={styles.secondaryButton} onClick={exportBulkFulfillmentResults}>{ui("Export result CSV")}</button>
+                <button type="button" style={styles.secondaryButton} onClick={exportBulkFulfillmentResults} data-tenant-file-action="true">{ui("Export result CSV")}</button>
               </div>
               {bulkFulfillmentMutation.data.results.slice(0, 8).map((result) => (
                 <div key={result.requisition_id} style={styles.bulkResultRow}>
@@ -3545,7 +3545,7 @@ export default function InventoryRequisitionsPage() {
                   style={styles.secondaryButton}
                   onClick={() => exportQueueMutation.mutate()}
                   disabled={exportQueueMutation.isPending || Boolean(queueFilterError)}
-                >
+                 data-tenant-file-action="true">
                   {exportQueueMutation.isPending ? ui('Exporting…') : ui('Export queue CSV')}
                 </button>
               </div>
@@ -3713,7 +3713,7 @@ export default function InventoryRequisitionsPage() {
                     <span style={styles.inlineActions}>
                       {bulkReadinessQuery.isFetching && <span style={styles.muted}>{ui('Checking selected requests…')}</span>}
                       {bulkReadinessQuery.data?.results?.length ? (
-                        <button type="button" style={styles.secondaryButtonSmall} onClick={exportBulkReadinessResults}>{ui('Export readiness CSV')}</button>
+                        <button type="button" style={styles.secondaryButtonSmall} onClick={exportBulkReadinessResults} data-tenant-file-action="true">{ui('Export readiness CSV')}</button>
                       ) : null}
                     </span>
                   </div>

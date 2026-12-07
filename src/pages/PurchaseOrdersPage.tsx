@@ -2436,7 +2436,7 @@ export default function PurchaseOrdersPage() {
             description={ui("Find supplier orders, review their current state, and open one for receiving or lifecycle actions.")}
             actions={
               <div className="purchase-orders-header-actions">
-                <button type="button" className="app-button app-button--secondary" onClick={exportVisiblePurchaseOrdersCsv} disabled={!displayedPurchaseOrders.length}>{ui("Export CSV")}</button>
+                <button type="button" className="app-button app-button--secondary" onClick={exportVisiblePurchaseOrdersCsv} disabled={!displayedPurchaseOrders.length} data-tenant-file-action="true">{ui("Export CSV")}</button>
                 <button type="button" className="app-button app-button--secondary" onClick={() => printPurchaseOrderList(displayedPurchaseOrders, ui('Filtered purchase orders'))} disabled={!displayedPurchaseOrders.length}>{ui("Print list")}</button>
                 <button type="button" className="app-button app-button--secondary" onClick={() => setFilters({ ...EMPTY_FILTERS })}>{ui("Clear filters")}</button>
               </div>
@@ -2626,7 +2626,7 @@ export default function PurchaseOrdersPage() {
 
               <div className="purchase-orders-list-tools">
                 <button type="button" className="app-button app-button--secondary" onClick={copyCurrentViewLink}>{ui("Copy view link")}</button>
-                <button type="button" className="app-button app-button--secondary" onClick={exportCurrentPagePurchaseOrdersCsv} disabled={!paginatedPurchaseOrders.length}>{ui("Export current page")}</button>
+                <button type="button" className="app-button app-button--secondary" onClick={exportCurrentPagePurchaseOrdersCsv} disabled={!paginatedPurchaseOrders.length} data-tenant-file-action="true">{ui("Export current page")}</button>
                 <button type="button" className="app-button app-button--secondary" onClick={() => printPurchaseOrderList(paginatedPurchaseOrders, ui('Page {page} of {total}').replace('{page}', formatNumber(Math.min(Math.max(currentPage, 1), totalPages))).replace('{total}', formatNumber(totalPages)))} disabled={!paginatedPurchaseOrders.length}>{ui("Print current page")}</button>
               </div>
             </div>
@@ -2978,7 +2978,7 @@ export default function PurchaseOrdersPage() {
             description={selectedDetail ? ui('Reference {reference} · review order progress, receiving, and available actions.').replace('{reference}', selectedDetail.po_number) : ui('Select an order from the registry to review its details and actions.')}
             actions={selectedDetail ? (
               <div className="purchase-orders-header-actions">
-                <button type="button" className="app-button app-button--secondary" onClick={exportSelectedPurchaseOrderCsv}>{ui("Export detail")}</button>
+                <button type="button" className="app-button app-button--secondary" onClick={exportSelectedPurchaseOrderCsv} data-tenant-file-action="true">{ui("Export detail")}</button>
                 <button type="button" className="app-button app-button--secondary" onClick={printSelectedPurchaseOrderDetail}>{ui("Print detail")}</button>
               </div>
             ) : undefined}
@@ -3095,7 +3095,7 @@ export default function PurchaseOrdersPage() {
                         type="button"
                         className="app-button app-button--secondary"
                         onClick={() => void apiDownloadFile(`/shipments/${evidence.shipment_id}/supplier-email-deliveries/${evidence.id}/pdf`, evidence.pdf_filename)}
-                      >
+                       data-tenant-file-action="true">
                         {ui('Download exact sent PDF')}
                       </button>
                     </div>
@@ -3223,7 +3223,7 @@ export default function PurchaseOrdersPage() {
                   <div className="purchase-orders-audit-content">
                     <div className="purchase-orders-audit-toolbar">
                       <label className="purchase-orders-field purchase-orders-field--search"><span>{ui("Search audit history")}</span><input value={auditSearch} onChange={(event) => setAuditSearch(event.target.value)} placeholder={ui("Action, person, or date")} /></label>
-                      <button type="button" className="app-button app-button--secondary" onClick={() => void exportSelectedPurchaseOrderAuditCsv()} disabled={auditQuery.isLoading || auditExporting || auditTotalEvents === 0}>{auditExporting ? ui("Exporting…") : ui("Export audit CSV")}</button>
+                      <button type="button" className="app-button app-button--secondary" onClick={() => void exportSelectedPurchaseOrderAuditCsv()} disabled={auditQuery.isLoading || auditExporting || auditTotalEvents === 0} data-tenant-file-action="true">{auditExporting ? ui("Exporting…") : ui("Export audit CSV")}</button>
                       <button type="button" className="app-button app-button--secondary" onClick={() => void printSelectedPurchaseOrderAudit()} disabled={auditQuery.isLoading || auditPrinting || auditTotalEvents === 0}>{ui("Print audit")}</button>
                       {auditSearch ? <button type="button" className="app-button app-button--secondary" onClick={() => setAuditSearch('')}>{ui("Clear search")}</button> : null}
                     </div>

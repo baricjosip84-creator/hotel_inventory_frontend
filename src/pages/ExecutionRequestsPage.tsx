@@ -1153,7 +1153,7 @@ export default function ExecutionRequestsPage() {
             </label>
             <div style={styles.filterActions}>
               <button type="button" className="btn btn-secondary" onClick={clearFilters} disabled={saving || (!status && !requestType && !executionStatus && !search)}>{ui('Clear filters')}</button>
-              <button type="button" className="btn btn-secondary" onClick={exportFilteredRequests} disabled={saving || loading}>{ui('Export CSV')}</button>
+              <button type="button" className="btn btn-secondary" onClick={exportFilteredRequests} disabled={saving || loading} data-tenant-file-action="true">{ui('Export CSV')}</button>
             </div>
           </div>
 

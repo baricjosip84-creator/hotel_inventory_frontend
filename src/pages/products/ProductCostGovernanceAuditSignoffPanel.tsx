@@ -40,7 +40,7 @@ export function ProductCostGovernanceAuditSignoffPanel({
                   <div style={styles.rowSubtle}>{ui("Exportable read-only evidence for finance review and costing sign-off.")}</div>
                 </div>
                 <div style={styles.actionRow}>
-                  <button type="button" style={styles.secondaryButton} onClick={handleExportCostGovernanceAuditCsv} disabled={!costGovernanceAuditPack?.audit_rows?.length}>
+                  <button type="button" style={styles.secondaryButton} onClick={handleExportCostGovernanceAuditCsv} disabled={!costGovernanceAuditPack?.audit_rows?.length} data-tenant-file-action="true">
                     {ui("Export Audit CSV")}
                   </button>
                   <button type="button" style={styles.secondaryButton} onClick={handlePrintCostGovernanceAudit} disabled={!costGovernanceAuditPack}>

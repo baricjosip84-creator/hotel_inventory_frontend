@@ -43,7 +43,7 @@ export function ProductCostActionDetailsPanel({
           style={styles.secondaryButton}
           onClick={onExportCostActionDetailsCsv}
           disabled={(costActionDetails?.rows ?? []).length === 0}
-        >
+         data-tenant-file-action="true">
           {ui("Export Action CSV")}
         </button>
       </div>

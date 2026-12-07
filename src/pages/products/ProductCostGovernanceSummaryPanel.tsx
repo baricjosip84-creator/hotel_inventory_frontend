@@ -254,13 +254,13 @@ export function ProductCostGovernanceSummaryPanel({
               <h4 style={styles.sectionTitle}>{ui('Supporting evidence exports')}</h4>
               <p style={styles.panelSubtitle}>{ui('Review, closure and handoff CSV files remain available. The duplicated read-only status cards are not shown.')}</p>
               <div style={styles.actionRow}>
-                <button type="button" style={styles.secondaryButton} onClick={handleExportCostGovernanceReviewPackCsv} disabled={!costGovernanceReviewPack?.review_export_rows?.length}>
+                <button type="button" style={styles.secondaryButton} onClick={handleExportCostGovernanceReviewPackCsv} disabled={!costGovernanceReviewPack?.review_export_rows?.length} data-tenant-file-action="true">
                   {ui('Export Review Pack CSV')}
                 </button>
-                <button type="button" style={styles.secondaryButton} onClick={handleExportCostGovernanceClosureCsv} disabled={!costGovernanceClosureSummary?.archive_rows?.length}>
+                <button type="button" style={styles.secondaryButton} onClick={handleExportCostGovernanceClosureCsv} disabled={!costGovernanceClosureSummary?.archive_rows?.length} data-tenant-file-action="true">
                   {ui('Export Closure CSV')}
                 </button>
-                <button type="button" style={styles.secondaryButton} onClick={handleExportCostGovernanceHandoffCsv} disabled={!costGovernanceHandoffSummary?.handoff_rows?.length}>
+                <button type="button" style={styles.secondaryButton} onClick={handleExportCostGovernanceHandoffCsv} disabled={!costGovernanceHandoffSummary?.handoff_rows?.length} data-tenant-file-action="true">
                   {ui('Export Handoff CSV')}
                 </button>
               </div>

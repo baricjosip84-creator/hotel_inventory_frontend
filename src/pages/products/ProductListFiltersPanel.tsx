@@ -253,7 +253,7 @@ export function ProductListFiltersPanel({
             style={productsCount === 0 || productsQuery.isLoading || productsQuery.isError ? styles.disabledButton : styles.secondaryButton}
             onClick={onExportProductsCsv}
             disabled={productsCount === 0 || productsQuery.isLoading || productsQuery.isError}
-          >
+           data-tenant-file-action="true">
             {ui("Export Products CSV")}
           </button>
         </div>

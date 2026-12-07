@@ -227,7 +227,7 @@ export function SupplierCatalogImportPanel({ suppliers, canImport, canCreateProd
             {suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}
           </select>
         </label>
-        <button type="button" style={button} onClick={downloadTemplate}>{ui('Download CSV Template')}</button>
+        <button type="button" style={button} onClick={downloadTemplate} data-tenant-file-action="true">{ui('Download CSV Template')}</button>
         <EnterpriseFilePicker fileInputRef={fileInputRef} file={file} accept=".csv,text/csv" onChange={handleFile} disabled={!canImport || busy || batch?.status === 'committed'} />
         <button type="button" style={!canImport || busy || !supplierId || rows.length === 0 ? disabledButton : primaryButton} disabled={!canImport || busy || !supplierId || rows.length === 0 || batch?.status === 'committed'} onClick={validateRows}>{busy ? ui('Working…') : ui('Validate & Match')}</button>
         <button type="button" style={!canImport || busy || batch?.status !== 'validated' ? disabledButton : primaryButton} disabled={!canImport || busy || batch?.status !== 'validated'} onClick={commitRows}>{ui('Commit Reviewed Catalog')}</button>

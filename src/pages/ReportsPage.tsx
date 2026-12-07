@@ -1317,10 +1317,10 @@ export default function ReportsPage() {
       </button>
       <button type="button" className="reports-button reports-button--secondary" disabled={isExporting || disabled || isFetching} onClick={() => printReport(report)}>
         {ui("Print")}</button>
-      <button type="button" className="reports-button reports-button--secondary" disabled={isExporting || disabled} aria-busy={downloadingReport === report && downloadFormat === 'pdf'} onClick={() => downloadReport(report, 'pdf')}>
+      <button type="button" className="reports-button reports-button--secondary" disabled={isExporting || disabled} aria-busy={downloadingReport === report && downloadFormat === 'pdf'} onClick={() => downloadReport(report, 'pdf')} data-tenant-file-action="true">
         {downloadingReport === report && downloadFormat === 'pdf' ? ui("Creating PDF…") : ui("Download PDF")}
       </button>
-      <button type="button" className="reports-button reports-button--primary" disabled={isExporting || disabled} aria-busy={downloadingReport === report && downloadFormat === 'csv'} onClick={() => downloadReport(report, 'csv')}>
+      <button type="button" className="reports-button reports-button--primary" disabled={isExporting || disabled} aria-busy={downloadingReport === report && downloadFormat === 'csv'} onClick={() => downloadReport(report, 'csv')} data-tenant-file-action="true">
         {downloadingReport === report && downloadFormat === 'csv' ? ui("Exporting…") : ui("Export CSV")}
       </button>
     </>

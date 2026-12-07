@@ -1116,7 +1116,7 @@ export default function InventoryReservationsPage() {
           description={ui("Filter and review reservations, then open one for lifecycle, fulfillment, or audit work.")}
           actions={
             <div style={pageStyles.buttonRow}>
-              <button type="button" style={pageStyles.secondaryButton} disabled={isExporting} onClick={handleExportCsv}>
+              <button type="button" style={pageStyles.secondaryButton} disabled={isExporting} onClick={handleExportCsv} data-tenant-file-action="true">
                 {isExporting ? ui('Exporting…') : ui('Export filtered CSV')}
               </button>
               <button type="button" style={pageStyles.secondaryButton} onClick={() => { setFilters(defaultFilters); setOffset(0); }}>{ui("Clear filters")}</button>

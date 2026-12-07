@@ -1399,7 +1399,7 @@ export default function StockTransfersPage() {
             <button type="button" style={styles.secondaryButton} onClick={refreshTransferBoard} disabled={isRefreshingTransfers}>
               {isRefreshingTransfers ? ui("Refreshing…") : ui("Refresh transfers")}
             </button>
-            <button type="button" style={styles.secondaryButton} onClick={exportFilteredTransfersCsv} disabled={isExporting || transfersQuery.isLoading || transfersQuery.isError}>
+            <button type="button" style={styles.secondaryButton} onClick={exportFilteredTransfersCsv} disabled={isExporting || transfersQuery.isLoading || transfersQuery.isError} data-tenant-file-action="true">
               {isExporting ? ui("Preparing CSV…") : ui("Export filtered CSV")}
             </button>
             <button type="button" style={styles.secondaryButton} onClick={clearTransferFilters} disabled={!hasActiveFilters}>
@@ -1564,7 +1564,7 @@ export default function StockTransfersPage() {
                   {selectedTransfer.cancelled_at ? <div style={styles.transferMeta}>{ui("Cancelled")} {formatDateTime(selectedTransfer.cancelled_at, locale, ui)} {ui("by")} {displayTransferActor(selectedTransfer.cancelled_by_user_name, selectedTransfer.status, ui)}</div> : null}
                 </div>
                 <div style={styles.detailHeaderActions}>
-                  <button type="button" style={styles.secondaryButton} onClick={exportSelectedTransferDetailCsv} disabled={!selectedTransferAuditExportReady}>{ui("Export detail CSV")}</button>
+                  <button type="button" style={styles.secondaryButton} onClick={exportSelectedTransferDetailCsv} disabled={!selectedTransferAuditExportReady} data-tenant-file-action="true">{ui("Export detail CSV")}</button>
                   <button type="button" style={styles.secondaryButton} onClick={printSelectedTransferDetail} disabled={!selectedTransferAuditExportReady}>{ui("Print detail")}</button>
                   <span style={getStatusBadgeStyle(selectedTransfer.status)}>{ui(formatReadableText(selectedTransfer.status))}</span>
                 </div>
