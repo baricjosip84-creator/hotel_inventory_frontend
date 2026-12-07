@@ -341,3 +341,47 @@
     justify-self: start;
   }
 }
+
+/* Advanced Inventory uses the shared workspace tabs, not the legacy
+   capability-tabs strip above. Let permitted destinations wrap rather than
+   hiding them behind a horizontal scrollbar. Keep other workspaces unchanged. */
+.io-advanced-inventory-page > .io-workspace-tabs {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 7px 8px;
+}
+
+.io-advanced-inventory-page > .io-workspace-tabs .io-workspace-tabs__items {
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 6px 4px;
+  width: 100%;
+  min-width: 0;
+  overflow: visible;
+}
+
+.io-advanced-inventory-page > .io-workspace-tabs .io-workspace-tab {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+
+.io-advanced-inventory-page > .io-workspace-tabs .io-workspace-tab > svg {
+  flex-shrink: 0;
+}
+
+.io-advanced-inventory-page > .io-workspace-tabs .io-workspace-tab > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Retain the existing hint without reserving space beside the destinations.
+   The shared narrow-screen visibility rule is preserved. */
+.io-advanced-inventory-page > .io-workspace-tabs .io-workspace-tabs__hint {
+  margin-left: 0;
+  white-space: normal;
+  text-align: right;
+}
