@@ -1631,3 +1631,37 @@ main[data-route-scroll-container] .io-workspace-page [data-tenant-form-region] {
 }
 
 .io-workspace-page details[data-tenant-form-region="titled"] > summary { color: var(--tenant-form-title-ink) !important; font-weight: 700 !important; }
+
+
+/* Tenant form control dimensions — 2026-12-07, input batch 1.
+   Reuse existing reviewed form boundaries; ordinary single-line controls only.
+   Compact filters, embedded editors, table/grid inputs, scanner, native specialist
+   input types and custom widgets are deliberately untouched. Preserve validation
+   borders, disabled/read-only colors, widths, layout tracks and existing handlers.
+   Textareas keep their original height and resize policy. */
+.io-workspace-page:not(.io-scanner-page) :is([data-tenant-form-surface="true"], [data-tenant-form-region="titled"], [data-tenant-form-region="dialog"], .capability-custom-fields-entity) :is(input:not([type]), input:is([type="text"], [type="email"], [type="tel"], [type="url"], [type="password"], [type="number"], [type="date"], [type="datetime-local"], [type="time"], [type="month"], [type="week"]), select:not([multiple]):not([size])):not([role]):not([list]):not([hidden]):not(:where(table *, [role="table"] *, [role="grid"] *, [data-tenant-form-region="filter"] *, [data-tenant-form-region="embedded"] *, [contenteditable="true"] *)) {
+  box-sizing: border-box !important;
+  height: 42px !important;
+  min-height: 42px !important;
+  max-height: 42px !important;
+  font-size: 14px !important;
+  line-height: 20px !important;
+  border-radius: 9px !important;
+  padding: 8px 12px !important;
+}
+.io-workspace-page:not(.io-scanner-page) :is([data-tenant-form-surface="true"], [data-tenant-form-region="titled"], [data-tenant-form-region="dialog"], .capability-custom-fields-entity) select:not([multiple]):not([size]):not([role]):not([list]):not([hidden]):not(:where(table *, [role="table"] *, [role="grid"] *, [data-tenant-form-region="filter"] *, [data-tenant-form-region="embedded"] *, [contenteditable="true"] *)) {
+  padding-right: 36px !important;
+}
+.io-workspace-page:not(.io-scanner-page) :is([data-tenant-form-surface="true"], [data-tenant-form-region="titled"], [data-tenant-form-region="dialog"], .capability-custom-fields-entity) textarea:not([role]):not([hidden]):not(:where(table *, [role="table"] *, [role="grid"] *, [data-tenant-form-region="filter"] *, [data-tenant-form-region="embedded"] *, [contenteditable="true"] *)) {
+  box-sizing: border-box !important;
+  font-size: 14px !important;
+  border-radius: 9px !important;
+}
+.io-workspace-page:not(.io-scanner-page) :is([data-tenant-form-surface="true"], [data-tenant-form-region="titled"], [data-tenant-form-region="dialog"], .capability-custom-fields-entity) label:is(:has(> :is(input:not([type]), input:is([type="text"], [type="email"], [type="tel"], [type="url"], [type="password"], [type="number"], [type="date"], [type="datetime-local"], [type="time"], [type="month"], [type="week"]), select:not([multiple]):not([size])):not([role]):not([list]):not([hidden])), :has(+ :is(input:not([type]), input:is([type="text"], [type="email"], [type="tel"], [type="url"], [type="password"], [type="number"], [type="date"], [type="datetime-local"], [type="time"], [type="month"], [type="week"]), select:not([multiple]):not([size])):not([role]):not([list]):not([hidden])), :has(> textarea:not([role]):not([hidden])), :has(+ textarea:not([role]):not([hidden]))):not(:where(table *, [role="table"] *, [role="grid"] *, [data-tenant-form-region="filter"] *, [data-tenant-form-region="embedded"] *, [contenteditable="true"] *)) {
+  font-size: 13px !important;
+}
+.io-workspace-page:not(.io-scanner-page) :is([data-tenant-form-surface="true"], [data-tenant-form-region="titled"], [data-tenant-form-region="dialog"], .capability-custom-fields-entity) :is(input:not([type]), input:is([type="text"], [type="email"], [type="tel"], [type="url"], [type="password"], [type="number"], [type="date"], [type="datetime-local"], [type="time"], [type="month"], [type="week"]), select:not([multiple]):not([size])):not([role]):not([list]):not([hidden]):not(:where(table *, [role="table"] *, [role="grid"] *, [data-tenant-form-region="filter"] *, [data-tenant-form-region="embedded"] *, [contenteditable="true"] *)):focus-visible,
+.io-workspace-page:not(.io-scanner-page) :is([data-tenant-form-surface="true"], [data-tenant-form-region="titled"], [data-tenant-form-region="dialog"], .capability-custom-fields-entity) textarea:not([role]):not([hidden]):not(:where(table *, [role="table"] *, [role="grid"] *, [data-tenant-form-region="filter"] *, [data-tenant-form-region="embedded"] *, [contenteditable="true"] *)):focus-visible {
+  outline: 2px solid #2563eb !important;
+  outline-offset: 2px !important;
+}
