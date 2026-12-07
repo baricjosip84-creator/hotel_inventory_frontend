@@ -391,3 +391,124 @@
 .io-advanced-inventory-page > .io-workspace-tabs .io-workspace-tabs__hint {
   display: none;
 }
+
+
+/* Custom fields only: compact shared entity selector and logically ordered
+   definition controls. The generated key is informational; validation notes
+   retain their existing warning treatment. No shared form/button rules change. */
+.io-advanced-inventory-page .capability-custom-fields-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  min-width: 0;
+}
+.io-advanced-inventory-page .capability-custom-fields-toolbar > .section__title {
+  margin: 0 !important;
+}
+.io-advanced-inventory-page .capability-custom-fields-toolbar > .capability-custom-fields-entity {
+  flex: 0 1 330px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.io-advanced-inventory-page .capability-custom-fields-entity > label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.io-advanced-inventory-page .capability-custom-fields-entity > label > select {
+  flex: 1 1 170px;
+  width: auto;
+  min-width: 0;
+  margin-top: 0;
+}
+.io-advanced-inventory-page .capability-custom-field-grid {
+  /* Keep the original formGridStyle for other forms and override this grid only. */
+  grid-template-columns: minmax(0, 1fr) !important;
+  align-items: start !important;
+  container-type: inline-size;
+}
+.io-advanced-inventory-page .capability-custom-field-main-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, auto);
+  gap: 12px 20px;
+  align-items: end;
+  min-width: 0;
+}
+.io-advanced-inventory-page .capability-custom-field-main-row > label:last-child {
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+  gap: 7px;
+  overflow-wrap: anywhere;
+}
+.io-advanced-inventory-page .capability-custom-field-main-row > label:last-child > input {
+  flex-shrink: 0;
+  margin: 0;
+}
+.io-advanced-inventory-page .capability-custom-field-grid > label > .card__subtext {
+  display: block;
+  margin-top: 6px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.io-advanced-inventory-page .capability-custom-field-grid > .capability-custom-field-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-width: 0;
+  margin-top: 0;
+  border-color: #d7e3f2;
+  background: #f8fbff;
+  color: #0f2749;
+}
+.io-advanced-inventory-page .capability-custom-field-key > span {
+  flex: 1 1 240px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.io-advanced-inventory-page .capability-custom-field-key code {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.io-advanced-inventory-page .capability-custom-field-key > button {
+  margin-left: 0 !important;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.io-advanced-inventory-page .capability-custom-field-actions {
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+}
+.io-advanced-inventory-page .capability-custom-field-actions > button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@container (max-width: 540px) {
+  .io-advanced-inventory-page .capability-custom-field-main-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .io-advanced-inventory-page .capability-custom-field-main-row > label:last-child {
+    min-height: 32px;
+  }
+}
+
+.io-advanced-inventory-page.io-workspace-page.io-workspace-legacy-normalized .capability-custom-fields-toolbar > .capability-custom-fields-entity {
+  border: 0 !important;
+  box-shadow: none !important;
+  background: transparent;
+}

@@ -1213,9 +1213,10 @@ function CustomFieldsPanel({
   });
 
   return (
-    <section className="section" style={panelStyle}>
+    <section className="section capability-custom-fields" style={panelStyle}>
+      <div className="capability-custom-fields-toolbar">
       <div className="section__title">{ui("Custom fields")}</div>
-      <div className="card">
+      <div className="card capability-custom-fields-entity">
         <label>
           {ui("Entity type")}
           <select value={entityType} onChange={(event) => changeEntityType(event.target.value as EntityType)}>
@@ -1223,12 +1224,18 @@ function CustomFieldsPanel({
           </select>
         </label>
       </div>
+      </div>
       <div data-tenant-form-surface="true" data-tenant-form-extension="true" className="card">
         <h3 data-tenant-form-heading="true">{editingDefinition ? ui("Edit custom field") : ui("Create custom field")}</h3>
-        <div style={formGridStyle}>
+        <div className="capability-custom-field-grid" style={formGridStyle}>
+          <div className="capability-custom-field-main-row">
           <label>{ui("Field name")}<input value={label} onChange={(event) => setLabel(event.target.value)} placeholder={ui("Country of origin")} /></label>
-          <div className="capability-note" style={{ alignSelf: 'center' }}>
-            {ui("Internal key (generated automatically):")} <code>{effectiveFieldKey || '—'}</code>
+          <label>{ui("Type")}<select value={dataType} onChange={(event) => setDataType(event.target.value)}><option value="text">{ui("Text")}</option><option value="number">{ui("Number")}</option><option value="boolean">{ui("Yes/No")}</option><option value="date">{ui("Date")}</option><option value="select">{ui("Select list")}</option></select></label>
+          <label><input type="checkbox" checked={required} onChange={(event) => setRequired(event.target.checked)} /> {ui("Required")}</label>
+          </div>
+          {dataType === 'select' ? <label>{ui("Options")}<input value={options} onChange={(event) => setOptions(event.target.value)} placeholder={ui("Croatia, Italy, Germany")} /></label> : null}
+          <div className="capability-note capability-custom-field-key" style={{ alignSelf: 'center' }}>
+            <span>{ui("Internal key (generated automatically):")} <code>{effectiveFieldKey || '—'}</code></span>
             {!editingDefinition ? <button className="button button--secondary" type="button" style={{ marginLeft: 8 }} onClick={() => {
               if (customizeFieldKey) { setCustomizeFieldKey(false); setFieldKey(''); }
               else { setFieldKey(suggestedFieldKey); setCustomizeFieldKey(true); }
@@ -1238,10 +1245,7 @@ function CustomFieldsPanel({
             <span className="card__subtext">{ui("Advanced: letters, numbers and underscores only. Existing keys cannot be renamed.")}</span>
           </label> : null}
           {!editingDefinition && label.trim() && !fieldKeyReady ? <div className="capability-note">{ui("Enter a technical key to save this field.")}</div> : null}
-          <label>{ui("Type")}<select value={dataType} onChange={(event) => setDataType(event.target.value)}><option value="text">{ui("Text")}</option><option value="number">{ui("Number")}</option><option value="boolean">{ui("Yes/No")}</option><option value="date">{ui("Date")}</option><option value="select">{ui("Select list")}</option></select></label>
-          {dataType === 'select' ? <label>{ui("Options")}<input value={options} onChange={(event) => setOptions(event.target.value)} placeholder={ui("Croatia, Italy, Germany")} /></label> : null}
-          <label><input type="checkbox" checked={required} onChange={(event) => setRequired(event.target.checked)} /> {ui("Required")}</label>
-          <div style={{ display: 'flex', gap: 8 }}><button className="button" type="button" disabled={!canWrite || definitions.isLoading || definitions.isError || !fieldKeyReady || !label.trim() || (dataType === 'select' && !options.split(',').some((value) => value.trim())) || saveDefinition.isPending} onClick={() => saveDefinition.mutate()} data-tenant-form-action="save">{saveDefinition.isPending ? ui("Saving…") : editingDefinition ? ui("Save changes") : ui("Save field")}</button>{editingDefinition ? <button className="button button--secondary" type="button" disabled={saveDefinition.isPending} onClick={clearDefinitionForm} data-tenant-form-action="cancel">{ui("Cancel")}</button> : null}</div>
+          <div className="capability-custom-field-actions" style={{ display: 'flex', gap: 8 }}><button className="button" type="button" disabled={!canWrite || definitions.isLoading || definitions.isError || !fieldKeyReady || !label.trim() || (dataType === 'select' && !options.split(',').some((value) => value.trim())) || saveDefinition.isPending} onClick={() => saveDefinition.mutate()} data-tenant-form-action="save">{saveDefinition.isPending ? ui("Saving…") : editingDefinition ? ui("Save changes") : ui("Save field")}</button>{editingDefinition ? <button className="button button--secondary" type="button" disabled={saveDefinition.isPending} onClick={clearDefinitionForm} data-tenant-form-action="cancel">{ui("Cancel")}</button> : null}</div>
         </div>
         {dataType === 'select' && !options.split(',').some((value) => value.trim()) ? <div className="capability-note">{ui("A select-list field needs at least one option.")}</div> : null}
         {!canWrite ? <div className="card__subtext">{ui("You have read access to these fields but not permission to change this entity type.")}</div> : null}
