@@ -379,7 +379,7 @@ export default function RolePermissionEditor<Role extends string, Permission ext
                     style={operationalWorkspace ? undefined : styles.secondaryButton}
                     disabled={!activeRole.editable || saving || resetting}
                     onClick={discardUnsavedDraft}
-                  >
+                   data-tenant-form-action={operationalWorkspace ? "cancel" : undefined}>
                     {ui("Discard changes")}
                   </button>
                 ) : null}
@@ -392,7 +392,7 @@ export default function RolePermissionEditor<Role extends string, Permission ext
                   className={operationalWorkspace ? 'app-button app-button--primary' : undefined}
                   disabled={!activeRole.editable || !dirty || saving || resetting}
                   onClick={() => void onSave()}
-                >
+                 data-tenant-form-action={operationalWorkspace ? "save" : undefined}>
                   {saving ? ui("Saving…") : ui("Save role permissions")}
                 </button>
               </div>
@@ -543,7 +543,7 @@ export default function RolePermissionEditor<Role extends string, Permission ext
                   style={operationalWorkspace ? undefined : styles.secondaryButton}
                   disabled={!activeRole.editable || saving || resetting}
                   onClick={discardUnsavedDraft}
-                >
+                 data-tenant-form-action={operationalWorkspace ? "cancel" : undefined}>
                   {ui("Discard changes")}
                 </button>
               ) : null}
@@ -556,7 +556,7 @@ export default function RolePermissionEditor<Role extends string, Permission ext
                 className={operationalWorkspace ? 'app-button app-button--primary' : undefined}
                 disabled={!activeRole.editable || !dirty || saving || resetting}
                 onClick={() => void onSave()}
-              >
+               data-tenant-form-action={operationalWorkspace ? "save" : undefined}>
                 {saving ? ui("Saving…") : ui("Save role permissions")}
               </button>
             </div>

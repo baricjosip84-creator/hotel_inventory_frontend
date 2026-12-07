@@ -165,7 +165,7 @@ export function ApprovalsTab({ approvalQueue, approvalRuleForm, approvalRulesQue
         {entitySupportsScope ? <p style={styles.helper}>{ui('This rule uses department/location scope and role. Amount thresholds do not apply.')}</p> : null}
         {entityUsesAmount && !amountRangeValid ? <p style={styles.helper}>{ui('Maximum amount must be greater than or equal to minimum amount.')}</p> : null}
         {entityUsesAmount && !currencyValid ? <p style={styles.helper}>{ui('Currency must be a three-letter ISO code.')}</p> : null}
-        <button type="submit" disabled={!canSaveRule} style={{ ...(canSaveRule ? styles.primaryButton : styles.disabledButton), marginTop: 12 }}>{createApprovalRuleMutation.isPending ? ui('Saving…') : ui('Save approval rule')}</button>
+        <button type="submit" disabled={!canSaveRule} style={{ ...(canSaveRule ? styles.primaryButton : styles.disabledButton), marginTop: 12 }} data-tenant-form-action="save">{createApprovalRuleMutation.isPending ? ui('Saving…') : ui('Save approval rule')}</button>
       </form>
 
       <div style={styles.stack}>

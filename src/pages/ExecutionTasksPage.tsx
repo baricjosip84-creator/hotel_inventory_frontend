@@ -1166,7 +1166,7 @@ export default function ExecutionTasksPage() {
               <label>{ui("SLA due at")}<input type="datetime-local" value={form.sla_due_at} onChange={(event) => setForm({ ...form, sla_due_at: event.target.value })} /></label>
               <div className="execution-tasks-create-action">
                 <span>{createValidation || ui('The task is a coordination record and does not change stock by itself.')}</span>
-                <button type="button" className="btn btn-primary" disabled={saving || Boolean(createValidation)} onClick={() => void createTask()}>{ui("Create task")}</button>
+                <button type="button" className="btn btn-primary" disabled={saving || Boolean(createValidation)} onClick={() => void createTask()} data-tenant-form-action="create">{ui("Create task")}</button>
               </div>
             </div>
             <details className="execution-tasks-advanced-filters execution-tasks-create-advanced">

@@ -2693,7 +2693,7 @@ export default function ProcurementRecommendationsPage() {
                   }),
               })
             }
-          >
+           data-tenant-form-action="create">
             {ui("Create PO draft(s)")}
           </button>
           <button
@@ -4377,7 +4377,7 @@ export default function ProcurementRecommendationsPage() {
             <h2 id="procurement-confirmation-title" style={styles.modalTitle}>{confirmation.title}</h2>
             <p style={styles.modalMessage}>{confirmation.message}</p>
             <div style={styles.modalActions}>
-              <button type="button" style={styles.secondaryButton} onClick={() => setConfirmation(null)}>
+              <button type="button" style={styles.secondaryButton} onClick={() => setConfirmation(null)} data-tenant-form-action="cancel">
                 {ui("Cancel")}
               </button>
               <button

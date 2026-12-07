@@ -77,9 +77,9 @@ export function LocationsTab({
         <InputField label={ui('Name')} value={storageLocationForm.name} onChange={(value) => setStorageLocationForm((current) => ({ ...current, name: value }))} required disabled={!canWriteLocations} />
         <InputField label={ui('Temperature zone')} value={storageLocationForm.temperature_zone} onChange={(value) => setStorageLocationForm((current) => ({ ...current, temperature_zone: value }))} disabled={!canWriteLocations} />
         <div style={styles.actions}>
-          <button type="submit" disabled={saveStorageLocationMutation.isPending || !canWriteLocations} style={styles.primaryButton}>{editingStorageLocationId ? ui('Update Storage Location') : ui('Create Storage Location')}</button>
+          <button type="submit" disabled={saveStorageLocationMutation.isPending || !canWriteLocations} style={styles.primaryButton} data-tenant-form-action={editingStorageLocationId ? "save" : "create"}>{editingStorageLocationId ? ui('Update Storage Location') : ui('Create Storage Location')}</button>
           {editingStorageLocationId ? (
-            <button type="button" style={styles.secondaryButton} onClick={() => { setEditingStorageLocationId(null); setStorageLocationForm(emptyStorageLocationForm); }}>{ui('Cancel edit')}</button>
+            <button type="button" style={styles.secondaryButton} onClick={() => { setEditingStorageLocationId(null); setStorageLocationForm(emptyStorageLocationForm); }} data-tenant-form-action="cancel">{ui('Cancel edit')}</button>
           ) : null}
         </div>
       </form>

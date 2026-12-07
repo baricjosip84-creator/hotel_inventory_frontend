@@ -80,10 +80,10 @@ export function PackagesTab({
           />
           Set as default product barcode
         </label>
-        <button type="submit" disabled={createProductPackageMutation.isPending || updateProductPackageMutation.isPending || !canWritePackages} style={styles.primaryButton}>
+        <button type="submit" disabled={createProductPackageMutation.isPending || updateProductPackageMutation.isPending || !canWritePackages} style={styles.primaryButton} data-tenant-form-action={editingProductPackageId ? "save" : "create"}>
           {editingProductPackageId ? 'Update package barcode' : 'Create package barcode'}
         </button>
-        {editingProductPackageId ? <button type="button" onClick={cancelEditProductPackage} style={styles.secondaryButton}>Cancel edit</button> : null}
+        {editingProductPackageId ? <button type="button" onClick={cancelEditProductPackage} style={styles.secondaryButton} data-tenant-form-action="cancel">Cancel edit</button> : null}
       </form>
 
       <section style={styles.card}>

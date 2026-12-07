@@ -98,7 +98,7 @@ export function RequisitionsTab({
         <InputField label="Requested quantity" type="number" min="0.0001" value={requisitionForm.requested_quantity} onChange={(value) => setRequisitionForm((current) => ({ ...current, requested_quantity: value }))} required disabled={!canCreateRequisitions} />
         <label style={styles.field}><span style={styles.label}>Unit of measure</span><ProductUomSelect productId={requisitionForm.product_id} value={requisitionForm.uom_code} purpose="issue" onChange={(value) => setRequisitionForm((current) => ({ ...current, uom_code: value }))} disabled={!canCreateRequisitions} style={styles.input} ariaLabel="Requisition unit of measure" /></label>
         <InputField label="Notes" value={requisitionForm.notes} onChange={(value) => setRequisitionForm((current) => ({ ...current, notes: value }))} disabled={!canCreateRequisitions} />
-        <button type="submit" disabled={createRequisitionMutation.isPending || !canCreateRequisitions} style={createRequisitionMutation.isPending || !canCreateRequisitions ? styles.disabledButton : styles.primaryButton} title={!canCreateRequisitions ? `Requires ${TENANT_PERMISSIONS.REQUISITIONS_CREATE} permission.` : undefined}>Create requisition</button>
+        <button type="submit" disabled={createRequisitionMutation.isPending || !canCreateRequisitions} style={createRequisitionMutation.isPending || !canCreateRequisitions ? styles.disabledButton : styles.primaryButton} title={!canCreateRequisitions ? `Requires ${TENANT_PERMISSIONS.REQUISITIONS_CREATE} permission.` : undefined} data-tenant-form-action="create">Create requisition</button>
       </form>
 
       <div style={styles.card}>

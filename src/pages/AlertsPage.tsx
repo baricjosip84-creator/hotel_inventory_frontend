@@ -972,7 +972,7 @@ export default function AlertsPage() {
                 style={styles.primaryButton}
                 disabled={createAlertMutation.isPending || !manualAlertForm.type.trim() || !manualAlertForm.message.trim()}
                 type="submit"
-              >
+               data-tenant-form-action="create">
                 {createAlertMutation.isPending ? ui('Creating…') : ui('Create alert')}
               </button>
             </div>

@@ -2873,7 +2873,7 @@ export default function ShipmentsPage() {
                       ? ui('Select a supplier and delivery date first')
                       : undefined
                 }
-              >
+               data-tenant-form-action="create">
                 {createShipmentMutation.isPending ? ui('Creating...') : ui('Create Shipment')}
               </button>
               {!shipmentForm.supplier_id || !shipmentForm.delivery_date ? (
@@ -3026,7 +3026,7 @@ export default function ShipmentsPage() {
                     style={styles.secondaryButton}
                     onClick={() => setEditingShipment((current) => !current)}
                     disabled={updateShipmentMutation.isPending || deleteShipmentMutation.isPending}
-                   data-tenant-record-action={editingShipment ? undefined : "edit"}>
+                   data-tenant-record-action={editingShipment ? undefined : "edit"} data-tenant-form-action={editingShipment ? "cancel" : undefined}>
                     {editingShipment ? ui('Cancel Edit') : ui('Edit Shipment')}
                   </button>
                   <button
@@ -3133,7 +3133,7 @@ export default function ShipmentsPage() {
                       type="submit"
                       style={styles.primaryButton}
                       disabled={updateShipmentMutation.isPending}
-                    >
+                     data-tenant-form-action="save">
                       {updateShipmentMutation.isPending ? ui('Saving...') : ui('Save Shipment')}
                     </button>
                   </div>
@@ -3673,7 +3673,7 @@ export default function ShipmentsPage() {
                                 style={styles.secondaryButton}
                                 onClick={() => handleUpdateShipmentItem(item)}
                                 disabled={updateShipmentItemMutation.isPending}
-                              >
+                               data-tenant-form-action="save">
                                 {updateShipmentItemMutation.isPending ? ui('Saving...') : ui('Save ordered quantity')}
                               </button>
                               <button
@@ -3831,7 +3831,7 @@ export default function ShipmentsPage() {
                                           : ui('Required only if this line remains short')
                                         : ui('Save a shortage reason without receiving stock. Use this when the supplier delivered zero or the line will remain short.')
                                     }
-                                  >
+                                   data-tenant-form-action="save">
                                     {recordReceivingDiscrepancyMutation.isPending ? ui('Saving reason...') : ui('Save shortage reason')}
                                   </button>
                                 ) : null}
@@ -4039,7 +4039,7 @@ export default function ShipmentsPage() {
               {ui('This email and attached {documentTitle} will be sent to {recipient}.').replace('{documentTitle}', supplierEmailPreview.document.document_title).replace('{recipient}', supplierEmailRecipient || ui('the entered recipient'))}
             </div>
             <div style={styles.emailPreviewActions}>
-              <button type="button" style={styles.secondaryButton} onClick={closeSupplierEmailPreview} disabled={sendShipmentToSupplierMutation.isPending}>{ui('Cancel')}</button>
+              <button type="button" style={styles.secondaryButton} onClick={closeSupplierEmailPreview} disabled={sendShipmentToSupplierMutation.isPending} data-tenant-form-action="cancel">{ui('Cancel')}</button>
               <button type="button" style={styles.emailSupplierButton} onClick={handleConfirmSupplierEmailSend} disabled={sendShipmentToSupplierMutation.isPending || !supplierEmailRecipient.trim()}>
                 {sendShipmentToSupplierMutation.isPending ? ui('Sending...') : ui('Confirm & Send Email')}
               </button>

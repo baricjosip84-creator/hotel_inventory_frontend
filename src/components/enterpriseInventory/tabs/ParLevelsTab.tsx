@@ -224,7 +224,7 @@ export function ParLevelsTab({
             <p style={{ margin: '4px 0 0' }}>{ui('This is allowed. Do you want to continue?')}</p>
             <div style={{ ...styles.actions, marginTop: 10 }}>
               <button type="button" style={{ ...styles.secondaryButton, marginTop: 0 }} onClick={() => { setMinimumWarning(null); acknowledgedWarningSignature.current = null; }}>{ui('Go back')}</button>
-              <button type="button" style={styles.primaryButton} disabled={isSaving} onClick={saveDespiteWarning}>{ui('Save anyway')}</button>
+              <button type="button" style={styles.primaryButton} disabled={isSaving} onClick={saveDespiteWarning} data-tenant-form-action="save">{ui('Save anyway')}</button>
             </div>
           </div>
         ) : (
@@ -234,10 +234,10 @@ export function ParLevelsTab({
               disabled={isSaving || !canWriteParLevels}
               style={isSaving || !canWriteParLevels ? styles.disabledButton : styles.primaryButton}
               title={!canWriteParLevels ? ui('Requires {permission} permission.').replace('{permission}', TENANT_PERMISSIONS.PAR_LEVELS_WRITE) : undefined}
-            >
+             data-tenant-form-action="save">
               {isSaving ? ui('Saving…') : ui('Save par level')}
             </button>
-            {editing ? <button type="button" style={styles.secondaryButton} disabled={isSaving} onClick={() => { setMinimumWarning(null); acknowledgedWarningSignature.current = null; onFormChange(() => ({ ...emptyParLevelForm })); }}>{ui('Cancel edit')}</button> : null}
+            {editing ? <button type="button" style={styles.secondaryButton} disabled={isSaving} onClick={() => { setMinimumWarning(null); acknowledgedWarningSignature.current = null; onFormChange(() => ({ ...emptyParLevelForm })); }} data-tenant-form-action="cancel">{ui('Cancel edit')}</button> : null}
           </div>
         )}
       </form>
@@ -273,7 +273,7 @@ export function ParLevelsTab({
                           : !item.storage_location_id
                             ? ui('A storage location is required before creating a replenishment execution task.')
                             : undefined}
-                    >
+                     data-tenant-form-action="create">
                       {creatingExecutionTaskParLevelId === item.id ? ui('Creating task…') : ui('Create execution task')}
                     </button>
                   </div>

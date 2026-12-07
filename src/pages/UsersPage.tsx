@@ -545,7 +545,7 @@ export default function UsersPage() {
               type="button"
               className="app-button app-button--primary"
               onClick={handleStartCreate}
-            >
+             data-tenant-form-action="create">
               {ui("Create user")}
             </button>
           ) : <OperationalWorkspaceStatus value={summary.active} label={ui("active tenant users")} />
@@ -841,12 +841,12 @@ export default function UsersPage() {
             </div>
           </div>
 
-          <div className="users-form-footer">
+          <div className="users-form-footer" data-tenant-cancel-footer="true">
             <button
               type="submit"
               className="app-button app-button--primary"
               disabled={!formReady || createMutation.isPending || updateMutation.isPending}
-            >
+             data-tenant-form-action={editingUser ? "save" : "create"}>
               {editingUser
                 ? updateMutation.isPending ? ui("Saving…") : ui("Save user")
                 : createMutation.isPending ? ui("Creating…") : ui("Create user")}

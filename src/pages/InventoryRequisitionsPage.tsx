@@ -3359,7 +3359,7 @@ export default function InventoryRequisitionsPage() {
               iconPath="/inventory-requisitions"
               title={editingDraftId ? ui('Edit draft request') : ui('Create request')}
               description={ui('Build an internal demand request with department, location, priority, date, and product quantities.')}
-              actions={editingDraftId ? <button type="button" style={styles.secondaryButton} onClick={cancelDraftEditing}>{ui('Cancel edit')}</button> : undefined}
+              actions={editingDraftId ? <button type="button" style={styles.secondaryButton} onClick={cancelDraftEditing} data-tenant-form-action="cancel">{ui('Cancel edit')}</button> : undefined}
             />
           </div>
           <div style={styles.twoColumns}>
@@ -3484,7 +3484,7 @@ export default function InventoryRequisitionsPage() {
           {draftSaveThresholdGoverned && !editedDraftLineNotesMeetThresholdDepth && (
             <p style={styles.warningBox}>{ui('Each draft request line needs notes of at least')} {formatNumber(draftSaveThresholdNoteMinLength)} {ui('characters to save this')} {approvalThresholdLabel(draftSaveThresholdLevel)} {ui('request')} ({formatNumber(editedDraftLineNotesBelowMinimumCount)} {editedDraftLineNotesBelowMinimumCount === 1 ? ui('line below minimum') : ui('lines below minimum')}).</p>
           )}
-          <button style={styles.primaryButton} type="submit" disabled={saveDraftMutation.isPending || !canSaveDraft}>
+          <button style={styles.primaryButton} type="submit" disabled={saveDraftMutation.isPending || !canSaveDraft} data-tenant-form-action={editingDraftId ? "save" : "create"}>
             {saveDraftMutation.isPending ? ui('Saving…') : editingDraftId ? ui('Save draft changes') : ui('Create draft requisition')}
           </button>
         </form>
@@ -3927,7 +3927,7 @@ export default function InventoryRequisitionsPage() {
                     id: selected.id,
                     activate: capabilities.canAllocateInventoryReservations
                   })}
-                >
+                 data-tenant-form-action="create">
                   {createLinkedReservationMutation.isPending ? ui('Creating linked reservation…') : ui('Create linked reservation')}
                 </button>
                 <span style={styles.muted}>{ui('Creates the reservation from this request so source ownership and open quantities stay validated.')}</span>
@@ -4232,7 +4232,7 @@ export default function InventoryRequisitionsPage() {
                     commentMutation.isPending
                   }
                   onClick={() => commentMutation.mutate()}
-                >
+                 data-tenant-form-action="create">
                   {commentMutation.isPending ? ui('Adding…') : ui('Add note')}
                 </button>
               </div>

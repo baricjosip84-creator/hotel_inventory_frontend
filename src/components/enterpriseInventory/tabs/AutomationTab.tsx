@@ -99,7 +99,7 @@ export function AutomationTab({
             onChange={(value) => setAutomationScheduleForm((current) => ({ ...current, description: value }))}
             disabled={!canCreateSchedules}
           />
-          <button type="submit" style={styles.primaryButton} disabled={createAutomationScheduleMutation.isPending || !canCreateSchedules}>
+          <button type="submit" style={styles.primaryButton} disabled={createAutomationScheduleMutation.isPending || !canCreateSchedules} data-tenant-form-action="create">
             {createAutomationScheduleMutation.isPending ? 'Creating…' : 'Create schedule'}
           </button>
         </form>

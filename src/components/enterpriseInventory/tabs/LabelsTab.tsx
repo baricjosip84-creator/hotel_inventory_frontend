@@ -396,7 +396,7 @@ export function LabelsTab({
           {!canWriteBarcodeLabels ? <p style={styles.helper}>{ui('You have read-only access to barcode labels.')}</p> : null}
           {canWriteBarcodeLabels && !barcodeLabelForm.product_id ? <p style={styles.helper}>{ui('Select a product before creating a label.')}</p> : null}
           {preview.error ? <p style={{ ...styles.helper, color: '#b91c1c' }}>{preview.error}</p> : null}
-          <button type="submit" disabled={!canCreateLabel} style={canCreateLabel ? styles.primaryButton : styles.disabledButton}>
+          <button type="submit" disabled={!canCreateLabel} style={canCreateLabel ? styles.primaryButton : styles.disabledButton} data-tenant-form-action="create">
             {createBarcodeLabelMutation.isPending ? ui('Creating…') : ui('Create label')}
           </button>
         </form>

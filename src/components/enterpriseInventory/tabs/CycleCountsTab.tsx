@@ -89,7 +89,7 @@ export function CycleCountsTab({
           disabled={isCreatingCycleCount || !canCreateCycleCounts}
           style={isCreatingCycleCount || !canCreateCycleCounts ? styles.disabledButton : styles.primaryButton}
           title={!canCreateCycleCounts ? ui('Requires {permission} permission.').replace('{permission}', TENANT_PERMISSIONS.CYCLE_COUNTS_WRITE) : undefined}
-        >
+         data-tenant-form-action="create">
           {isCreatingCycleCount ? ui('Creating…') : ui('Create cycle count')}
         </button>
       </form>

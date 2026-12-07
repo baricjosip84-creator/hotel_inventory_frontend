@@ -707,7 +707,7 @@ export function SupplierReturnsTab() {
               <TextareaField label={ui('Return reason')} value={returnReason} onChange={setReturnReason} required disabled={!canWrite || createReturnMutation.isPending} />
               <TextareaField label={ui('Notes')} value={notes} onChange={setNotes} disabled={!canWrite || createReturnMutation.isPending} />
               <p style={styles.helper}>{ui('Estimated return value: {value}').replace('{value}', draftValuationKnown ? formatMoney(draftTotal, selectedDraftCurrency) : ui('Not available'))}</p>
-              <button type="button" disabled={!canWrite || !returnReason.trim() || draftCurrencyConflict || createReturnMutation.isPending} style={!canWrite || !returnReason.trim() || draftCurrencyConflict || createReturnMutation.isPending ? styles.disabledButton : styles.primaryButton} onClick={() => createReturnMutation.mutate()}>
+              <button type="button" disabled={!canWrite || !returnReason.trim() || draftCurrencyConflict || createReturnMutation.isPending} style={!canWrite || !returnReason.trim() || draftCurrencyConflict || createReturnMutation.isPending ? styles.disabledButton : styles.primaryButton} onClick={() => createReturnMutation.mutate()} data-tenant-form-action="create">
                 {createReturnMutation.isPending ? ui('Creating…') : ui('Create return draft')}
               </button>
             </div>
@@ -763,7 +763,7 @@ export function SupplierReturnsTab() {
                 .replace('{subtotal}', formatMoney(expectedCreditSubtotal, selectedCreditInvoice.currency))
                 .replace('{tax}', formatMoney(Number.isFinite(expectedCreditTaxNumber) ? expectedCreditTaxNumber : 0, selectedCreditInvoice.currency))
                 .replace('{total}', formatMoney(expectedCreditSubtotal + (Number.isFinite(expectedCreditTaxNumber) ? expectedCreditTaxNumber : 0), selectedCreditInvoice.currency))}</p>
-              <button type="button" style={creditDraftValid && !createCreditMutation.isPending ? styles.primaryButton : styles.disabledButton} disabled={!creditDraftValid || createCreditMutation.isPending || creditLifecycleMutation.isPending} onClick={() => createCreditMutation.mutate()}>
+              <button type="button" style={creditDraftValid && !createCreditMutation.isPending ? styles.primaryButton : styles.disabledButton} disabled={!creditDraftValid || createCreditMutation.isPending || creditLifecycleMutation.isPending} onClick={() => createCreditMutation.mutate()} data-tenant-form-action="create">
                 {createCreditMutation.isPending ? ui('Creating…') : ui('Create expected supplier credit')}
               </button>
             </div>

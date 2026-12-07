@@ -210,8 +210,8 @@ export function InvoicesTab({ createSupplierInvoiceMutation, updateSupplierInvoi
         {!invoiceProductsUnique ? <p style={styles.helper}>{ui('Use one line per product; combine repeated products so matching remains unambiguous.')}</p> : null}
         {!invoiceLinesValid && invoiceProductsUnique ? <p style={styles.helper}>{ui('Each line needs a product, quantity greater than zero, and a non-negative unit cost.')}</p> : null}
         <div style={{ ...styles.actions, marginTop: 12 }}>
-          <button type="submit" disabled={!canSaveInvoice} style={canSaveInvoice ? styles.primaryButton : styles.disabledButton}>{invoiceBusy ? ui('Saving…') : editingInvoiceId ? ui('Save draft changes') : ui('Create draft')}</button>
-          {editingInvoiceId ? <button type="button" style={styles.secondaryButton} disabled={invoiceBusy} onClick={cancelEdit}>{ui('Cancel edit')}</button> : null}
+          <button type="submit" disabled={!canSaveInvoice} style={canSaveInvoice ? styles.primaryButton : styles.disabledButton} data-tenant-form-action={editingInvoiceId ? "save" : "create"}>{invoiceBusy ? ui('Saving…') : editingInvoiceId ? ui('Save draft changes') : ui('Create draft')}</button>
+          {editingInvoiceId ? <button type="button" style={styles.secondaryButton} disabled={invoiceBusy} onClick={cancelEdit} data-tenant-form-action="cancel">{ui('Cancel edit')}</button> : null}
         </div>
       </form>
 

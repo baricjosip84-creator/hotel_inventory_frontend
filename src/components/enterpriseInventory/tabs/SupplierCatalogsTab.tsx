@@ -137,8 +137,8 @@ export function SupplierCatalogsTab({ createSupplierCatalogMutation, deactivateS
         <p style={{ ...styles.helper, marginBottom: 12 }}>{ui('Only one active supplier catalog item can be preferred for a product. Saving a new preferred supplier automatically demotes the previous preferred item.')}</p>
         {!canWrite ? <p style={styles.helper}>{ui('Requires {permission} permission.').replace('{permission}', TENANT_PERMISSIONS.SUPPLIER_CATALOG_WRITE)}</p> : null}
         <div style={styles.actions}>
-          <button type="submit" disabled={!canSave} style={canSave ? styles.primaryButton : styles.disabledButton}>{createSupplierCatalogMutation.isPending ? ui('Saving…') : ui('Save supplier catalog item')}</button>
-          {editing ? <button type="button" style={styles.secondaryButton} disabled={createSupplierCatalogMutation.isPending} onClick={() => setSupplierCatalogForm({ ...emptySupplierCatalogForm })}>{ui('Cancel edit')}</button> : null}
+          <button type="submit" disabled={!canSave} style={canSave ? styles.primaryButton : styles.disabledButton} data-tenant-form-action="save">{createSupplierCatalogMutation.isPending ? ui('Saving…') : ui('Save supplier catalog item')}</button>
+          {editing ? <button type="button" style={styles.secondaryButton} disabled={createSupplierCatalogMutation.isPending} onClick={() => setSupplierCatalogForm({ ...emptySupplierCatalogForm })} data-tenant-form-action="cancel">{ui('Cancel edit')}</button> : null}
         </div>
       </form>
 

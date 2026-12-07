@@ -90,9 +90,9 @@ export function SuppliersTab({
           <InputField label="Email" value={supplierForm.email} type="email" onChange={(value) => setSupplierForm((current) => ({ ...current, email: value }))} disabled={!canWriteSuppliers} />
           <InputField label="Contact info" value={supplierForm.contact_info} onChange={(value) => setSupplierForm((current) => ({ ...current, contact_info: value }))} disabled={!canWriteSuppliers} />
           <div style={styles.actions}>
-            <button type="submit" style={styles.primaryButton} disabled={saveSupplierMutation.isPending || !canWriteSuppliers}>{editingSupplierId ? 'Save supplier' : 'Create supplier'}</button>
+            <button type="submit" style={styles.primaryButton} disabled={saveSupplierMutation.isPending || !canWriteSuppliers} data-tenant-form-action={editingSupplierId ? "save" : "create"}>{editingSupplierId ? 'Save supplier' : 'Create supplier'}</button>
             {editingSupplierId ? (
-              <button type="button" style={styles.secondaryButton} onClick={() => { setEditingSupplierId(null); setSupplierForm(emptySupplierForm); }}>Cancel edit</button>
+              <button type="button" style={styles.secondaryButton} onClick={() => { setEditingSupplierId(null); setSupplierForm(emptySupplierForm); }} data-tenant-form-action="cancel">Cancel edit</button>
             ) : null}
           </div>
         </form>

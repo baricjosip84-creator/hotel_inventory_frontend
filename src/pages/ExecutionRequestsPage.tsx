@@ -960,7 +960,7 @@ export default function ExecutionRequestsPage() {
                   <strong>{ui('New recommendation')}</strong>
                   <div style={styles.meta}>{recommendationCandidate.recommendation.product_name}</div>
                 </div>
-                <button type="button" className="btn btn-primary" onClick={createRecommendationRequest} disabled={saving}>
+                <button type="button" className="btn btn-primary" onClick={createRecommendationRequest} disabled={saving} data-tenant-form-action="create">
                   {saving ? ui('Creating…') : ui('Create minimum-stock request')}
                 </button>
               </div>
@@ -1097,7 +1097,7 @@ export default function ExecutionRequestsPage() {
                     : ui('The current product value is stored with the request so execution can detect an outdated approval.')}
                 </span>
               </div>
-              <button type="button" className="btn btn-primary" onClick={createControlledProductRequest} disabled={saving || !createProductId || createValue === ''}>
+              <button type="button" className="btn btn-primary" onClick={createControlledProductRequest} disabled={saving || !createProductId || createValue === ''} data-tenant-form-action="create">
                 {saving ? ui('Working…') : ui('Create draft request')}
               </button>
             </div>

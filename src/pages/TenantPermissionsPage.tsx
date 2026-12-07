@@ -411,7 +411,7 @@ export default function TenantPermissionsPage() {
           {ui("Custom roles cannot use the protected Admin, Manager, or Staff names and cannot receive tenant deletion, user administration, or role-permission administration rights. Required Read permissions are added automatically when an operational action depends on them.")}
         </div>
         <div className="tenant-permissions-panel-actions">
-          <button type="submit" className="app-button app-button--primary" disabled={creating || !createNameValid}>
+          <button type="submit" className="app-button app-button--primary" disabled={creating || !createNameValid} data-tenant-form-action="create">
             {creating ? ui("Creating…") : ui("Create custom role")}
           </button>
         </div>
@@ -450,7 +450,7 @@ export default function TenantPermissionsPage() {
               className="app-button app-button--secondary"
               disabled={managing || !metadataNameValid || !metadataDirty}
               onClick={() => void updateMetadata()}
-            >
+             data-tenant-form-action="save">
               {ui("Save details")}
             </button>
             <button type="button" className="app-button app-button--secondary" disabled={managing} onClick={() => void duplicateCustomRole()}>

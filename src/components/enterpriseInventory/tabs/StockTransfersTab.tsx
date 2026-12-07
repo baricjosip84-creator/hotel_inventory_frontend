@@ -343,7 +343,7 @@ export function StockTransfersTab({
         {selectedSourceProduct ? <p style={styles.helper}>{ui("Available at source:")} {selectedSourceProduct.available_quantity === null || selectedSourceProduct.available_quantity === undefined ? ui('Unavailable') : formatQuantity(selectedSourceProduct.available_quantity, selectedSourceProduct.unit)}</p> : null}
         {transferValidationMessage ? <p style={styles.muted}>{transferValidationMessage}</p> : null}
         <InputField disabled={!canCreateTransfers || createStockTransferMutation.isPending} label={ui("Notes")} value={stockTransferForm.notes} onChange={(value) => setStockTransferForm((current) => ({ ...current, notes: value }))} />
-        <button type="submit" disabled={createStockTransferMutation.isPending || !canCreateTransferDraft} style={createStockTransferMutation.isPending || !canCreateTransferDraft ? styles.disabledButton : styles.primaryButton}>{ui("Create transfer draft")}</button>
+        <button type="submit" disabled={createStockTransferMutation.isPending || !canCreateTransferDraft} style={createStockTransferMutation.isPending || !canCreateTransferDraft ? styles.disabledButton : styles.primaryButton} data-tenant-form-action="create">{ui("Create transfer draft")}</button>
       </form>
 
       <div style={styles.card}>

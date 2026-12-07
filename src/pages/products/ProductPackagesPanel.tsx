@@ -143,7 +143,7 @@ export function ProductPackagesPanel({
             type="submit"
             style={fieldsDisabled ? styles.disabledButton : styles.primaryButton}
             disabled={fieldsDisabled}
-          >
+           data-tenant-form-action={editingPackage ? "save" : "create"}>
             {isPackageSubmitting
               ? editingPackage
                 ? ui('Updating...')
@@ -154,7 +154,7 @@ export function ProductPackagesPanel({
           </button>
 
           {editingPackage ? (
-            <button type="button" style={styles.secondaryButton} onClick={onCancelPackageEdit}>
+            <button type="button" style={styles.secondaryButton} onClick={onCancelPackageEdit} data-tenant-form-action="cancel">
               {ui("Cancel")}
             </button>
           ) : null}

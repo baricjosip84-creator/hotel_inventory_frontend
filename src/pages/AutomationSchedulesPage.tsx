@@ -1027,7 +1027,7 @@ export default function AutomationSchedulesPage() {
                       <div className="automation-schedules-row-actions">
                         <button type="button" onClick={() => void loadScheduleDetail(schedule)}>{ui('View')}</button>
                         <button type="button" disabled={saving || schedule.status === 'disabled'} onClick={() => void dryRunSchedule(schedule)}>{ui('Preview')}</button>
-                        {canCreateAutomationSchedules && canCreateExecutionRequests ? <button type="button" disabled={saving || schedule.status === 'disabled' || !manualRequestCreationAllowed} title={!manualRequestCreationAllowed ? manualRequestCreationBlockedMessage : undefined} onClick={() => requestManualRunConfirmation(schedule)}>{ui('Create request')}</button> : null}
+                        {canCreateAutomationSchedules && canCreateExecutionRequests ? <button type="button" disabled={saving || schedule.status === 'disabled' || !manualRequestCreationAllowed} title={!manualRequestCreationAllowed ? manualRequestCreationBlockedMessage : undefined} onClick={() => requestManualRunConfirmation(schedule)} data-tenant-form-action="create">{ui('Create request')}</button> : null}
                         {(schedule.status === 'draft' || schedule.status === 'paused') && canResumeAutomationSchedules ? <button type="button" disabled={saving} onClick={() => setConfirmation({ kind: 'activate', schedule })}>{ui('Activate')}</button> : null}
                         {(schedule.status === 'draft' || schedule.status === 'active') && canPauseAutomationSchedules ? <button type="button" disabled={saving} onClick={() => void pauseSchedule(schedule)}>{ui('Pause')}</button> : null}
                         {schedule.status !== 'disabled' && canDisableAutomationSchedules ? <button type="button" className="automation-schedules-danger-link" disabled={saving} onClick={() => { setConfirmation({ kind: 'disable', schedule }); setConfirmationText(''); }}>{ui('Disable')}</button> : null}
@@ -1061,7 +1061,7 @@ export default function AutomationSchedulesPage() {
               {selectedTypeDefinition ? <p className="automation-schedules-type-help"><strong>{selectedTypeDefinition.label}:</strong> {selectedTypeDefinition.description}</p> : null}
               <div className="automation-schedules-create-footer">
                 <span>{ui('A schedule may prepare a reviewable request. It cannot approve, execute, or change stock.')}</span>
-                <button type="button" className="btn btn-primary" disabled={saving || form.name.trim().length < 3} onClick={() => void createSchedule()}>{saving ? ui('Creating…') : ui('Create draft schedule')}</button>
+                <button type="button" className="btn btn-primary" disabled={saving || form.name.trim().length < 3} onClick={() => void createSchedule()} data-tenant-form-action="create">{saving ? ui('Creating…') : ui('Create draft schedule')}</button>
               </div>
             </>
           ) : <div className="automation-schedules-readonly">{ui('You can view schedules, but your role cannot create them.')}</div>}
@@ -1079,7 +1079,7 @@ export default function AutomationSchedulesPage() {
 
           <div className="automation-schedules-detail-actions" aria-label={ui('Selected schedule actions')}>
             <button type="button" className="btn btn-secondary" disabled={saving || selected.status === 'disabled'} onClick={() => void dryRunSchedule(selected)}>{ui('Preview')}</button>
-            {canCreateAutomationSchedules && canCreateExecutionRequests ? <button type="button" className="btn btn-secondary" disabled={saving || selected.status === 'disabled' || !manualRequestCreationAllowed} title={!manualRequestCreationAllowed ? manualRequestCreationBlockedMessage : undefined} onClick={() => requestManualRunConfirmation(selected)}>{ui('Create request')}</button> : null}
+            {canCreateAutomationSchedules && canCreateExecutionRequests ? <button type="button" className="btn btn-secondary" disabled={saving || selected.status === 'disabled' || !manualRequestCreationAllowed} title={!manualRequestCreationAllowed ? manualRequestCreationBlockedMessage : undefined} onClick={() => requestManualRunConfirmation(selected)} data-tenant-form-action="create">{ui('Create request')}</button> : null}
             {(selected.status === 'draft' || selected.status === 'paused') && canResumeAutomationSchedules ? <button type="button" className="btn btn-primary" disabled={saving} onClick={() => setConfirmation({ kind: 'activate', schedule: selected })}>{ui('Activate')}</button> : null}
             {(selected.status === 'draft' || selected.status === 'active') && canPauseAutomationSchedules ? <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => void pauseSchedule(selected)}>{ui('Pause')}</button> : null}
             {selected.status !== 'disabled' && canDisableAutomationSchedules ? <button type="button" className="btn btn-danger" disabled={saving} onClick={() => { setConfirmation({ kind: 'disable', schedule: selected }); setConfirmationText(''); }}>{ui('Disable')}</button> : null}
@@ -1115,7 +1115,7 @@ export default function AutomationSchedulesPage() {
                 <div><h4>{ui('Edit schedule')}</h4><p>{ui('Changing calendar settings recalculates the next future occurrence.')}</p></div>
                 {!editForm ? <button type="button" className="btn btn-secondary" onClick={() => { setEditForm(scheduleToForm(selected)); scrollToFormSection('automation-schedule-edit-form'); }} data-tenant-record-action="edit">{ui('Edit')}</button> : null}
               </div>
-              {editForm ? <>{formFields(editForm, setEditForm, 'automation-edit')}<div className="automation-schedules-actions"><button type="button" className="btn btn-primary" disabled={saving} onClick={() => void updateSchedule(selected)}>{saving ? ui('Saving…') : ui('Save changes')}</button><button type="button" className="btn btn-secondary" disabled={saving} onClick={() => setEditForm(scheduleToForm(selected))}>{ui('Reset')}</button></div></> : null}
+              {editForm ? <>{formFields(editForm, setEditForm, 'automation-edit')}<div className="automation-schedules-actions"><button type="button" className="btn btn-primary" disabled={saving} onClick={() => void updateSchedule(selected)} data-tenant-form-action="save">{saving ? ui('Saving…') : ui('Save changes')}</button><button type="button" className="btn btn-secondary" disabled={saving} onClick={() => setEditForm(scheduleToForm(selected))}>{ui('Reset')}</button></div></> : null}
             </div>
           ) : null}
 
@@ -1310,7 +1310,7 @@ export default function AutomationSchedulesPage() {
               </label>
             ) : null}
             <div className="automation-schedules-modal-actions">
-              <button type="button" className="automation-schedules-button automation-schedules-button--secondary" disabled={saving} onClick={() => { setConfirmation(null); setConfirmationText(''); }}>{ui('Cancel')}</button>
+              <button type="button" className="automation-schedules-button automation-schedules-button--secondary" disabled={saving} onClick={() => { setConfirmation(null); setConfirmationText(''); }} data-tenant-form-action="cancel">{ui('Cancel')}</button>
               <button
                 type="button"
                 className={`automation-schedules-button ${confirmation.kind === 'disable' ? 'automation-schedules-button--danger' : 'automation-schedules-button--primary'}`}

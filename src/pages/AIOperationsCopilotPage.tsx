@@ -1593,7 +1593,7 @@ export default function AIOperationsCopilotPage() {
                       style={styles.inlineButton}
                       disabled={feedbackMutation.isPending || (feedbackRating === 'not_useful' && feedbackComment.trim().length < 3)}
                       onClick={() => feedbackMutation.mutate({ runId: selectedRun.id, rating: feedbackRating, comment: feedbackComment.trim() || undefined })}
-                    >
+                     data-tenant-form-action="save">
                       {feedbackMutation.isPending ? ui('Saving feedback…') : selectedRun.user_feedback ? ui('Update feedback') : ui('Save feedback')}
                     </button>
                   ) : null}

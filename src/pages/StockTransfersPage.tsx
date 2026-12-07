@@ -1433,13 +1433,13 @@ button[data-tenant-record-action="print"][aria-disabled="true"] {
           </div>
 
           <div style={styles.actionsRow}>
-            <button type="submit" style={styles.primaryButton} disabled={!canWriteTransferForm || submitPending || transferOptionsQuery.isLoading || transferOptionsQuery.isError || sourceOptionsQuery.isLoading || sourceOptionsQuery.isError}>
+            <button type="submit" style={styles.primaryButton} disabled={!canWriteTransferForm || submitPending || transferOptionsQuery.isLoading || transferOptionsQuery.isError || sourceOptionsQuery.isLoading || sourceOptionsQuery.isError} data-tenant-form-action={editingTransferId ? "save" : "create"}>
               {editingTransferId
                 ? (updateMutation.isPending ? ui("Saving…") : ui("Save draft changes"))
                 : (createMutation.isPending ? ui("Creating…") : ui("Create transfer draft"))}
             </button>
             {editingTransferId ? (
-              <button type="button" style={styles.secondaryButton} onClick={cancelEditing} disabled={updateMutation.isPending}>
+              <button type="button" style={styles.secondaryButton} onClick={cancelEditing} disabled={updateMutation.isPending} data-tenant-form-action="cancel">
                 {ui("Cancel editing")}
               </button>
             ) : null}

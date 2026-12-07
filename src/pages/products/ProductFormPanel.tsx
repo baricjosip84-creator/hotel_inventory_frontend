@@ -215,7 +215,7 @@ export function ProductFormPanel({
             type="submit"
             style={submitDisabled ? styles.disabledButton : styles.primaryButton}
             disabled={submitDisabled}
-          >
+           data-tenant-form-action={editingProduct ? "save" : "create"}>
             {isSubmitting
               ? editingProduct
                 ? ui('Updating...')
@@ -226,7 +226,7 @@ export function ProductFormPanel({
           </button>
 
           {editingProduct ? (
-            <button type="button" style={styles.secondaryButton} onClick={onCancelEdit} disabled={isSubmitting}>
+            <button type="button" style={styles.secondaryButton} onClick={onCancelEdit} disabled={isSubmitting} data-tenant-form-action="cancel">
               {ui("Cancel")}
             </button>
           ) : null}

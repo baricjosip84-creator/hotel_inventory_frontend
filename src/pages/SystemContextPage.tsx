@@ -534,7 +534,7 @@ export default function SystemContextPage() {
                     type="button"
                     onClick={createSystemContextReviewRequest}
                     disabled={creatingReviewRequest || !canCreateExecutionRequests || data.recommendations.length === 0}
-                  >
+                   data-tenant-form-action="create">
                     <TenantNavIcon path="/execution-requests" size={16} />
                     {creatingReviewRequest ? ui('Creating…') : ui('Create review request')}
                   </button>
@@ -632,10 +632,10 @@ export default function SystemContextPage() {
                 <div className="system-context-panel-heading-row">
                   <PanelHeading iconPath="/probabilistic-forecasting" title={ui('Planning history')} subtitle={ui('Optional read-only history for comparing how operational context changes over time. This is useful for managers and administrators, but it is not required for everyday stock work.')} />
                   <div className="system-context-button-row">
-                    <button className="button button--secondary" type="button" onClick={captureHistoricalSnapshot} disabled={capturingSnapshot || !canGovernDecisionIntelligence}>
+                    <button className="button button--secondary" type="button" onClick={captureHistoricalSnapshot} disabled={capturingSnapshot || !canGovernDecisionIntelligence} data-tenant-form-action="save">
                       {capturingSnapshot ? ui('Saving…') : ui('Save context snapshot')}
                     </button>
-                    <button className="button button--secondary" type="button" onClick={captureForecastScenarioSet} disabled={capturingScenarioSet || !canGovernDecisionIntelligence}>
+                    <button className="button button--secondary" type="button" onClick={captureForecastScenarioSet} disabled={capturingScenarioSet || !canGovernDecisionIntelligence} data-tenant-form-action="save">
                       {capturingScenarioSet ? ui('Saving…') : ui('Save scenario set')}
                     </button>
                   </div>

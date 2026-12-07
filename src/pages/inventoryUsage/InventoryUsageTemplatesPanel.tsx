@@ -311,11 +311,11 @@ export function InventoryUsageTemplatesPanel({
           <div style={styles.bulkFooter}>
             <button type="button" style={styles.secondaryButton} onClick={addLine}>{ui('Add template line')}</button>
             {editingTemplateId ? (
-              <button type="button" style={styles.secondaryButton} onClick={resetForm} disabled={saving}>
+              <button type="button" style={styles.secondaryButton} onClick={resetForm} disabled={saving} data-tenant-form-action="cancel">
                 {ui('Cancel edit')}
               </button>
             ) : null}
-            <button type="button" style={styles.primaryButton} onClick={handleCreate} disabled={saving || !name.trim() || validLineCount === 0}>
+            <button type="button" style={styles.primaryButton} onClick={handleCreate} disabled={saving || !name.trim() || validLineCount === 0} data-tenant-form-action="save">
               {saving
                 ? ui('Saving template...')
                 : editingTemplateId

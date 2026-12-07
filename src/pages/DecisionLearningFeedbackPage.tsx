@@ -2316,7 +2316,7 @@ function FeedbackActionPlan({ plan, canCreateFollowUp, creatingFollowUp, onCreat
                   <td>{ui(learningOwnerLabel(action.recommended_owner, ui, locale))}</td>
                   <td>{ui(formatLabel(action.execution_mode))}</td>
                   <td>{learningActionRationale(action, ui)}</td>
-                  {canCreateFollowUp ? <td><button className="button button--secondary" type="button" disabled={creatingFollowUp} onClick={() => onCreateFollowUp(action)}>{ui('Create draft')}</button></td> : null}
+                  {canCreateFollowUp ? <td><button className="button button--secondary" type="button" disabled={creatingFollowUp} onClick={() => onCreateFollowUp(action)} data-tenant-form-action="create">{ui('Create draft')}</button></td> : null}
                 </tr>
               ))}
             </tbody>
@@ -4387,7 +4387,7 @@ function FeedbackReviewBoard({
                 <td>{canGovern ? <input className="input" type="datetime-local" value={dueValue} onChange={(event) => setDueDrafts((current) => ({ ...current, [key]: event.target.value }))} /> : (item.review_due_at ? formatLocalizedDateTime(String(item.review_due_at), locale) : '—')}</td>
                 <td><div>{reason ? ui(String(reason)) : '—'}</div>{item.escalation_reason ? <small className="card__subtext">{ui('Escalated:')} {item.escalation_reason}</small> : null}</td>
                 {canGovern ? <td><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  <button className="button button--secondary" type="button" disabled={reviewing} onClick={() => onAssign(item, ownerValue || null, dueValue ? toIsoDateTime(dueValue) || null : null)}>{ui('Save owner / due')}</button>
+                  <button className="button button--secondary" type="button" disabled={reviewing} onClick={() => onAssign(item, ownerValue || null, dueValue ? toIsoDateTime(dueValue) || null : null)} data-tenant-form-action="save">{ui('Save owner / due')}</button>
                   <button className="button button--secondary" type="button" disabled={reviewing} onClick={() => { const reasonText = window.prompt(ui('Why should this review be escalated?'), '')?.trim() || ''; if (reasonText.length >= 3) onEscalate(item, reasonText); }}>{ui('Escalate')}</button>
                   {targets.map((target) => <button key={target.status} className="button button--secondary" type="button" disabled={reviewing || !item.evidence_key || !item.evidence_type || (independentReviewBlocked && !canOverrideIndependentReview)} onClick={() => onReview(item, target.status)}>{ui(target.label)}</button>)}
                 </div></td> : null}
@@ -5192,7 +5192,7 @@ function EvidenceDetailCard({ detail, canCreateFollowUp, canViewDiagnostics, cre
           </div>
         </details>
       ) : null}
-      {canCreateFollowUp ? <div style={{ marginTop: 12 }}><button className="button" type="button" disabled={creatingFollowUp} onClick={onCreateFollowUp}>{creatingFollowUp ? ui('Creating draft…') : ui('Create follow-up Execution Request draft')}</button><p className="card__subtext">{ui('Creates a draft follow-up only. It does not execute a recommendation or change inventory.')}</p></div> : null}
+      {canCreateFollowUp ? <div style={{ marginTop: 12 }}><button className="button" type="button" disabled={creatingFollowUp} onClick={onCreateFollowUp} data-tenant-form-action="create">{creatingFollowUp ? ui('Creating draft…') : ui('Create follow-up Execution Request draft')}</button><p className="card__subtext">{ui('Creates a draft follow-up only. It does not execute a recommendation or change inventory.')}</p></div> : null}
     </section>
   );
 }
@@ -6447,11 +6447,11 @@ export default function DecisionLearningFeedbackPage() {
         </div>
 
         <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginTop: 16, flexWrap: 'wrap' }}>
-          <button className="button" type="button" disabled={mutation.isPending || Boolean(feedbackValidationError)} onClick={submitFeedback}>
+          <button className="button" type="button" disabled={mutation.isPending || Boolean(feedbackValidationError)} onClick={submitFeedback} data-tenant-form-action="save">
             <TenantNavIcon path="/decision-learning-feedback" size={16} />
             {mutation.isPending ? ui('Saving…') : form.recordKey ? ui('Save feedback changes') : ui('Save feedback')}
           </button>
-          {form.recordKey ? <button className="button button--secondary" type="button" disabled={mutation.isPending} onClick={cancelEvidenceEditing}>{ui('Cancel editing')}</button> : null}
+          {form.recordKey ? <button className="button button--secondary" type="button" disabled={mutation.isPending} onClick={cancelEvidenceEditing} data-tenant-form-action="cancel">{ui('Cancel editing')}</button> : null}
           {!mutation.isPending && !message && feedbackValidationError ? <span className="card__subtext learning-feedback-save-hint">{feedbackValidationError}</span> : null}
           {message ? <span className="card__subtext" role="status">{message}</span> : null}
         </div>

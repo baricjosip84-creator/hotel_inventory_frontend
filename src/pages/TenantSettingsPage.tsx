@@ -923,7 +923,7 @@ export default function TenantSettingsPage() {
                 type="submit"
                 className="app-button app-button--primary"
                 disabled={!canUpdateTenants || isWriteLocked || isSaving || !isDirty || !formValid}
-              >
+               data-tenant-form-action="save">
                 {isSaving ? ui('Saving…') : ui('Save tenant settings')}
               </button>
             </div>

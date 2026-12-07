@@ -2501,7 +2501,7 @@ button[data-tenant-record-action="print"][aria-disabled="true"] {
             if (createdDraftId && !editingId) resetForm();
             navigateWorkspaceSection('create', createRef.current);
           }}
-          >
+           data-tenant-form-action="create">
             {ui("Create purchase order")}
           </button>
         }
@@ -3135,15 +3135,15 @@ button[data-tenant-record-action="print"][aria-disabled="true"] {
                 <span>{ui('PO draft created')}</span>
                 <div>
                   <button type="button" className="app-button app-button--secondary" onClick={() => navigateWorkspaceSection('detail', detailRef.current)}>{ui('Order detail')}</button>
-                  <button type="button" className="app-button app-button--primary" onClick={resetForm}>{ui('Create order')}</button>
+                  <button type="button" className="app-button app-button--primary" onClick={resetForm} data-tenant-form-action="create">{ui('Create order')}</button>
                 </div>
               </>
             ) : (
               <>
                 <span>{ui("Draft purchase orders do not change stock. Stock is received later through linked shipments.")}</span>
                 <div>
-                  {editingId ? <button type="button" className="app-button app-button--secondary" onClick={resetForm}>{ui("Cancel edit")}</button> : null}
-                  <button type="submit" className="app-button app-button--primary" disabled={createMutation.isPending || updateMutation.isPending || (!editingId && !capabilities.canCreatePurchaseOrders) || Boolean(editingId && !capabilities.canUpdatePurchaseOrders)}>
+                  {editingId ? <button type="button" className="app-button app-button--secondary" onClick={resetForm} data-tenant-form-action="cancel">{ui("Cancel edit")}</button> : null}
+                  <button type="submit" className="app-button app-button--primary" disabled={createMutation.isPending || updateMutation.isPending || (!editingId && !capabilities.canCreatePurchaseOrders) || Boolean(editingId && !capabilities.canUpdatePurchaseOrders)} data-tenant-form-action={editingId ? "save" : "create"}>
                     {editingId ? ui('Save draft') : ui('Create draft')}
                   </button>
                 </div>
@@ -3538,7 +3538,7 @@ button[data-tenant-record-action="print"][aria-disabled="true"] {
 
             <div style={styles.emailConfirmationBox}>{ui('This email and attached {documentTitle} will be sent to {recipient}.').replace('{documentTitle}', supplierEmailPreview.document.document_title).replace('{recipient}', supplierEmailRecipient || ui('the entered recipient'))}</div>
             <div style={styles.emailPreviewActions}>
-              <button type="button" className="app-button app-button--secondary" onClick={closeSupplierEmailPreview} disabled={sendPurchaseOrderToSupplierMutation.isPending}>{ui('Cancel')}</button>
+              <button type="button" className="app-button app-button--secondary" onClick={closeSupplierEmailPreview} disabled={sendPurchaseOrderToSupplierMutation.isPending} data-tenant-form-action="cancel">{ui('Cancel')}</button>
               <button type="button" className="app-button app-button--primary" onClick={confirmPurchaseOrderEmailSend} disabled={sendPurchaseOrderToSupplierMutation.isPending || !supplierEmailRecipient.trim()}>
                 {sendPurchaseOrderToSupplierMutation.isPending ? ui('Sending...') : ui('Confirm & Send Email')}
               </button>

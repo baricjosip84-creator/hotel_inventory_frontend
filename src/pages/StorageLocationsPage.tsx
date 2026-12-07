@@ -556,7 +556,7 @@ export default function StorageLocationsPage() {
               style={inputDisabled ? styles.disabledButton : styles.primaryButton}
               disabled={inputDisabled}
               title={!canManageStorageLocations ? ui("Storage locations write permission required") : undefined}
-            >
+             data-tenant-form-action={editingLocation ? "save" : "create"}>
               {createMutation.isPending
                 ? ui('Creating...')
                 : updateMutation.isPending
@@ -567,7 +567,7 @@ export default function StorageLocationsPage() {
             </button>
 
             {editingLocation ? (
-              <button type="button" style={writeBusy ? styles.disabledButton : styles.secondaryButton} onClick={cancelEdit} disabled={writeBusy}>
+              <button type="button" style={writeBusy ? styles.disabledButton : styles.secondaryButton} onClick={cancelEdit} disabled={writeBusy} data-tenant-form-action="cancel">
                 {ui("Cancel")}
               </button>
             ) : null}

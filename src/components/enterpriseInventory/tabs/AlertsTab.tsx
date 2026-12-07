@@ -114,7 +114,7 @@ export function AlertsTab({
           disabled={!canWriteAlerts}
           onChange={(value) => onAlertFormChange((current) => ({ ...current, message: value }))}
         />
-        <button type="submit" disabled={isCreatingAlert || !canWriteAlerts} style={isCreatingAlert || !canWriteAlerts ? styles.disabledButton : styles.primaryButton} title={!canWriteAlerts ? `Requires ${TENANT_PERMISSIONS.ALERTS_WRITE} permission.` : undefined}>Create alert</button>
+        <button type="submit" disabled={isCreatingAlert || !canWriteAlerts} style={isCreatingAlert || !canWriteAlerts ? styles.disabledButton : styles.primaryButton} title={!canWriteAlerts ? `Requires ${TENANT_PERMISSIONS.ALERTS_WRITE} permission.` : undefined} data-tenant-form-action="create">Create alert</button>
       </form>
 
       <section style={styles.stack}>

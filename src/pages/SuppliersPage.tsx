@@ -700,7 +700,7 @@ export default function SuppliersPage() {
           */
         }
         aside={canManageSuppliers ? (
-          <button type="button" className="app-button app-button--primary" onClick={handleStartCreate}>{ui("Add supplier")}</button>
+          <button type="button" className="app-button app-button--primary" onClick={handleStartCreate} data-tenant-form-action="create">{ui("Add supplier")}</button>
         ) : undefined}
       />
 
@@ -1032,7 +1032,7 @@ export default function SuppliersPage() {
                 style={inputDisabled ? styles.disabledButton : styles.primaryButton}
                 disabled={inputDisabled}
                 title={!canManageSuppliers ? ui("Suppliers write permission required") : undefined}
-              >
+               data-tenant-form-action={editingSupplier ? "save" : "create"}>
                 {isSubmitting
                   ? editingSupplier
                     ? ui('Updating...')
@@ -1043,7 +1043,7 @@ export default function SuppliersPage() {
               </button>
   
               {editingSupplier ? (
-                <button type="button" style={isSubmitting ? styles.disabledButton : styles.secondaryButton} onClick={handleCancelEdit} disabled={isSubmitting}>
+                <button type="button" style={isSubmitting ? styles.disabledButton : styles.secondaryButton} onClick={handleCancelEdit} disabled={isSubmitting} data-tenant-form-action="cancel">
                   {ui("Cancel")}
                 </button>
               ) : null}

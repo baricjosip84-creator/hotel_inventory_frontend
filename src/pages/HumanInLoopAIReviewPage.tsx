@@ -9886,7 +9886,7 @@ export default function HumanInLoopAIReviewPage() {
                           disabled={executionRequestDraftMutation.isPending}
                           data-skip-global-action-feedback="true"
                           onClick={() => executionRequestDraftMutation.mutate(sourceActionId)}
-                        >
+                         data-tenant-form-action="create">
                           <TenantNavIcon path="/execution-requests" size={16} />{executionRequestDraftMutation.isPending ? ui('Creating draft…') : ui('Create Execution Request draft')}
                         </button>
                       ) : null}

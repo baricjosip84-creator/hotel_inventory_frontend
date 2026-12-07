@@ -167,7 +167,7 @@ export function ProcurementMatchTab({
             disabled={approvedPurchaseOrdersLoading || !hasApprovedPurchaseOrders || !canCreateShipments}
             onChange={(value) => setPurchaseOrderShipmentForm((current) => ({ ...current, delivery_date: value }))}
           />
-          <button type="submit" disabled={!canCreateLinkedShipment} style={linkedShipmentButtonStyle}>Create linked shipment</button>
+          <button type="submit" disabled={!canCreateLinkedShipment} style={linkedShipmentButtonStyle} data-tenant-form-action="create">Create linked shipment</button>
         </form>
       </div>
 

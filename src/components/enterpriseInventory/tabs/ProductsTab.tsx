@@ -99,9 +99,9 @@ export function ProductsTab({
         <InputField label="Default package name" value={productForm.package_name} onChange={(value) => setProductForm((current) => ({ ...current, package_name: value }))} disabled={!canWriteProducts} />
         <InputField label="Units per package" type="number" min="0.0001" value={productForm.units_per_package} onChange={(value) => setProductForm((current) => ({ ...current, units_per_package: value }))} disabled={!canWriteProducts} />
         <div style={styles.actions}>
-          <button type="submit" style={styles.primaryButton} disabled={saveProductMutation.isPending || !canWriteProducts}>{editingProductId ? 'Save product' : 'Create product'}</button>
+          <button type="submit" style={styles.primaryButton} disabled={saveProductMutation.isPending || !canWriteProducts} data-tenant-form-action={editingProductId ? "save" : "create"}>{editingProductId ? 'Save product' : 'Create product'}</button>
           {editingProductId ? (
-            <button type="button" style={styles.secondaryButton} onClick={() => { setEditingProductId(null); setProductForm(emptyProductForm); }}>Cancel edit</button>
+            <button type="button" style={styles.secondaryButton} onClick={() => { setEditingProductId(null); setProductForm(emptyProductForm); }} data-tenant-form-action="cancel">Cancel edit</button>
           ) : null}
         </div>
       </form>
