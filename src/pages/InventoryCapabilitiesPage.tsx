@@ -1370,34 +1370,39 @@ function VariantsPanel({ products, canWrite, canReadStock, canWriteProducts, can
     <div className="card">
       <p className="card__subtext">{ui('A variant is created as a real product underneath a parent. That means existing stock, barcodes, shipments and movements can use it immediately.')}</p>
       {canWriteProducts && !canReadSuppliers ? <div className="form-error">{ui('Supplier read access is required to create a variant because supplier settings can be inherited from its parent product.')}</div> : null}
-      <form onSubmit={(e) => { e.preventDefault(); if (canWrite && parentId && name.trim() && effectiveSku && !attributeIssue && !create.isPending) create.mutate(); }} style={formGridStyle}>
-        <ProductSelect products={parents} value={parentId} onChange={changeParent} label={ui('Parent product')} nameFirst />
-        <label>{ui('Variant name')}<input value={name} onChange={(e) => setName(e.target.value)} placeholder={ui('T-shirt / Red / M')} /></label>
-        <div style={{ display: 'grid', gap: 6 }}>
-          <span style={{ fontWeight: 700 }}>{ui('Variant SKU')}</span>
+      <form onSubmit={(e) => { e.preventDefault(); if (canWrite && parentId && name.trim() && effectiveSku && !attributeIssue && !create.isPending) create.mutate(); }} className="capability-variant-form">
+        {/* The shared formGridStyle aligns cells at the bottom; the SKU preview needs its own row. */}
+        <div className="capability-variant-fields">
+          <ProductSelect products={parents} value={parentId} onChange={changeParent} label={ui('Parent product')} nameFirst />
+          <label>{ui('Variant name')}<input value={name} onChange={(e) => setName(e.target.value)} placeholder={ui('T-shirt / Red / M')} /></label>
+          <label>{ui('Barcode')}<input value={barcode} onChange={(e) => setBarcode(e.target.value)} /></label>
+        </div>
+        <div className="capability-variant-sku">
+          <span className="capability-variant-sku-label" style={{ fontWeight: 700 }}>{ui('Variant SKU')}</span>
           {editSku
             ? <label>{ui('Custom variant SKU')}<input value={sku} onChange={(e) => setSku(e.target.value)} autoComplete="off" /></label>
-            : <output aria-live="polite" style={{ overflowWrap: 'anywhere', fontWeight: 700 }}>{suggestedSku || ui('Enter a variant name to generate a SKU.')}</output>}
+            : <output className="capability-variant-sku-value" aria-live="polite" style={{ overflowWrap: 'anywhere', fontWeight: 700 }}>{suggestedSku || ui('Enter a variant name to generate a SKU.')}</output>}
           <button type="button" className="button button--secondary" disabled={!canWrite || create.isPending} onClick={() => { if (editSku) { setEditSku(false); setSku(''); } else { setSku(suggestedSku); setEditSku(true); } }} data-tenant-record-action={editSku ? undefined : "edit"}>
             {editSku ? ui('Use suggested SKU') : ui('Edit SKU')}
           </button>
-          <small className="muted">{ui('The SKU is suggested from the parent and variant name. You can edit it if needed; duplicates are checked when saving.')}</small>
+          <small className="muted capability-variant-sku-help">{ui('The SKU is suggested from the parent and variant name. You can edit it if needed; duplicates are checked when saving.')}</small>
         </div>
-        <label>{ui('Barcode')}<input value={barcode} onChange={(e) => setBarcode(e.target.value)} /></label>
-        <div style={{ gridColumn: '1 / -1', display: 'grid', gap: 10 }}>
+        <div className="capability-variant-attributes">
           <div>
             <strong>{ui('Variant attributes (optional)')}</strong>
             <p className="card__subtext">{ui('Add details such as Color = Red or Size = Large. You can leave attributes empty.')}</p>
           </div>
-          {attributeRows.map((row, index) => <div key={row.id} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8, alignItems: 'end' }}>
+          {attributeRows.map((row, index) => <div key={row.id} className="capability-variant-attribute-row">
             <label>{ui('Attribute name')}<input value={row.key} onChange={(e) => updateAttribute(row.id, 'key', e.target.value)} placeholder={ui('Color')} disabled={!canWrite || create.isPending} /></label>
             <label>{ui('Attribute value')}<input value={row.value} onChange={(e) => updateAttribute(row.id, 'value', e.target.value)} placeholder={ui('Red')} disabled={!canWrite || create.isPending} /></label>
             <button type="button" className="button button--secondary" disabled={!canWrite || create.isPending} aria-label={`${ui('Remove attribute')} ${index + 1}`} onClick={() => removeAttribute(row.id)}>{ui('Remove attribute')}</button>
           </div>)}
-          <div><button type="button" className="button button--secondary" disabled={!canWrite || create.isPending} data-tenant-form-action="create" onClick={addAttribute}>{ui('Add attribute')}</button></div>
           {attributeIssue ? <div className="form-error" role="alert">{ui(attributeIssue)}</div> : null}
         </div>
-        <button className="button" disabled={!canWrite || !parentId || !effectiveSku || !name.trim() || Boolean(attributeIssue) || create.isPending} data-tenant-form-action="create">{create.isPending ? ui('Creating…') : ui('Create variant')}</button>
+        <div className="capability-action-row capability-variant-actions">
+          <button type="button" className="button button--secondary" disabled={!canWrite || create.isPending} data-tenant-form-action="create" onClick={addAttribute}>{ui('Add attribute')}</button>
+          <button className="button" disabled={!canWrite || !parentId || !effectiveSku || !name.trim() || Boolean(attributeIssue) || create.isPending} data-tenant-form-action="create">{create.isPending ? ui('Creating…') : ui('Create variant')}</button>
+        </div>
       </form>
       {error ? <div className="form-error">{error}</div> : null}
     </div>

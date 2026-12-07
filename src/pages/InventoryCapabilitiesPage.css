@@ -249,3 +249,95 @@
   font-weight: 400;
   line-height: 1.45;
 }
+
+
+/* Variant form only: keep the ordinary inputs on one baseline and the
+   variable-height SKU preview/editor out of the primary field grid. */
+.io-advanced-inventory-page .capability-variant-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  container-type: inline-size;
+}
+
+.io-advanced-inventory-page .capability-variant-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+.io-advanced-inventory-page .capability-variant-sku {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 12px;
+  align-items: end;
+  min-width: 0;
+}
+
+.io-advanced-inventory-page .capability-variant-sku-label {
+  grid-column: 1 / -1;
+  color: #0f172a;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.io-advanced-inventory-page .capability-variant-sku-value {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  background: #f8fafc;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.io-advanced-inventory-page .capability-variant-sku-help {
+  grid-column: 1 / -1;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.io-advanced-inventory-page .capability-variant-attributes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.io-advanced-inventory-page .capability-variant-attributes .card__subtext {
+  margin: 6px 0 0;
+}
+
+.io-advanced-inventory-page .capability-variant-attribute-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.io-advanced-inventory-page .capability-variant-actions {
+  justify-content: flex-start;
+}
+
+.io-advanced-inventory-page .capability-variant-form button {
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@container (max-width: 540px) {
+  .io-advanced-inventory-page .capability-variant-sku,
+  .io-advanced-inventory-page .capability-variant-attribute-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .io-advanced-inventory-page .capability-variant-sku > button,
+  .io-advanced-inventory-page .capability-variant-attribute-row > button {
+    justify-self: start;
+  }
+}
