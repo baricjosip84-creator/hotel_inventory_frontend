@@ -4432,6 +4432,11 @@ const styles: Record<string, CSSProperties> = {
     color: '#111827'
   },
   shipmentCard: {
+    // Grid rows stretch the button to the tallest card; keep its content top-aligned.
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    justifyContent: 'flex-start',
     textAlign: 'left',
     border: '1px solid #e2e8f0',
     borderRadius: 12,
