@@ -1354,3 +1354,30 @@ main[data-route-scroll-container] button[data-tenant-workflow-action][aria-disab
 main[data-route-scroll-container] button[data-tenant-workflow-action] > svg[aria-hidden="true"] {
   display: none !important;
 }
+
+/* Tenant form identity — opt-in only. Pilot: BOM, assembly, variants.
+   Existing inputs, action styles, handlers and result cards are unchanged.
+   Do not apply these markers to display cards, results or nested field groups. */
+.io-workspace-page [data-tenant-form-surface="true"] {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 18px 20px;
+  background: #ffffff;
+  border: 1px solid #aebdcd;
+  border-radius: 10px;
+  box-shadow: 0 2px 6px rgba(20, 40, 67, 0.045);
+}
+
+.io-workspace-page [data-tenant-form-surface="true"] > [data-tenant-form-heading="true"]:first-child {
+  box-sizing: border-box;
+  display: block;
+  margin: -18px -20px 14px;
+  padding: 10px 20px;
+  border-radius: 9px 9px 0 0;
+  background: #49647e;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
