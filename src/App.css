@@ -1815,3 +1815,59 @@ main[data-route-scroll-container] .io-advanced-inventory-page [data-tenant-form-
   gap: 12px !important;
   flex-wrap: wrap;
 }
+
+/* SMOOOZ visual consistency — Batch 4: reviewed tenant record tables and shipment cards.
+   Native table layout, widths, scroll wrappers, selection/attention colors, controls,
+   print/email document tables and editable grids remain under their existing owners. */
+@media screen {
+  .io-workspace-page:is(.io-suppliers-page, .io-stock-page, .io-stock-movements-page, .io-stock-transfers-page, .io-storage-locations-page, .io-advanced-inventory-page, .io-reservations-page, .io-execution-requests-page) table:not(:where(form *, [data-tenant-form-surface="true"] *, [role="dialog"] *, [data-tenant-form-region="dialog"] *)):not(:has(input, select, textarea, [role="combobox"], [contenteditable="true"])) > thead > tr > th,
+  .io-workspace-page.execution-tasks-page .execution-tasks-table > thead > tr > th,
+  .io-workspace-page.reports-page .reports-table > thead > tr > th,
+  .io-workspace-page.purchase-orders-page .purchase-orders-table:not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *)) > thead > tr > th {
+    background: #f8fafc !important;
+    color: #475569 !important;
+    border-bottom-color: #e2e8f0 !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    padding: 12px !important;
+    text-transform: none !important;
+    letter-spacing: normal !important;
+  }
+  .io-workspace-page:is(.io-suppliers-page, .io-stock-page, .io-stock-movements-page, .io-stock-transfers-page, .io-storage-locations-page, .io-advanced-inventory-page, .io-reservations-page, .io-execution-requests-page) table:not(:where(form *, [data-tenant-form-surface="true"] *, [role="dialog"] *, [data-tenant-form-region="dialog"] *)):not(:has(input, select, textarea, [role="combobox"], [contenteditable="true"])) > tbody > tr > td:not([colspan]),
+  .io-workspace-page.execution-tasks-page .execution-tasks-table > tbody > tr > td:not([colspan]),
+  .io-workspace-page.reports-page .reports-table > tbody > tr > td:not([colspan]),
+  .io-workspace-page.purchase-orders-page .purchase-orders-table:not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *)) > tbody > tr > td:not([colspan]) {
+    font-size: 13px !important;
+    padding: 12px !important;
+    vertical-align: top !important;
+    font-variant-numeric: tabular-nums;
+  }
+  /* Source-reviewed fixed column meanings. */
+  .io-workspace-page.io-stock-page .stock-page__desktop-table table > :is(thead, tbody) > tr > :is(th, td):nth-child(n+4):nth-child(-n+7):not([colspan]),
+  .io-workspace-page.purchase-orders-page .purchase-orders-table:not(.purchase-orders-table--detail):not(.purchase-orders-table--compact) > :is(thead, tbody) > tr > :is(th, td):nth-child(8):not([colspan]) {
+    text-align: right !important;
+  }
+  .io-workspace-page.io-suppliers-page table > tbody > tr > td[colspan]:only-child {
+    font-size: 13px;
+  }
+  /* Existing shipment list geometry reused on Dashboard record cards.
+     Do not override selection/attention borders, links or receipt badges. */
+  .io-workspace-page.io-dashboard-page article.dashboard-record-card,
+  .io-workspace-page.io-shipments-page button:has(> div > div > div > [data-shipment-reference="true"]) {
+    border-radius: 12px !important;
+    padding: 14px !important;
+  }
+  .io-workspace-page.io-dashboard-page article.dashboard-record-card:has(> .dashboard-record-card__header [data-shipment-reference="true"]) > .dashboard-record-card__header,
+  .io-workspace-page.io-shipments-page button:has(> div > div > div > [data-shipment-reference="true"]) > div:first-child {
+    gap: 12px !important;
+    align-items: flex-start !important;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .io-workspace-page.io-dashboard-page article.dashboard-record-card:has(> .dashboard-record-card__header [data-shipment-reference="true"]) > .dashboard-record-card__metrics > span > small {
+    font-size: 12px;
+  }
+  .io-workspace-page.io-dashboard-page article.dashboard-record-card:has(> .dashboard-record-card__header [data-shipment-reference="true"]) > .dashboard-record-card__metrics > span > b {
+    font-size: 13px;
+  }
+}
