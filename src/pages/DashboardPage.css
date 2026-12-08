@@ -185,3 +185,167 @@ overflow-y: auto;
     grid-template-columns: 1fr;
   }
 }
+
+/* SMOOOZ visual Batch 5 — approved Dashboard activity and depletion tables.
+   Table-style rows use one semantic row per result. Container queries switch
+   to labeled record cards before the content is squeezed. No nested scrolling.
+   Existing dashboard card styles remain available to the other sections. */
+.io-dashboard-page .dashboard-depletion-layout {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+.io-dashboard-page .dashboard-compact-region {
+  container-type: inline-size;
+  container-name: dashboard-compact;
+  min-width: 0;
+  width: 100%;
+  grid-column: 1 / -1;
+}
+.io-dashboard-page .dashboard-compact-region .dashboard-compact-head {
+  /* Still exposed to assistive technology in the labeled-card layout. */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.io-dashboard-page .dashboard-compact-region .dashboard-compact-body {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+}
+.io-dashboard-page .dashboard-compact-region .dashboard-compact-row {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  height: auto;
+  min-width: 0;
+  gap: 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+  padding: 12px;
+  align-items: start;
+}
+.io-dashboard-page .dashboard-compact-region .dashboard-compact-cell {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  color: #0f172a;
+}
+.io-dashboard-page .dashboard-compact-region .dashboard-compact-cell b,
+.io-dashboard-page .dashboard-compact-region .dashboard-compact-cell strong {
+  font-size: inherit;
+  line-height: inherit;
+  overflow-wrap: anywhere;
+}
+.io-dashboard-page .dashboard-compact-region--depletion .dashboard-compact-cell--product {
+  grid-column: 1 / -1;
+}
+.io-dashboard-page .dashboard-compact-region .dashboard-compact-label,
+.io-dashboard-page .dashboard-compact-region .dashboard-compact-meta,
+.io-dashboard-page .dashboard-compact-region .dashboard-compact-cell > small {
+  font-size: 12px;
+  line-height: 1.35;
+  color: #64748b;
+}
+.io-dashboard-page .dashboard-compact-region .dashboard-compact-cell--status > span:last-child,
+.io-dashboard-page .dashboard-compact-region .dashboard-activity-card__change > span {
+  justify-self: start;
+  max-width: 100%;
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+}
+.io-dashboard-page .dashboard-compact-region .dashboard-activity-card__details {
+  margin: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-column: 1 / -1;
+}
+.io-dashboard-page .dashboard-compact-region .dashboard-activity-card__details > span {
+  display: block;
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+.io-dashboard-page .dashboard-compact-region .dashboard-activity-card__change {
+  justify-items: start;
+}
+.io-dashboard-page .dashboard-compact-region .dashboard-compact-cell--action > a {
+  justify-self: start;
+  box-sizing: border-box;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@container dashboard-compact (max-width: 300px) {
+  .io-dashboard-page .dashboard-compact-region .dashboard-compact-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container dashboard-compact (min-width: 850px) {
+  .io-dashboard-page .dashboard-compact-region .dashboard-compact-head {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+  }
+  .io-dashboard-page .dashboard-compact-region .dashboard-compact-body {
+    gap: 0;
+  }
+  .io-dashboard-page .dashboard-compact-region .dashboard-compact-row {
+    grid-template-columns: minmax(0, 2.4fr) repeat(5, minmax(0, 1fr)) minmax(0, 1.15fr);
+    gap: 0;
+    border: 0;
+    border-bottom: 1px solid #e2e8f0;
+    border-radius: 0;
+    padding: 0;
+  }
+  .io-dashboard-page .dashboard-compact-region--depletion .dashboard-compact-row--action {
+    grid-template-columns: minmax(0, 2.4fr) repeat(5, minmax(0, 1fr)) minmax(0, 1.15fr) minmax(0, 1.5fr);
+  }
+  .io-dashboard-page .dashboard-compact-region--activity .dashboard-compact-row {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.65fr) minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, .8fr);
+  }
+  .io-dashboard-page .dashboard-compact-region .dashboard-compact-head .dashboard-compact-row {
+    background: #f8fafc;
+    color: #475569;
+    border-radius: 9px 9px 0 0;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .io-dashboard-page .dashboard-compact-region .dashboard-compact-head [role="columnheader"],
+  .io-dashboard-page .dashboard-compact-region .dashboard-compact-cell {
+    padding: 12px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .io-dashboard-page .dashboard-compact-region--depletion .dashboard-compact-cell--product,
+  .io-dashboard-page .dashboard-compact-region .dashboard-activity-card__details {
+    grid-column: auto;
+  }
+  .io-dashboard-page .dashboard-compact-region .dashboard-compact-label,
+  .io-dashboard-page .dashboard-compact-region .dashboard-activity-card__details > .dashboard-compact-label {
+    display: none;
+  }
+  .io-dashboard-page .dashboard-compact-region--depletion .dashboard-compact-head [role="columnheader"]:nth-child(n+2):nth-child(-n+6),
+  .io-dashboard-page .dashboard-compact-region .dashboard-compact-cell--metric {
+    text-align: right;
+  }
+  .io-dashboard-page .dashboard-compact-region--activity .dashboard-compact-head [role="columnheader"]:last-child,
+  .io-dashboard-page .dashboard-compact-region .dashboard-activity-card__change {
+    text-align: right;
+    justify-items: end;
+  }
+  .io-dashboard-page .dashboard-compact-region .dashboard-activity-card__change > span {
+    justify-self: end;
+  }
+}

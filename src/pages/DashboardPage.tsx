@@ -1020,7 +1020,7 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <div style={styles.twoColumnGrid}>
+      <div className="dashboard-depletion-layout" style={styles.twoColumnGrid}>
         <Section
           title={ui('Depletion Risk')}
           iconPath="/insights"
@@ -1049,66 +1049,80 @@ export default function DashboardPage() {
                   meta={`${ui('Lookback window')}: 30 ${ui('days')}`}
                 />
               ) : (
-                topDepletionRows.map((row) => (
-                  <div style={styles.listCard} key={row.stock_id}>
-                    <div style={styles.listCardHeader}>
-                      <div style={styles.listCardHeaderText}>
-                        <div style={styles.listCardTitle}>{row.product_name}</div>
-                        <div style={styles.listCardMeta}>
-                          {row.storage_location_name} · {row.product_unit || '-'}
-                        </div>
-                      </div>
-                      <span style={urgencyBadgeStyle(row.risk_tier)}>{enumDisplayLabel(row.risk_tier, ui)}</span>
+                <div className="dashboard-compact-region dashboard-compact-region--depletion" role="table" aria-label={ui('Depletion Risk')}>
+                  <div className="dashboard-compact-head" role="rowgroup">
+                    <div className={`dashboard-compact-row${canViewStock ? ' dashboard-compact-row--action' : ''}`} role="row">
+                      <div role="columnheader">{ui('Product')}</div>
+                      <div role="columnheader">{ui('Current Qty')}</div>
+                      <div role="columnheader">{ui('Configured Min')}</div>
+                      <div role="columnheader" aria-label={ui('Recent Consumption')}>{ui('Consumption')}</div>
+                      <div role="columnheader" aria-label={ui('Coverage Days')}>{ui('Coverage')} ({ui('days')})</div>
+                      <div role="columnheader">{ui('Risk Score')}</div>
+                      <div role="columnheader">{ui('Status')}</div>
+                      {canViewStock ? <div role="columnheader">{ui('Actions')}</div> : null}
                     </div>
+                  </div>
+                  <div role="rowgroup" className="dashboard-compact-body">
+                    {topDepletionRows.map((row) => (
+                      <div className={`dashboard-compact-row dashboard-depletion-row${canViewStock ? ' dashboard-compact-row--action' : ''}`} role="row" key={row.stock_id}>
+                        <div role="cell" className="dashboard-compact-cell dashboard-compact-cell--product">
+                          <div style={styles.listCardTitle}>{row.product_name}</div>
+                          <div style={styles.listCardMeta}>{row.storage_location_name} · {row.product_unit || '-'}</div>
+                          {row.demand_history_complete === false ? (
+                            <div style={styles.dataQualityWarning}>
+                              <strong>{ui('Demand history incomplete')}</strong>
+                              <span>{ui('Classified movement coverage')}: {formatNumber(row.classification_coverage_pct ?? 0)}%</span>
+                              {Number(row.unlocated_negative_quantity ?? 0) > 0 ? (
+                                <span>{ui('Some demand movements are missing storage location context.')}</span>
+                              ) : null}
+                            </div>
+                          ) : null}
+                        </div>
+                        <div role="cell" className="dashboard-compact-cell dashboard-compact-cell--metric">
+                          <span className="dashboard-compact-label">{ui('Current Qty')}</span>
+                          <strong>{formatNumber(row.current_quantity)}</strong>
+                        </div>
 
-                    {row.demand_history_complete === false ? (
-                      <div style={styles.dataQualityWarning}>
-                        <strong>{ui('Demand history incomplete')}</strong>
-                        <span>{ui('Classified movement coverage')}: {formatNumber(row.classification_coverage_pct ?? 0)}%</span>
-                        {Number(row.unlocated_negative_quantity ?? 0) > 0 ? (
-                          <span>{ui('Some demand movements are missing storage location context.')}</span>
+                        <div role="cell" className="dashboard-compact-cell dashboard-compact-cell--metric">
+                          <span className="dashboard-compact-label">{ui('Configured Min')}</span>
+                          <strong>{formatNumber(row.configured_min_quantity)}</strong>
+                        </div>
+
+                        <div role="cell" className="dashboard-compact-cell dashboard-compact-cell--metric">
+                          <span className="dashboard-compact-label">{ui('Recent Consumption')}</span>
+                          <strong>{formatNumber(row.recent_consumption_quantity ?? row.recent_outbound_quantity)}</strong>
+                        </div>
+
+                        <div role="cell" className="dashboard-compact-cell dashboard-compact-cell--metric">
+                          <span className="dashboard-compact-label">{ui('Coverage Days')}</span>
+                          <strong>
+                            {row.estimated_days_of_coverage === null
+                              ? '-'
+                              : formatNumber(row.estimated_days_of_coverage)}
+                          </strong>
+                        </div>
+
+                        <div role="cell" className="dashboard-compact-cell dashboard-compact-cell--metric">
+                          <span className="dashboard-compact-label">{ui('Risk Score')}</span>
+                          <strong>{formatNumber(row.risk_score)}</strong>
+                        </div>
+                        <div role="cell" className="dashboard-compact-cell dashboard-compact-cell--status">
+                          <span className="dashboard-compact-label">{ui('Status')}</span>
+                          <span style={urgencyBadgeStyle(row.risk_tier)}>{enumDisplayLabel(row.risk_tier, ui)}</span>
+                        </div>
+                        {canViewStock ? (
+                          <div role="cell" className="dashboard-compact-cell dashboard-compact-cell--action">
+                            <ActionLink
+                              to={`/stock?stock_id=${encodeURIComponent(row.stock_id)}`}
+                              label={ui('Open Stock')}
+                              iconPath="/stock"
+                            />
+                          </div>
                         ) : null}
                       </div>
-                    ) : null}
-
-                    <div style={styles.metricRow}>
-                      <span>{ui('Current Qty')}</span>
-                      <strong>{formatNumber(row.current_quantity)}</strong>
-                    </div>
-
-                    <div style={styles.metricRow}>
-                      <span>{ui('Configured Min')}</span>
-                      <strong>{formatNumber(row.configured_min_quantity)}</strong>
-                    </div>
-
-                    <div style={styles.metricRow}>
-                      <span>{ui('Recent Consumption')}</span>
-                      <strong>{formatNumber(row.recent_consumption_quantity ?? row.recent_outbound_quantity)}</strong>
-                    </div>
-
-                    <div style={styles.metricRow}>
-                      <span>{ui('Coverage Days')}</span>
-                      <strong>
-                        {row.estimated_days_of_coverage === null
-                          ? '-'
-                          : formatNumber(row.estimated_days_of_coverage)}
-                      </strong>
-                    </div>
-
-                    <div style={styles.metricRow}>
-                      <span>{ui('Risk Score')}</span>
-                      <strong>{formatNumber(row.risk_score)}</strong>
-                    </div>
-
-                    {canViewStock ? (
-                      <ActionLink
-                        to={`/stock?stock_id=${encodeURIComponent(row.stock_id)}`}
-                        label={ui('Open Stock')}
-                        iconPath="/stock"
-                      />
-                    ) : null}
+                    ))}
                   </div>
-                ))
+                </div>
               )}
             </div>
           )}
@@ -1463,29 +1477,41 @@ export default function DashboardPage() {
               {(recentActivityQuery.data ?? []).length === 0 ? (
                 <PremiumEmptyState title={ui('No recent activity.')} message={ui('No recent stock movement is available for this tenant.')} tone="neutral" />
               ) : (
-                (recentActivityQuery.data ?? []).map((row) => {
-                  const amount = toNumber(row.change);
-                  return (
-                    <article className="dashboard-activity-card" key={row.id}>
-                      <div className="dashboard-activity-card__top">
-                        <div>
-                          <strong>{row.product_name || ui('Historical Product name unavailable')}</strong>
-                          <span>{row.product_unit || ui('Historical unit unavailable')}</span>
+                <div className="dashboard-compact-region dashboard-compact-region--activity" role="table" aria-label={ui('Recent Activity')}>
+                  <div className="dashboard-compact-head" role="rowgroup">
+                    <div className="dashboard-compact-row" role="row">
+                      <div role="columnheader">{ui('Date / time')}</div>
+                      <div role="columnheader">{ui('Product')}</div>
+                      <div role="columnheader">{ui('Location')}</div>
+                      <div role="columnheader">{ui('Type')}</div>
+                      <div role="columnheader">{ui('Reason')}</div>
+                      <div role="columnheader">{ui('User')}</div>
+                      <div role="columnheader">{ui('Change')}</div>
+                    </div>
+                  </div>
+                  <div role="rowgroup" className="dashboard-compact-body">
+                    {(recentActivityQuery.data ?? []).map((row) => {
+                      const amount = toNumber(row.change);
+                      return (
+                        <div className="dashboard-activity-card dashboard-compact-row" role="row" key={row.id}>
+                          <div role="cell" className="dashboard-compact-cell">
+                            <span className="dashboard-compact-label">{ui('Date / time')}</span>
+                            <small>{formatDateTime(row.created_at)}</small>
+                          </div>
+                          <div role="cell" className="dashboard-compact-cell dashboard-compact-cell--product">
+                            <strong>{row.product_name || ui('Historical Product name unavailable')}</strong>
+                            <span className="dashboard-compact-meta">{row.product_unit || ui('Historical unit unavailable')}</span>
+                          </div>
+                          <div role="cell" className="dashboard-compact-cell"><span className="dashboard-compact-label">{ui('Location')}</span><b>{row.storage_location_name || ui('Historical location unavailable')}</b></div>
+                          <div role="cell" className="dashboard-compact-cell"><span className="dashboard-compact-label">{ui('Type')}</span><b>{enumDisplayLabel(movementDisplayValue(row), ui)}</b></div>
+                          <div role="cell" className="dashboard-compact-cell dashboard-activity-card__details"><span className="dashboard-compact-label">{ui('Reason')}</span><b title={row.reason || undefined}>{dashboardBusinessReasonLabel(row, ui)}</b></div>
+                          <div role="cell" className="dashboard-compact-cell"><span className="dashboard-compact-label">{ui('User')}</span><b>{row.user_name || (row.user_id ? ui('Historical actor unavailable') : ui('System'))}</b></div>
+                          <div role="cell" className="dashboard-compact-cell dashboard-activity-card__change"><small className="dashboard-compact-label">{ui('Change')}</small><span style={changeBadgeStyle(amount)}>{changeDisplay(amount, locale)}</span></div>
                         </div>
-                        <div className="dashboard-activity-card__change">
-                          <span style={changeBadgeStyle(amount)}>{changeDisplay(amount, locale)}</span>
-                          <small>{formatDateTime(row.created_at)}</small>
-                        </div>
-                      </div>
-                      <div className="dashboard-activity-card__details">
-                        <span><small>{ui('Location')}</small><b>{row.storage_location_name || ui('Historical location unavailable')}</b></span>
-                        <span><small>{ui('Type')}</small><b>{enumDisplayLabel(movementDisplayValue(row), ui)}</b></span>
-                        <span><small>{ui('Reason')}</small><b title={row.reason || undefined}>{dashboardBusinessReasonLabel(row, ui)}</b></span>
-                        <span><small>{ui('User')}</small><b>{row.user_name || (row.user_id ? ui('Historical actor unavailable') : ui('System'))}</b></span>
-                      </div>
-                    </article>
-                  );
-                })
+                      );
+                    })}
+                  </div>
+                </div>
               )}
             </div>
           )}
