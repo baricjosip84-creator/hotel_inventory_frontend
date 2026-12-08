@@ -1737,3 +1737,34 @@ main[data-route-scroll-container] .io-workspace-page [data-tenant-form-region] {
   outline: 2px solid #2563eb !important;
   outline-offset: 2px !important;
 }
+
+
+/* Tenant action dimensions — 2026-12-08, batch 2.
+   Reuse existing explicit action-family markers; do not change their palette,
+   decorative icons, disabled/hover/focus states, widths or handlers.
+   Intrinsic block height prevents accidental grid/flex stretching while
+   allowing wrapped translations and pending labels to grow naturally.
+   Scanner, mobile touch workflows, navigation and custom widgets are excluded. */
+main[data-route-scroll-container] :is(button[data-tenant-file-action="true"], button[data-tenant-record-action="edit"], button[data-tenant-record-action="print"], button[data-tenant-form-action="create"], button[data-tenant-form-action="save"], button[data-tenant-form-action="cancel"], [data-tenant-cancel-footer="true"] > button.app-button--secondary, button[data-tenant-workflow-action]):not(:where(.io-scanner-page *, .mobile-execution-page *, [role="tab"], [role="switch"], [role="combobox"], [aria-haspopup="listbox"])),
+main[data-route-scroll-container] .reports-page .reports-actions > button.reports-button,
+main[data-route-scroll-container] .io-suppliers-page td .app-actions > button,
+main[data-route-scroll-container] .alerts-page .alerts-section[data-tenant-form-region="titled"] > form > .app-actions > button {
+  box-sizing: border-box !important;
+  height: fit-content !important;
+  min-height: 42px !important;
+  padding: 8px 12px !important;
+  border-radius: 9px !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  line-height: 1.3 !important;
+}
+/* Keep dense record actions and embedded line editors compact. */
+main[data-route-scroll-container] :is(table, [role="table"], [role="grid"], [data-tenant-form-region="embedded"]) :is(button[data-tenant-file-action="true"], button[data-tenant-record-action="edit"], button[data-tenant-record-action="print"], button[data-tenant-form-action="create"], button[data-tenant-form-action="save"], button[data-tenant-form-action="cancel"], [data-tenant-cancel-footer="true"] > button.app-button--secondary, button[data-tenant-workflow-action]):not(:where(.io-scanner-page *, .mobile-execution-page *, [role="tab"], [role="switch"], [role="combobox"], [aria-haspopup="listbox"])),
+main[data-route-scroll-container] .io-suppliers-page td .app-actions > button {
+  min-height: 38px !important;
+}
+/* Compact filter toolbars match their 40px fields; the Alerts titled filter
+   uses ordinary 42px fields and intentionally retains the default above. */
+main[data-route-scroll-container] [data-tenant-form-region="filter"] :is(button[data-tenant-file-action="true"], button[data-tenant-record-action="edit"], button[data-tenant-record-action="print"], button[data-tenant-form-action="create"], button[data-tenant-form-action="save"], button[data-tenant-form-action="cancel"], [data-tenant-cancel-footer="true"] > button.app-button--secondary, button[data-tenant-workflow-action]):not(:where(.io-scanner-page *, .mobile-execution-page *, [role="tab"], [role="switch"], [role="combobox"], [aria-haspopup="listbox"])):not(:where(table *, [role="table"] *, [role="grid"] *, [data-tenant-form-region="embedded"] *)) {
+  min-height: 40px !important;
+}
