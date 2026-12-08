@@ -1768,3 +1768,50 @@ main[data-route-scroll-container] .io-suppliers-page td .app-actions > button {
 main[data-route-scroll-container] [data-tenant-form-region="filter"] :is(button[data-tenant-file-action="true"], button[data-tenant-record-action="edit"], button[data-tenant-record-action="print"], button[data-tenant-form-action="create"], button[data-tenant-form-action="save"], button[data-tenant-form-action="cancel"], [data-tenant-cancel-footer="true"] > button.app-button--secondary, button[data-tenant-workflow-action]):not(:where(.io-scanner-page *, .mobile-execution-page *, [role="tab"], [role="switch"], [role="combobox"], [aria-haspopup="listbox"])):not(:where(table *, [role="table"] *, [role="grid"] *, [data-tenant-form-region="embedded"] *)) {
   min-height: 40px !important;
 }
+
+/* Tenant form containers — Batch 3, 2026-12-08.
+   Reconcile the two existing Option B marker families. Full-width bands only
+   for standalone direct h2/h3 titles (CSV imports and supplier return draft).
+   Do not flatten nested headings, dialog layout, tables, or specialist editors. */
+main[data-route-scroll-container] .io-workspace-page:not(.io-scanner-page):not(.mobile-execution-page) [data-tenant-form-region="titled"]:is(section, div):has(> :is(h2,h3)[data-tenant-form-region-heading="plain"]:first-child) {
+  padding: 18px 20px !important;
+}
+main[data-route-scroll-container] .io-workspace-page:not(.io-scanner-page):not(.mobile-execution-page) [data-tenant-form-region="titled"]:is(section, div) > :is(h2,h3)[data-tenant-form-region-heading="plain"]:first-child {
+  box-sizing: border-box;
+  margin: -18px -20px 14px !important;
+  padding: 10px 20px !important;
+  border: 0 !important;
+  border-radius: 7px 7px 0 0 !important;
+  min-height: 50px;
+  gap: 10px;
+  line-height: 20px !important;
+}
+/* The original plain-title surfaces already have matching negative margins.
+   Explicit minimum height makes their header contract independent of text wrap. */
+main[data-route-scroll-container] .io-workspace-page [data-tenant-form-surface="true"] > [data-tenant-form-heading="true"]:first-child,
+main[data-route-scroll-container] .io-workspace-page [data-tenant-form-extension="true"][data-tenant-form-heading-mode="plain"] > h3:first-child {
+  min-height: 50px;
+  gap: 10px;
+  line-height: 20px !important;
+}
+/* Structured headers keep descriptions and actions in their existing rows.
+   Shared operational headings stay inset to preserve their responsive actions. */
+main[data-route-scroll-container] .io-workspace-page [data-tenant-form-region="titled"] > .tenant-form-region-shared-heading .io-workspace-section-header__copy > :is(h2,h3,h4) {
+  font-size: 16px !important;
+  line-height: 20px !important;
+  min-height: 30px;
+  align-content: center;
+  overflow-wrap: anywhere;
+}
+main[data-route-scroll-container] .io-workspace-page [data-tenant-form-region="titled"] > .tenant-form-region-shared-heading .io-workspace-section-header__lead {
+  gap: 10px;
+}
+/* Only these known ordinary action/field groups change spacing; preserve
+   the grid tracks, custom-field breakpoints and all button alignment rules. */
+main[data-route-scroll-container] .io-suppliers-page #supplier-form-panel[data-tenant-form-surface="true"] > form {
+  gap: 12px !important;
+}
+main[data-route-scroll-container] .io-advanced-inventory-page [data-tenant-form-surface="true"] :is(.capability-action-row, .capability-custom-field-actions) {
+  gap: 12px !important;
+  flex-wrap: wrap;
+}
