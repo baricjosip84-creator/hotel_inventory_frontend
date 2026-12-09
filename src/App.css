@@ -2066,3 +2066,40 @@ main[data-route-scroll-container] .io-advanced-inventory-page [data-tenant-form-
     font-variant-numeric: normal;
   }
 }
+
+/* SMOOOZ visual consistency — Batch 11: decision intelligence evidence.
+   Scope: active Learning Feedback action plan, impact, trend and evidence
+   history; five Adaptive Policy evidence sections; Intelligence Review
+   adaptive evidence and two governance diagnostics tables. Keep dormant
+   Learning readiness, the editable review board (including read-only role),
+   dialog/form tables, print, widths, wrapping, scroll and row states intact. */
+@media screen {
+  .decision-intelligence-page .learning-feedback-page section.card:is(.learning-feedback-action-plan, .learning-feedback-impact, .learning-feedback-evidence-table) > div[style*="overflow-x: auto"] > table.table:not(:where(form *, [role="dialog"] *, [data-tenant-form-region="dialog"] *, .learning-feedback-review-board *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > thead > tr > th,
+  .decision-intelligence-page .learning-feedback-page section.card.learning-feedback-trend > .learning-feedback-trend__wrap > table.learning-feedback-trend__table:not(:where(form *, [role="dialog"] *, [data-tenant-form-region="dialog"] *, .learning-feedback-review-board *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > thead > tr > th,
+  .decision-intelligence-page.adaptive-policy-page--refined section.card.adaptive-policy-evidence-section > .table-wrap > table.data-table.adaptive-policy-table:not(:where(form *, [role="dialog"] *, [data-tenant-form-region="dialog"] *, .learning-feedback-review-board *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > thead > tr > th,
+  .ai-review-page.ai-review-page--refined .ai-review-page__adaptive-evidence .ai-review-page__adaptive-table-wrap > table.ai-review-page__adaptive-table:not(:where(form *, [role="dialog"] *, [data-tenant-form-region="dialog"] *, .learning-feedback-review-board *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > thead > tr > th,
+  .ai-review-page.ai-review-page--refined details.ai-review-page__readiness-details div[style*="overflow-x: auto"] > table.table:is(:has(> thead > tr > th:nth-child(5):last-child), :has(> thead > tr > th:nth-child(6):last-child)):not(:where(form *, [role="dialog"] *, [data-tenant-form-region="dialog"] *, .learning-feedback-review-board *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > thead > tr > th {
+    background: #f8fafc !important;
+    color: #475569 !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    padding: 12px !important;
+    text-transform: none !important;
+    letter-spacing: normal !important;
+  }
+  .decision-intelligence-page .learning-feedback-page section.card:is(.learning-feedback-action-plan, .learning-feedback-impact, .learning-feedback-evidence-table) > div[style*="overflow-x: auto"] > table.table:not(:where(form *, [role="dialog"] *, [data-tenant-form-region="dialog"] *, .learning-feedback-review-board *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:not([colspan]),
+  .decision-intelligence-page .learning-feedback-page section.card.learning-feedback-trend > .learning-feedback-trend__wrap > table.learning-feedback-trend__table:not(:where(form *, [role="dialog"] *, [data-tenant-form-region="dialog"] *, .learning-feedback-review-board *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:not([colspan]),
+  .decision-intelligence-page.adaptive-policy-page--refined section.card.adaptive-policy-evidence-section > .table-wrap > table.data-table.adaptive-policy-table:not(:where(form *, [role="dialog"] *, [data-tenant-form-region="dialog"] *, .learning-feedback-review-board *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:not([colspan]),
+  .ai-review-page.ai-review-page--refined .ai-review-page__adaptive-evidence .ai-review-page__adaptive-table-wrap > table.ai-review-page__adaptive-table:not(:where(form *, [role="dialog"] *, [data-tenant-form-region="dialog"] *, .learning-feedback-review-board *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:not([colspan]),
+  .ai-review-page.ai-review-page--refined details.ai-review-page__readiness-details div[style*="overflow-x: auto"] > table.table:is(:has(> thead > tr > th:nth-child(5):last-child), :has(> thead > tr > th:nth-child(6):last-child)):not(:where(form *, [role="dialog"] *, [data-tenant-form-region="dialog"] *, .learning-feedback-review-board *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:not([colspan]) {
+    font-size: 13px !important;
+    padding: 12px !important;
+    vertical-align: top !important;
+    font-variant-numeric: tabular-nums;
+  }
+  .decision-intelligence-page .learning-feedback-page section.card:is(.learning-feedback-action-plan, .learning-feedback-impact, .learning-feedback-evidence-table) > div[style*="overflow-x: auto"] > table.table:not(:where(form *, [role="dialog"] *, [data-tenant-form-region="dialog"] *, .learning-feedback-review-board *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:not([colspan]) :is(button, a.button),
+  .decision-intelligence-page .learning-feedback-page section.card.learning-feedback-trend > .learning-feedback-trend__wrap > table.learning-feedback-trend__table:not(:where(form *, [role="dialog"] *, [data-tenant-form-region="dialog"] *, .learning-feedback-review-board *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:not([colspan]) :is(button, a.button),
+  .decision-intelligence-page.adaptive-policy-page--refined section.card.adaptive-policy-evidence-section > .table-wrap > table.data-table.adaptive-policy-table:not(:where(form *, [role="dialog"] *, [data-tenant-form-region="dialog"] *, .learning-feedback-review-board *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:not([colspan]) :is(button, a.button) {
+    font-variant-numeric: normal;
+  }
+}
