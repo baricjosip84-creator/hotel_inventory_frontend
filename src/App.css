@@ -1871,3 +1871,35 @@ main[data-route-scroll-container] .io-advanced-inventory-page [data-tenant-form-
     font-size: 13px;
   }
 }
+
+/* SMOOOZ visual consistency — Batch 6: Sessions, Audit and Automation Schedules.
+   Extend the Batch 4 record-table standard only to the six reviewed native
+   tables. Keep original column widths, scroll wrappers, row states, actions,
+   detail/empty rows, and all specialist controls under their existing owners. */
+@media screen {
+  .io-workspace-page.sessions-page .sessions-table-wrapper > table.sessions-table:not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *)):not(:has(input, select, textarea, [role="combobox"], [contenteditable="true"])) > thead > tr > th,
+  .io-workspace-page.tenant-audit-page .tenant-audit-table-wrap > table.tenant-audit-table:not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *)):not(:has(input, select, textarea, [role="combobox"], [contenteditable="true"])) > thead > tr > th,
+  .io-workspace-page.automation-schedules-page .automation-schedules-table-wrap > table.automation-schedules-table:not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *)):not(:has(input, select, textarea, [role="combobox"], [contenteditable="true"])) > thead > tr > th {
+    background: #f8fafc !important;
+    color: #475569 !important;
+    border-bottom-color: #e2e8f0 !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    padding: 12px !important;
+    text-transform: none !important;
+    letter-spacing: normal !important;
+  }
+  .io-workspace-page.sessions-page .sessions-table-wrapper > table.sessions-table:not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *)):not(:has(input, select, textarea, [role="combobox"], [contenteditable="true"])) > tbody > tr > td:not([colspan]),
+  .io-workspace-page.tenant-audit-page .tenant-audit-table-wrap > table.tenant-audit-table:not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *)):not(:has(input, select, textarea, [role="combobox"], [contenteditable="true"])) > tbody > tr:not(.tenant-audit-detail-row) > td:not([colspan]),
+  .io-workspace-page.automation-schedules-page .automation-schedules-table-wrap > table.automation-schedules-table:not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *)):not(:has(input, select, textarea, [role="combobox"], [contenteditable="true"])) > tbody > tr > td:not([colspan]) {
+    font-size: 13px !important;
+    padding: 12px !important;
+    vertical-align: top !important;
+    font-variant-numeric: tabular-nums;
+  }
+  /* Session row actions previously inherited their 11.5px font from the
+     cell. Retain the captured compact Revoke button appearance. */
+  .io-workspace-page.sessions-page .sessions-table-wrapper > table.sessions-table:not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *)):not(:has(input, select, textarea, [role="combobox"], [contenteditable="true"])) > tbody > tr > td.sessions-col-action > button.app-button.app-button--compact {
+    font-size: 11.5px;
+  }
+}
