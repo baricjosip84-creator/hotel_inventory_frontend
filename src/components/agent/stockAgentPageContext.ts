@@ -63,3 +63,23 @@ export function stockAgentProductLink(productId: unknown): string | null {
 export function questionPositionIsStale(source: string | null, question: string): boolean {
   return source !== null && source !== question.trim();
 }
+
+// Older history has only quantity_on_hand. Never invent zero for a field
+// that was not recorded at the time, and retain exact numeric strings.
+export function stockEvidenceMetrics(position: {
+  quantity_on_hand: string; reserved_quantity?: string; projected_free_quantity?: string;
+  usable_lot_quantity?: string; usable_free_quantity?: string; effective_min_quantity?: string;
+}) {
+  const fields = [
+    ['quantity_on_hand', 'Recorded on-hand', 'Evidentirana zaliha'],
+    ['reserved_quantity', 'Open reservations', 'Otvorene rezervacije'],
+    ['projected_free_quantity', 'Recorded free stock', 'Evidentirana slobodna zaliha'],
+    ['usable_lot_quantity', 'Usable lot stock', 'Uporabiva zaliha po lotovima'],
+    ['usable_free_quantity', 'Usable free stock', 'Uporabiva slobodna zaliha'],
+    ['effective_min_quantity', 'Configured minimum', 'Postavljena minimalna zaliha']
+  ] as const;
+  return fields.flatMap(([key, en, hr]) => {
+    const value = position[key];
+    return typeof value === 'string' && value.length <= 64 && /^-?\d+(?:\.\d+)?$/.test(value) ? [{key, en, hr, value}] : [];
+  });
+}

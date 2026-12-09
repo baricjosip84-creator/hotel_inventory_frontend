@@ -14,7 +14,7 @@ function compile(name) {
 }
 const mod = { exports: {} };
 vm.runInNewContext(compile('stockAgentPageContext.ts'), { exports: mod.exports, URLSearchParams });
-const { stockAgentPageContext: context, uniquePagePosition: choose, stockAgentProductLink: link, questionPositionIsStale: stale, stockAgentContextKey: contextKey, privateAgentMutationKey: privateKey } = mod.exports;
+const { stockAgentPageContext: context, uniquePagePosition: choose, stockAgentProductLink: link, questionPositionIsStale: stale, stockAgentContextKey: contextKey, privateAgentMutationKey: privateKey, stockEvidenceMetrics: metrics } = mod.exports;
 const id='10000000-0000-4000-8000-0000000000ab';
 const other='20000000-0000-4000-8000-0000000000cd';
 const stock=`stock_id=${id}`, product=`product_id=${other}`;
@@ -49,7 +49,10 @@ const cases = [
   ['all private mutations explicitly bypass shared body fingerprint cache without disabling idempotency',()=>{const source=fs.readFileSync(path.join(root,'TenantStockAgent.tsx'),'utf8');assert.equal((source.match(/idempotencyKey: privateAgentMutationKey\(\)/g)||[]).length,3);assert.ok(!source.includes('skipIdempotencyKey'));const api=fs.readFileSync(path.join(root,'../../lib/api.ts'),'utf8');assert.ok(api.includes("if (options.idempotencyKey || headers.has('Idempotency-Key')) return null;"));}],
   ['ambiguous send/delete failure requires reload',()=>{const source=fs.readFileSync(path.join(root,'TenantStockAgent.tsx'),'utf8');assert.ok(source.includes('mutation && (reason.status === 0 || reason.status === 409 || reason.status >= 500)'));assert.ok(source.includes('if (!thread || !deletePending || uncertain) return;'));assert.equal((source.match(/}, true\);/g)||[]).length,2);}],
   ['retention-protected deletion has explicit bilingual feedback',()=>{const source=fs.readFileSync(path.join(root,'TenantStockAgent.tsx'),'utf8');assert.ok(source.includes("reason.code === 'AGENT_CONVERSATION_RETENTION_PROTECTED'"));assert.ok(source.includes('Razgovor nije moguće izbrisati zbog pravila čuvanja podataka.'));}],
-  ['assistant TSX transpile diagnostics clear',()=>compile('TenantStockAgent.tsx')]
+  ['old history only displays recorded on-hand, not fabricated zeros',()=>{const out=metrics({quantity_on_hand:'20'});assert.equal(out.length,1);assert.equal(out[0].value,'20');}],
+  ['new evidence preserves zero, negative and decimal strings',()=>{const out=metrics({quantity_on_hand:'5.125',reserved_quantity:'6',projected_free_quantity:'-0.875',usable_lot_quantity:'0',usable_free_quantity:'-6',effective_min_quantity:'2'});assert.equal(out.length,6);assert.equal(out.map(x=>x.value).join(','),'5.125,6,-0.875,0,-6,2');}],
+  ['malformed metrics are not rendered as stock facts',()=>assert.equal(metrics({quantity_on_hand:'5',reserved_quantity:'NaN',usable_free_quantity:'1e9',effective_min_quantity:null}).length,1)],
+  ['assistant TSX transpile diagnostics clear' ,()=>compile('TenantStockAgent.tsx')]
 ];
 for(const [name,fn] of cases) {fn();console.log('PASS '+name);}
 console.log(`${cases.length}/${cases.length} frontend context/transpile checks PASS`);

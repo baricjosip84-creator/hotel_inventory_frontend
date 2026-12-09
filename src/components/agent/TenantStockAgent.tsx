@@ -6,11 +6,11 @@ import { getAccessToken, getCurrentTenantSessionId, getTenantObservabilityIdenti
 import { hasPermission, TENANT_PERMISSIONS, TENANT_PERMISSION_SNAPSHOT_EVENT } from '../../lib/permissions';
 import { useAppTranslation } from '../../i18n/I18nContext';
 import './TenantStockAgent.css';
-import { stockAgentPageContext, uniquePagePosition, stockAgentProductLink, questionPositionIsStale, stockAgentContextKey, privateAgentMutationKey } from './stockAgentPageContext';
+import { stockAgentPageContext, uniquePagePosition, stockAgentProductLink, questionPositionIsStale, stockAgentContextKey, privateAgentMutationKey, stockEvidenceMetrics } from './stockAgentPageContext';
 
 type Selection = { product_id: string; storage_location_id: string };
 type Position = Selection & { product_name: string; storage_location_name: string };
-type Evidence = { found: boolean; position: (Position & { quantity_on_hand: string; unit: string }) | null };
+type Evidence = { found: boolean; position: (Position & { quantity_on_hand: string; unit: string; reserved_quantity?: string; projected_free_quantity?: string; usable_lot_quantity?: string; usable_free_quantity?: string; effective_min_quantity?: string }) | null };
 type Turn = { created_at: string; historical: true; unavailable?: boolean; question?: string; selection?: Selection; evidence?: Evidence };
 type Summary = { id: string; version: number; created_at: string; updated_at: string };
 type Thread = Summary & { turns: Turn[] };
@@ -291,7 +291,11 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable }: {
             <small>{formatDate(turn.created_at)} · {tr('Recorded result', 'Evidentirani rezultat')}</small>
             {turn.unavailable ? <p>{tr('This stock record is no longer visible.', 'Ova pozicija zalihe više nije vidljiva.')}</p> : <>
               <p className="sm-agent-question">{turn.question}</p>
-              {turn.evidence?.found && turn.evidence.position ? <p><strong>{turn.evidence.position.product_name}</strong> · {turn.evidence.position.storage_location_name}<br /><strong>{turn.evidence.position.quantity_on_hand} {turn.evidence.position.unit}</strong>{stockAgentProductLink(turn.evidence.position.product_id) && <><br /><Link to={stockAgentProductLink(turn.evidence.position.product_id)!}>{tr('Open product stock', 'Otvori zalihu proizvoda')}</Link></>}</p> : <p>{tr('No visible stock position. This does not mean zero.', 'Nema vidljive pozicije zalihe. To ne znači nula.')}</p>}
+              {turn.evidence?.found && turn.evidence.position ? <p>
+                <strong>{turn.evidence.position.product_name}</strong> · {turn.evidence.position.storage_location_name}<br />
+                {stockEvidenceMetrics(turn.evidence.position).map(metric => <span key={metric.key}>{tr(metric.en, metric.hr)}: <strong>{metric.value} {turn.evidence!.position!.unit}</strong><br /></span>)}
+                {stockAgentProductLink(turn.evidence.position.product_id) && <Link to={stockAgentProductLink(turn.evidence.position.product_id)!}>{tr('Open product stock', 'Otvori zalihu proizvoda')}</Link>}
+              </p> : <p>{tr('No visible stock position. This does not mean zero.', 'Nema vidljive pozicije zalihe. To ne znači nula.')}</p>}
             </>}
           </article>)}
         </div>}
@@ -312,7 +316,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable }: {
         <form onSubmit={send}>
           <label>{tr('Your question', 'Tvoje pitanje')}<textarea value={question} maxLength={2000} rows={3} disabled={busy} onChange={event => changeQuestion(event.target.value)} placeholder={tr('How many are in stock now?', 'Koliko ih sada ima na zalihi?')} /></label>
           <button type="button" disabled={busy || !question.trim()} onClick={resolveQuestion}>{tr('Find product in question (local search)', 'Pronađi proizvod iz pitanja (lokalna pretraga)')}</button>
-          <label className="sm-agent-check"><input type="checkbox" checked={confirmed} disabled={busy} onChange={event => setConfirmed(event.target.checked)} />{tr('Send this question and limited stock evidence to the configured external AI provider and save this turn in my private history.', 'Pošalji ovo pitanje i ograničene podatke o zalihi vanjskom AI pružatelju te spremi ovaj dio razgovora u moju privatnu povijest.')}</label>
+          <label className="sm-agent-check"><input type="checkbox" checked={confirmed} disabled={busy} onChange={event => setConfirmed(event.target.checked)} />{tr('Send this question and limited stock evidence (quantities, reservations and minimum) to the configured external AI provider and save this turn in my private history.', 'Pošalji ovo pitanje i ograničene podatke o zalihi (količine, rezervacije i minimum) vanjskom AI pružatelju te spremi ovaj dio razgovora u moju privatnu povijest.')}</label>
           <button className="sm-agent-send" type="submit" disabled={busy || uncertain || pageSelectionStale || questionSelectionStale || !confirmed || !question.trim() || (!selection && !(reuse && canReuse)) || (thread?.version ?? 0) >= 20}>{busy ? tr('Working…', 'Obrađujem…') : tr('Ask assistant', 'Pitaj asistenta')}</button>
         </form>
         {error && <p className="sm-agent-error" role="alert">{error}</p>}
