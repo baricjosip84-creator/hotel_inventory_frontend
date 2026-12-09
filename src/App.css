@@ -2004,3 +2004,36 @@ main[data-route-scroll-container] .io-advanced-inventory-page [data-tenant-form-
 @media screen and (max-width: 640px) {
   .io-workspace-page.io-usage-ledger-page { --smoooz-b8-usage-action-font: 14px; }
 }
+
+/* SMOOOZ visual consistency — Batch 9: Inventory Controls.
+   Active ordinary registry/history tables and shared DataTable instances
+   use the existing card > tableWrap > table structure. Submitted inventory
+   requisitions sit in a reviewed nested block inside Approval queue.
+   The supplier return draft is nested inside its separate stack, not a
+   direct card table. Barcode selection and native/custom editable controls
+   are excluded, along with forms, dialogs and print. Preserve scroll areas,
+   row states, column widths, empty/detail cells and action styling. */
+@media screen {
+  .inventory-controls-page.io-workspace-page :is(section, div)[style*="padding: 18px"][style*="min-width: 0"] > div[style*="overflow-x: auto"][style*="min-width: 0"] > table[style*="width: 100%"][style*="border-collapse: collapse"]:not(:where(form *, [role="dialog"] *, [data-tenant-form-region="dialog"] *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > thead > tr > th,
+  .inventory-controls-page.io-workspace-page section[style*="padding: 18px"][style*="min-width: 0"] > div[style*="margin-bottom: 18px"] > div[style*="overflow-x: auto"][style*="min-width: 0"] > table[style*="width: 100%"][style*="border-collapse: collapse"]:has(> thead > tr > th:nth-child(4):last-child):not(:where(form *, [role="dialog"] *, [data-tenant-form-region="dialog"] *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > thead > tr > th {
+    background: #f8fafc !important;
+    color: #475569 !important;
+    border-bottom-color: #e2e8f0 !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    padding: 12px !important;
+    text-transform: none !important;
+    letter-spacing: normal !important;
+  }
+  .inventory-controls-page.io-workspace-page :is(section, div)[style*="padding: 18px"][style*="min-width: 0"] > div[style*="overflow-x: auto"][style*="min-width: 0"] > table[style*="width: 100%"][style*="border-collapse: collapse"]:not(:where(form *, [role="dialog"] *, [data-tenant-form-region="dialog"] *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:not([colspan]),
+  .inventory-controls-page.io-workspace-page section[style*="padding: 18px"][style*="min-width: 0"] > div[style*="margin-bottom: 18px"] > div[style*="overflow-x: auto"][style*="min-width: 0"] > table[style*="width: 100%"][style*="border-collapse: collapse"]:has(> thead > tr > th:nth-child(4):last-child):not(:where(form *, [role="dialog"] *, [data-tenant-form-region="dialog"] *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:not([colspan]) {
+    font-size: 13px !important;
+    padding: 12px !important;
+    vertical-align: top !important;
+    font-variant-numeric: tabular-nums;
+  }
+  .inventory-controls-page.io-workspace-page :is(section, div)[style*="padding: 18px"][style*="min-width: 0"] > div[style*="overflow-x: auto"][style*="min-width: 0"] > table[style*="width: 100%"][style*="border-collapse: collapse"]:not(:where(form *, [role="dialog"] *, [data-tenant-form-region="dialog"] *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:not([colspan]) button,
+  .inventory-controls-page.io-workspace-page section[style*="padding: 18px"][style*="min-width: 0"] > div[style*="margin-bottom: 18px"] > div[style*="overflow-x: auto"][style*="min-width: 0"] > table[style*="width: 100%"][style*="border-collapse: collapse"]:has(> thead > tr > th:nth-child(4):last-child):not(:where(form *, [role="dialog"] *, [data-tenant-form-region="dialog"] *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:not([colspan]) button {
+    font-variant-numeric: normal;
+  }
+}
