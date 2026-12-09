@@ -1,0 +1,264 @@
+import { useEffect, useRef, useState } from 'react';
+import type { FormEvent } from 'react';
+import { useLocation } from 'react-router';
+import { apiRequest, ApiError } from '../../lib/api';
+import { getAccessToken, getCurrentTenantSessionId, getTenantObservabilityIdentity } from '../../lib/auth';
+import { hasPermission, TENANT_PERMISSIONS, TENANT_PERMISSION_SNAPSHOT_EVENT } from '../../lib/permissions';
+import { useAppTranslation } from '../../i18n/I18nContext';
+import './TenantStockAgent.css';
+
+type Selection = { product_id: string; storage_location_id: string };
+type Position = Selection & { product_name: string; storage_location_name: string };
+type Evidence = { found: boolean; position: (Position & { quantity_on_hand: string; unit: string }) | null };
+type Turn = { created_at: string; historical: true; unavailable?: boolean; question?: string; selection?: Selection; evidence?: Evidence };
+type Summary = { id: string; version: number; created_at: string; updated_at: string };
+type Thread = Summary & { turns: Turn[] };
+const BASE = '/stock-agent';
+function actorKey(): string {
+  const identity = getTenantObservabilityIdentity(getAccessToken());
+  const session = getCurrentTenantSessionId();
+  if (!identity?.tenantId || !identity.userId || identity.supportSession || !session || !hasPermission(TENANT_PERMISSIONS.STOCK_READ)) return '';
+  return `${identity.tenantId}:${identity.userId}:${session}`;
+}
+function selectionKey(p: Selection) { return `${p.product_id}:${p.storage_location_id}`; }
+function selectedIds(p: Selection): Selection { return { product_id: p.product_id, storage_location_id: p.storage_location_id }; }
+
+// Mounted only in the tenant protected route. A feature-off response or access
+// change destroys the panel and all in-memory conversation state. No browser
+// storage or global query cache is used for private history.
+export function TenantStockAgent() {
+  const { pathname } = useLocation();
+  const [, refresh] = useState(0);
+  useEffect(() => {
+    const changed = () => refresh(x => x + 1);
+    window.addEventListener(TENANT_PERMISSION_SNAPSHOT_EVENT, changed);
+    window.addEventListener('storage', changed);
+    window.addEventListener('focus', changed);
+    return () => {
+      window.removeEventListener(TENANT_PERMISSION_SNAPSHOT_EVENT, changed);
+      window.removeEventListener('storage', changed);
+      window.removeEventListener('focus', changed);
+    };
+  }, []);
+  const identity = actorKey();
+  if (!identity) return null;
+  return <StockAgentAvailability key={identity} identity={identity} pathname={pathname} />;
+}
+
+function StockAgentAvailability({ identity, pathname }: { identity: string; pathname: string }) {
+  const [enabled, setEnabled] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    let generation = 0;
+    const controller = new AbortController();
+    const check = () => {
+      const current = ++generation;
+      void apiRequest<{ enabled: boolean }>(`${BASE}/capabilities`, { signal: controller.signal }).then(result => {
+        if (!cancelled && current === generation && actorKey() === identity) setEnabled(result.enabled === true);
+      }).catch(() => { if (!cancelled && current === generation) setEnabled(false); });
+    };
+    check();
+    window.addEventListener('focus', check);
+    window.addEventListener(TENANT_PERMISSION_SNAPSHOT_EVENT, check);
+    return () => {
+      cancelled = true;
+      controller.abort();
+      window.removeEventListener('focus', check);
+      window.removeEventListener(TENANT_PERMISSION_SNAPSHOT_EVENT, check);
+    };
+  }, [identity, pathname]);
+  // Unmounting the session discards private data and ignores outstanding results.
+  return enabled ? <StockAgentSession identity={identity} onUnavailable={() => setEnabled(false)} /> : null;
+}
+
+function StockAgentSession({ identity, onUnavailable }: { identity: string; onUnavailable: () => void }) {
+  const { locale } = useAppTranslation();
+  const hr = locale === 'hr-HR';
+  const tr = (en: string, cro: string) => hr ? cro : en;
+  const [opened, setOpened] = useState(false);
+  const [list, setList] = useState<Summary[]>([]);
+  const [thread, setThread] = useState<Thread | null>(null);
+  const [query, setQuery] = useState('');
+  const [positions, setPositions] = useState<Position[]>([]);
+  const [selection, setSelection] = useState<Position | null>(null);
+  const [reuse, setReuse] = useState(false);
+  const [question, setQuestion] = useState('');
+  const [confirmed, setConfirmed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [deletePending, setDeletePending] = useState(false);
+  const [uncertain, setUncertain] = useState(false);
+  const active = useRef(true);
+  const launcher = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const focusLauncher = useRef(false);
+  const valid = () => active.current && actorKey() === identity;
+  useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
+  useEffect(() => {
+    if (opened) heading.current?.focus();
+    else if (focusLauncher.current) { launcher.current?.focus(); focusLauncher.current = false; }
+  }, [opened]);
+  const formatDate = (value: string) => new Date(value).toLocaleString(locale);
+  const last = thread?.turns.at(-1);
+  const canReuse = !!last?.selection && !last.unavailable;
+  function showError(reason: unknown) {
+    if (!valid()) return;
+    if (reason instanceof ApiError) {
+      if (reason.status === 401 || reason.status === 403 || reason.code === 'AGENT_CONVERSATION_DISABLED') { onUnavailable(); return; }
+      if (reason.status === 0 || reason.status === 409) {
+        setUncertain(true);
+        setError(tr('The request may have been interrupted or the conversation changed. Reload history before sending again.', 'Zahtjev je možda prekinut ili se razgovor promijenio. Ponovno učitaj povijest prije slanja.'));
+        return;
+      }
+      if (reason.code === 'AGENT_TOOL_LIMIT' || reason.code === 'AGENT_INVALID_TOOL_ARGUMENTS') {
+        setError(tr('Ask a stock quantity question for the selected product and location. Other actions are not enabled.', 'Postavi pitanje o količini zalihe za odabrani proizvod i lokaciju. Ostale radnje nisu dostupne.'));
+        return;
+      }
+      if (reason.status === 429) { setError(tr('The hourly assistant limit has been reached.', 'Dosegnuto je satno ograničenje asistenta.')); return; }
+    }
+    setError(tr('The assistant could not complete this request. No inventory change was requested. Check history before retrying.', 'Asistent nije mogao dovršiti zahtjev. Nije zatražena promjena zalihe. Provjeri povijest prije ponovnog slanja.'));
+  }
+  async function perform(task: () => Promise<void>) {
+    if (busyRef.current || !valid()) return;
+    busyRef.current = true; setBusy(true); setError(''); setNotice('');
+    try { await task(); } catch (reason) { showError(reason); }
+    finally { busyRef.current = false; if (valid()) setBusy(false); }
+  }
+  async function refreshList() {
+    const result = await apiRequest<{ conversations: Summary[] }>(`${BASE}/conversations`);
+    if (valid()) setList(result.conversations);
+  }
+  function resetThread() {
+    setThread(null); setSelection(null); setPositions([]); setQuestion(''); setQuery(''); setReuse(false);
+    setConfirmed(false); setDeletePending(false); setError(''); setNotice('');
+  }
+  function open() {
+    setOpened(true);
+    void perform(refreshList);
+  }
+  function close() {
+    focusLauncher.current = true;
+    setOpened(false); setDeletePending(false);
+  }
+  function reload() {
+    void perform(async () => {
+      await refreshList();
+      if (thread) {
+        try {
+          const result = await apiRequest<Thread>(`${BASE}/conversations/${thread.id}`);
+          if (valid()) { setThread(result); setReuse(false); setSelection(null); }
+        } catch (reason) {
+          if (!(reason instanceof ApiError) || reason.status !== 404) throw reason;
+          if (valid()) resetThread();
+        }
+      }
+      if (valid()) setUncertain(false);
+    });
+  }
+  function load(id: string) {
+    if (!id) { resetThread(); return; }
+    void perform(async () => {
+      const result = await apiRequest<Thread>(`${BASE}/conversations/${id}`);
+      if (!valid()) return;
+      setThread(result); setSelection(null); setPositions([]); setReuse(false); setQuestion(''); setQuery('');
+      setConfirmed(false); setDeletePending(false); setUncertain(false);
+    });
+  }
+  function search(event: FormEvent) {
+    event.preventDefault();
+    void perform(async () => {
+      const result = await apiRequest<{ positions: Position[]; truncated: boolean }>(`${BASE}/positions?q=${encodeURIComponent(query.trim())}`);
+      if (!valid()) return;
+      setPositions(result.positions); setSelection(null); setReuse(false);
+      if (!result.positions.length) setNotice(tr('No matching stock positions.', 'Nema odgovarajućih pozicija zalihe.'));
+      else if (result.truncated) setNotice(tr('Showing the first 50 positions. Narrow the search.', 'Prikazano je prvih 50 pozicija. Suzi pretragu.'));
+    });
+  }
+  function send(event: FormEvent) {
+    event.preventDefault();
+    if (!confirmed || !question.trim() || (!selection && !(reuse && canReuse)) || uncertain) return;
+    const body = {
+      ...(thread ? { conversation_id: thread.id, expected_version: thread.version } : {}),
+      ...(reuse && canReuse ? { reuse_last_position: true } : { selection: selectedIds(selection!) }),
+      prompt: question.trim(), expected_session_id: getCurrentTenantSessionId(), external_processing_confirmed: true, history_confirmed: true
+    };
+    setConfirmed(false);
+    void perform(async () => {
+      const result = await apiRequest<Thread>(`${BASE}/conversations`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+        skipMutationFeedback: true
+      });
+      if (!valid()) return;
+      setThread(result); setQuestion(''); setSelection(null); setReuse(false); setPositions([]); setQuery('');
+      await refreshList();
+    });
+  }
+  function remove() {
+    if (!thread || !deletePending) return;
+    void perform(async () => {
+      await apiRequest<{ deleted: boolean }>(`${BASE}/conversations/${thread.id}`, {
+        method: 'DELETE', skipMutationFeedback: true
+      });
+      if (!valid()) return;
+      resetThread(); setUncertain(false);
+      await refreshList();
+    });
+  }
+  if (actorKey() !== identity) return null;
+  return <div className="sm-agent-root" data-skip-global-action-feedback="true">
+    {!opened && <button className="sm-agent-launch" ref={launcher} type="button" onClick={open} aria-expanded={false}>{tr('Stock assistant', 'Asistent za zalihe')}</button>}
+    {opened && <section className="sm-agent-panel" aria-labelledby="sm-agent-title" aria-busy={busy} onKeyDown={event => { if (event.key === 'Escape') close(); }}>
+      <header className="sm-agent-header"><h2 id="sm-agent-title" ref={heading} tabIndex={-1}>{tr('Stock assistant', 'Asistent za zalihe')}</h2><button type="button" onClick={close} aria-label={tr('Close assistant', 'Zatvori asistenta')}>×</button></header>
+      <div className="sm-agent-content">
+        <p className="sm-agent-note">{tr('Read-only stock questions. Results show recorded on-hand stock, not available-to-promise.', 'Samo čitanje zaliha. Rezultati prikazuju evidentirano stanje, ne raspoloživu količinu za obećanu isporuku.')}</p>
+        <label>{tr('Private conversation', 'Privatni razgovor')}
+          <select value={thread?.id || ''} disabled={busy} onChange={event => load(event.target.value)}>
+            <option value="">{tr('New conversation', 'Novi razgovor')}</option>
+            {thread && !list.some(item => item.id === thread.id) && <option value={thread.id}>{formatDate(thread.updated_at)}</option>}
+            {list.map(item => <option key={item.id} value={item.id}>{formatDate(item.updated_at)} · {item.version}</option>)}
+          </select>
+        </label>
+        <div className="sm-agent-row">
+          <button type="button" disabled={busy} onClick={reload}>{tr('Reload history', 'Učitaj povijest')}</button>
+          {thread && <button type="button" disabled={busy} onClick={() => setDeletePending(true)}>{tr('Delete conversation', 'Izbriši razgovor')}</button>}
+        </div>
+        {deletePending && <div className="sm-agent-confirm" role="group" aria-label={tr('Confirm history deletion', 'Potvrda brisanja povijesti')}>
+          <span>{tr('Permanently remove this conversation?', 'Trajno izbrisati ovaj razgovor?')}</span>
+          <div className="sm-agent-row"><button type="button" disabled={busy} onClick={remove}>{tr('Confirm deletion', 'Potvrdi brisanje')}</button><button type="button" disabled={busy} onClick={() => setDeletePending(false)}>{tr('Cancel', 'Odustani')}</button></div>
+        </div>}
+        {thread && <div className="sm-agent-history" aria-label={tr('Conversation history', 'Povijest razgovora')}>
+          {thread.turns.map((turn, index) => <article key={`${index}:${turn.created_at}`} className="sm-agent-turn">
+            <small>{formatDate(turn.created_at)} · {tr('Recorded result', 'Evidentirani rezultat')}</small>
+            {turn.unavailable ? <p>{tr('This stock record is no longer visible.', 'Ova pozicija zalihe više nije vidljiva.')}</p> : <>
+              <p className="sm-agent-question">{turn.question}</p>
+              {turn.evidence?.found && turn.evidence.position ? <p><strong>{turn.evidence.position.product_name}</strong> · {turn.evidence.position.storage_location_name}<br /><strong>{turn.evidence.position.quantity_on_hand} {turn.evidence.position.unit}</strong></p> : <p>{tr('No visible stock position. This does not mean zero.', 'Nema vidljive pozicije zalihe. To ne znači nula.')}</p>}
+            </>}
+          </article>)}
+        </div>}
+        <form onSubmit={search}>
+          <label>{tr('Find product or storage location', 'Pronađi proizvod ili skladišnu lokaciju')}
+            <input value={query} maxLength={100} onChange={event => setQuery(event.target.value)} disabled={busy} />
+          </label>
+          <button type="submit" disabled={busy || query.trim().length < 2}>{tr('Search positions', 'Pretraži pozicije')}</button>
+        </form>
+        {positions.length > 0 && <label>{tr('Confirm exact stock position', 'Potvrdi točnu poziciju zalihe')}
+          <select disabled={busy} value={selection ? selectionKey(selection) : ''} onChange={event => { setSelection(positions.find(p => selectionKey(p) === event.target.value) || null); setReuse(false); }}>
+            <option value="">{tr('Select product and location', 'Odaberi proizvod i lokaciju')}</option>
+            {positions.map(p => <option key={selectionKey(p)} value={selectionKey(p)}>{p.product_name} — {p.storage_location_name}</option>)}
+          </select>
+        </label>}
+        {canReuse && <label className="sm-agent-check"><input type="checkbox" checked={reuse} disabled={busy} onChange={event => { setReuse(event.target.checked); if (event.target.checked) setSelection(null); }} />{tr('Use the last product and location again', 'Ponovno koristi zadnji proizvod i lokaciju')}</label>}
+        <form onSubmit={send}>
+          <label>{tr('Your question', 'Tvoje pitanje')}<textarea value={question} maxLength={2000} rows={3} disabled={busy} onChange={event => setQuestion(event.target.value)} placeholder={tr('How many are in stock now?', 'Koliko ih sada ima na zalihi?')} /></label>
+          <label className="sm-agent-check"><input type="checkbox" checked={confirmed} disabled={busy} onChange={event => setConfirmed(event.target.checked)} />{tr('Send this question and limited stock evidence to the configured external AI provider and save this turn in my private history.', 'Pošalji ovo pitanje i ograničene podatke o zalihi vanjskom AI pružatelju te spremi ovaj dio razgovora u moju privatnu povijest.')}</label>
+          <button className="sm-agent-send" type="submit" disabled={busy || uncertain || !confirmed || !question.trim() || (!selection && !(reuse && canReuse)) || (thread?.version ?? 0) >= 20}>{busy ? tr('Working…', 'Obrađujem…') : tr('Ask assistant', 'Pitaj asistenta')}</button>
+        </form>
+        {error && <p className="sm-agent-error" role="alert">{error}</p>}
+        {notice && <p className="sm-agent-note" role="status">{notice}</p>}
+        <small>{tr('Up to 20 turns per conversation. History is visible for 30 days after its last update.', 'Do 20 upita po razgovoru. Povijest je vidljiva 30 dana nakon zadnjeg ažuriranja.')}</small>
+      </div>
+    </section>}
+  </div>;
+}
