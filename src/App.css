@@ -1833,7 +1833,7 @@ main[data-route-scroll-container] .io-advanced-inventory-page [data-tenant-form-
     text-transform: none !important;
     letter-spacing: normal !important;
   }
-  .io-workspace-page:is(.io-suppliers-page, .io-stock-page, .io-stock-movements-page, .io-stock-transfers-page, .io-storage-locations-page, .io-advanced-inventory-page, .io-reservations-page, .io-execution-requests-page) table:not(:where(form *, [data-tenant-form-surface="true"] *, [role="dialog"] *, [data-tenant-form-region="dialog"] *)):not(:has(input, select, textarea, [role="combobox"], [contenteditable="true"])) > tbody > tr > td:not([colspan]),
+  .io-workspace-page:is(.io-suppliers-page, .io-stock-page, .io-stock-movements-page, .io-stock-transfers-page, .io-storage-locations-page, .io-advanced-inventory-page, .io-reservations-page, .io-execution-requests-page) table:not(:where(form *, [data-tenant-form-surface="true"] *, [role="dialog"] *, [data-tenant-form-region="dialog"] *)):not(:has(input, select, textarea, [role="combobox"], [contenteditable="true"])) > tbody > tr > td:not([colspan]):not(:where(.io-advanced-inventory-page td[style*="padding-left:"])),
   .io-workspace-page.execution-tasks-page .execution-tasks-table > tbody > tr > td:not([colspan]),
   .io-workspace-page.reports-page .reports-table > tbody > tr > td:not([colspan]),
   .io-workspace-page.purchase-orders-page .purchase-orders-table:not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *)) > tbody > tr > td:not([colspan]) {
@@ -2101,5 +2101,48 @@ main[data-route-scroll-container] .io-advanced-inventory-page [data-tenant-form-
   .decision-intelligence-page .learning-feedback-page section.card.learning-feedback-trend > .learning-feedback-trend__wrap > table.learning-feedback-trend__table:not(:where(form *, [role="dialog"] *, [data-tenant-form-region="dialog"] *, .learning-feedback-review-board *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:not([colspan]) :is(button, a.button),
   .decision-intelligence-page.adaptive-policy-page--refined section.card.adaptive-policy-evidence-section > .table-wrap > table.data-table.adaptive-policy-table:not(:where(form *, [role="dialog"] *, [data-tenant-form-region="dialog"] *, .learning-feedback-review-board *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:not([colspan]) :is(button, a.button) {
     font-variant-numeric: normal;
+  }
+}
+
+/* SMOOOZ visual consistency — Batch 12: requisition evidence and hierarchy.
+   Fulfillment readiness and history are read-only evidence; the selected
+   request item grid is intentionally excluded even when editing is unavailable.
+   The hierarchy path cell retains its source-defined depth padding. The
+   Batch 4 cell selector above excludes that inline padding-left cell only. */
+@media screen {
+  .io-workspace-page.io-requisitions-page section.app-panel[style*="scroll-margin-top: 104px"] > div > div[style*="display: flex"][style*="flex-direction: column"][style*="gap: 10px"][style*="margin-top: 16px"] > div[style*="overflow-x: auto"][style*="border-radius: 10px"] > table[style*="width: 100%"][style*="border-collapse: collapse"]:has(> thead > tr > th:nth-child(8):last-child):not(:where(form *, [role="dialog"] *, [data-tenant-form-region="dialog"] *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > thead > tr > th,
+  .io-workspace-page.io-requisitions-page section.app-panel[style*="scroll-margin-top: 104px"] > div > div[style*="display: grid"][style*="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr))"][style*="margin-top: 16px"] > div[style*="overflow-x: auto"][style*="border-radius: 10px"] > table[style*="width: 100%"][style*="border-collapse: collapse"]:has(> thead > tr > th:nth-child(7):last-child):not(:where(form *, [role="dialog"] *, [data-tenant-form-region="dialog"] *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > thead > tr > th {
+    background: #f8fafc !important;
+    color: #475569 !important;
+    border-bottom-color: #e2e8f0 !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    padding: 12px !important;
+    text-transform: none !important;
+    letter-spacing: normal !important;
+  }
+  .io-workspace-page.io-requisitions-page section.app-panel[style*="scroll-margin-top: 104px"] > div > div[style*="display: flex"][style*="flex-direction: column"][style*="gap: 10px"][style*="margin-top: 16px"] > div[style*="overflow-x: auto"][style*="border-radius: 10px"] > table[style*="width: 100%"][style*="border-collapse: collapse"]:has(> thead > tr > th:nth-child(8):last-child):not(:where(form *, [role="dialog"] *, [data-tenant-form-region="dialog"] *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:not([colspan]),
+  .io-workspace-page.io-requisitions-page section.app-panel[style*="scroll-margin-top: 104px"] > div > div[style*="display: grid"][style*="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr))"][style*="margin-top: 16px"] > div[style*="overflow-x: auto"][style*="border-radius: 10px"] > table[style*="width: 100%"][style*="border-collapse: collapse"]:has(> thead > tr > th:nth-child(7):last-child):not(:where(form *, [role="dialog"] *, [data-tenant-form-region="dialog"] *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:not([colspan]) {
+    font-size: 13px !important;
+    padding: 12px !important;
+    vertical-align: top !important;
+    font-variant-numeric: tabular-nums;
+  }
+  .io-workspace-page.io-advanced-inventory-page table:not(:where(form *, [data-tenant-form-surface="true"] *, [role="dialog"] *, [data-tenant-form-region="dialog"] *)):not(:has(input, select, textarea, [role="combobox"], [contenteditable="true"])) > tbody > tr > td:not([colspan])[style*="padding-left:"] {
+    font-size: 13px !important;
+    padding-top: 12px !important;
+    padding-right: 12px !important;
+    padding-bottom: 12px !important;
+    vertical-align: top !important;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Fulfillment history is evidence, not a workflow entry grid. Stack its
+   existing heading above the full-width scrollable table when populated. */
+@media screen {
+  .io-workspace-page.io-requisitions-page section.app-panel[style*="scroll-margin-top: 104px"] > div > div[style*="display: grid"][style*="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr))"][style*="margin-top: 16px"]:has(> div[style*="overflow-x: auto"][style*="border-radius: 10px"] > table[style*="border-collapse: collapse"] > thead > tr > th:nth-child(7):last-child):not(:where(form *, [role="dialog"] *, [data-tenant-form-region="dialog"] *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) {
+    grid-template-columns: minmax(0, 1fr) !important;
+    align-items: start !important;
   }
 }
