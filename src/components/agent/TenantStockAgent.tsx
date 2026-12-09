@@ -6,7 +6,7 @@ import { getAccessToken, getCurrentTenantSessionId, getTenantObservabilityIdenti
 import { hasPermission, TENANT_PERMISSIONS, TENANT_PERMISSION_SNAPSHOT_EVENT } from '../../lib/permissions';
 import { useAppTranslation } from '../../i18n/I18nContext';
 import './TenantStockAgent.css';
-import { stockAgentPageContext, uniquePagePosition, stockAgentProductLink, questionPositionIsStale } from './stockAgentPageContext';
+import { stockAgentPageContext, uniquePagePosition, stockAgentProductLink, questionPositionIsStale, stockAgentContextKey, privateAgentMutationKey } from './stockAgentPageContext';
 
 type Selection = { product_id: string; storage_location_id: string };
 type Position = Selection & { product_name: string; storage_location_name: string };
@@ -69,10 +69,10 @@ function StockAgentAvailability({ identity, pathname, pageContext }: { identity:
     };
   }, [identity, pathname]);
   // Unmounting the session discards private data and ignores outstanding results.
-  return enabled ? <StockAgentSession identity={identity} pageContext={pageContext} onUnavailable={() => setEnabled(false)} /> : null;
+  return enabled ? <StockAgentSession identity={identity} pathname={pathname} pageContext={pageContext} onUnavailable={() => setEnabled(false)} /> : null;
 }
 
-function StockAgentSession({ identity, pageContext, onUnavailable }: { identity: string; pageContext: string; onUnavailable: () => void }) {
+function StockAgentSession({ identity, pathname, pageContext, onUnavailable }: { identity: string; pathname: string; pageContext: string; onUnavailable: () => void }) {
   const { locale } = useAppTranslation();
   const hr = locale === 'hr-HR';
   const tr = (en: string, cro: string) => hr ? cro : en;
@@ -84,14 +84,15 @@ function StockAgentSession({ identity, pageContext, onUnavailable }: { identity:
   const [selection, setSelection] = useState<Position | null>(null);
   const [reuse, setReuse] = useState(false);
   const [positionContext, setPositionContext] = useState<string | null>(null);
-  const currentContext = useRef(pageContext);
+  const contextKey = stockAgentContextKey(pathname, pageContext);
+  const currentContext = useRef(contextKey);
   useEffect(() => {
-    currentContext.current = pageContext;
-    if (positionContext !== null && positionContext !== pageContext) {
+    currentContext.current = contextKey;
+    if (positionContext !== null && positionContext !== contextKey) {
       setPositions([]); setSelection(null); setPositionContext(null); setConfirmed(false);
     }
-  }, [pageContext, positionContext]);
-  const pageSelectionStale = positionContext !== null && positionContext !== pageContext;
+  }, [contextKey, positionContext]);
+  const pageSelectionStale = positionContext !== null && positionContext !== contextKey;
   const [question, setQuestion] = useState('');
   const [questionSource, setQuestionSource] = useState<string | null>(null);
   const questionSelectionStale = questionPositionIsStale(questionSource, question);
@@ -115,11 +116,11 @@ function StockAgentSession({ identity, pageContext, onUnavailable }: { identity:
   const formatDate = (value: string) => new Date(value).toLocaleString(locale);
   const last = thread?.turns.at(-1);
   const canReuse = !!last?.selection && !last.unavailable;
-  function showError(reason: unknown) {
+  function showError(reason: unknown, mutation: boolean) {
     if (!valid()) return;
     if (reason instanceof ApiError) {
       if (reason.status === 401 || reason.status === 403 || reason.code === 'AGENT_CONVERSATION_DISABLED') { onUnavailable(); return; }
-      if (reason.status === 0 || reason.status === 409) {
+      if (mutation && (reason.status === 0 || reason.status === 409 || reason.status >= 500)) {
         setUncertain(true);
         setError(tr('The request may have been interrupted or the conversation changed. Reload history before sending again.', 'Zahtjev je možda prekinut ili se razgovor promijenio. Ponovno učitaj povijest prije slanja.'));
         return;
@@ -130,12 +131,13 @@ function StockAgentSession({ identity, pageContext, onUnavailable }: { identity:
       }
       if (reason.status === 429) { setError(tr('The hourly assistant limit has been reached.', 'Dosegnuto je satno ograničenje asistenta.')); return; }
     }
+    if (mutation && !(reason instanceof ApiError)) setUncertain(true);
     setError(tr('The assistant could not complete this request. No inventory change was requested. Check history before retrying.', 'Asistent nije mogao dovršiti zahtjev. Nije zatražena promjena zalihe. Provjeri povijest prije ponovnog slanja.'));
   }
-  async function perform(task: () => Promise<void>) {
+  async function perform(task: () => Promise<void>, mutation = false) {
     if (busyRef.current || !valid()) return;
     busyRef.current = true; setBusy(true); setError(''); setNotice('');
-    try { await task(); } catch (reason) { showError(reason); }
+    try { await task(); } catch (reason) { showError(reason, mutation); }
     finally { busyRef.current = false; if (valid()) setBusy(false); }
   }
   async function refreshList() {
@@ -162,16 +164,17 @@ function StockAgentSession({ identity, pageContext, onUnavailable }: { identity:
       if (thread) {
         try {
           const result = await apiRequest<Thread>(`${BASE}/conversations/${thread.id}`);
-          if (valid()) { setThread(result); setReuse(false); setSelection(null); }
+          if (valid()) { setThread(result); setReuse(false); setSelection(null); setPositions([]); setPositionContext(null); setQuestionSource(null); setConfirmed(false); }
         } catch (reason) {
           if (!(reason instanceof ApiError) || reason.status !== 404) throw reason;
           if (valid()) resetThread();
         }
       }
-      if (valid()) setUncertain(false);
+      if (valid()) { setUncertain(false); setConfirmed(false); setDeletePending(false); }
     });
   }
   function load(id: string) {
+    if (uncertain) return;
     if (!id) { resetThread(); return; }
     void perform(async () => {
       const result = await apiRequest<Thread>(`${BASE}/conversations/${id}`);
@@ -192,9 +195,9 @@ function StockAgentSession({ identity, pageContext, onUnavailable }: { identity:
   }
   function usePagePosition() {
     if (!pageContext) return;
-    const requestedContext = pageContext;
+    const requestedContext = contextKey;
     void perform(async () => {
-      const result = await apiRequest<{ positions: Position[]; truncated: boolean }>(`${BASE}/page-positions?${requestedContext}`);
+      const result = await apiRequest<{ positions: Position[]; truncated: boolean }>(`${BASE}/page-positions?${pageContext}`);
       if (!valid() || currentContext.current !== requestedContext) return;
       setPositions(result.positions); setPositionContext(requestedContext); setQuestionSource(null); setReuse(false); setConfirmed(false);
       setSelection(uniquePagePosition(result));
@@ -208,7 +211,7 @@ function StockAgentSession({ identity, pageContext, onUnavailable }: { identity:
     if (!submitted) return;
     void perform(async () => {
       const result = await apiRequest<{ positions: Position[]; truncated: boolean }>(`${BASE}/resolve-question`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST', idempotencyKey: privateAgentMutationKey(), headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ question: submitted, expected_session_id: getCurrentTenantSessionId() }), skipMutationFeedback: true
       });
       if (!valid()) return;
@@ -237,24 +240,24 @@ function StockAgentSession({ identity, pageContext, onUnavailable }: { identity:
     setConfirmed(false);
     void perform(async () => {
       const result = await apiRequest<Thread>(`${BASE}/conversations`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+        method: 'POST', idempotencyKey: privateAgentMutationKey(), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
         skipMutationFeedback: true
       });
       if (!valid()) return;
       setThread(result); setQuestion(''); setQuestionSource(null); setSelection(null); setReuse(false); setPositions([]); setPositionContext(null); setQuery('');
       await refreshList();
-    });
+    }, true);
   }
   function remove() {
-    if (!thread || !deletePending) return;
+    if (!thread || !deletePending || uncertain) return;
     void perform(async () => {
       await apiRequest<{ deleted: boolean }>(`${BASE}/conversations/${thread.id}`, {
-        method: 'DELETE', skipMutationFeedback: true
+        method: 'DELETE', idempotencyKey: privateAgentMutationKey(), skipMutationFeedback: true
       });
       if (!valid()) return;
       resetThread(); setUncertain(false);
       await refreshList();
-    });
+    }, true);
   }
   if (actorKey() !== identity) return null;
   return <div className="sm-agent-root" data-skip-global-action-feedback="true">
@@ -264,7 +267,7 @@ function StockAgentSession({ identity, pageContext, onUnavailable }: { identity:
       <div className="sm-agent-content">
         <p className="sm-agent-note">{tr('Read-only stock questions. Results show recorded on-hand stock, not available-to-promise.', 'Samo čitanje zaliha. Rezultati prikazuju evidentirano stanje, ne raspoloživu količinu za obećanu isporuku.')}</p>
         <label>{tr('Private conversation', 'Privatni razgovor')}
-          <select value={thread?.id || ''} disabled={busy} onChange={event => load(event.target.value)}>
+          <select value={thread?.id || ''} disabled={busy || uncertain} onChange={event => load(event.target.value)}>
             <option value="">{tr('New conversation', 'Novi razgovor')}</option>
             {thread && !list.some(item => item.id === thread.id) && <option value={thread.id}>{formatDate(thread.updated_at)}</option>}
             {list.map(item => <option key={item.id} value={item.id}>{formatDate(item.updated_at)} · {item.version}</option>)}
@@ -272,11 +275,11 @@ function StockAgentSession({ identity, pageContext, onUnavailable }: { identity:
         </label>
         <div className="sm-agent-row">
           <button type="button" disabled={busy} onClick={reload}>{tr('Reload history', 'Učitaj povijest')}</button>
-          {thread && <button type="button" disabled={busy} onClick={() => setDeletePending(true)}>{tr('Delete conversation', 'Izbriši razgovor')}</button>}
+          {thread && <button type="button" disabled={busy || uncertain} onClick={() => setDeletePending(true)}>{tr('Delete conversation', 'Izbriši razgovor')}</button>}
         </div>
         {deletePending && <div className="sm-agent-confirm" role="group" aria-label={tr('Confirm history deletion', 'Potvrda brisanja povijesti')}>
           <span>{tr('Permanently remove this conversation?', 'Trajno izbrisati ovaj razgovor?')}</span>
-          <div className="sm-agent-row"><button type="button" disabled={busy} onClick={remove}>{tr('Confirm deletion', 'Potvrdi brisanje')}</button><button type="button" disabled={busy} onClick={() => setDeletePending(false)}>{tr('Cancel', 'Odustani')}</button></div>
+          <div className="sm-agent-row"><button type="button" disabled={busy || uncertain} onClick={remove}>{tr('Confirm deletion', 'Potvrdi brisanje')}</button><button type="button" disabled={busy} onClick={() => setDeletePending(false)}>{tr('Cancel', 'Odustani')}</button></div>
         </div>}
         {thread && <div className="sm-agent-history" aria-label={tr('Conversation history', 'Povijest razgovora')}>
           {thread.turns.map((turn, index) => <article key={`${index}:${turn.created_at}`} className="sm-agent-turn">

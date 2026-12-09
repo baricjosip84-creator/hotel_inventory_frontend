@@ -14,7 +14,7 @@ function compile(name) {
 }
 const mod = { exports: {} };
 vm.runInNewContext(compile('stockAgentPageContext.ts'), { exports: mod.exports, URLSearchParams });
-const { stockAgentPageContext: context, uniquePagePosition: choose, stockAgentProductLink: link, questionPositionIsStale: stale } = mod.exports;
+const { stockAgentPageContext: context, uniquePagePosition: choose, stockAgentProductLink: link, questionPositionIsStale: stale, stockAgentContextKey: contextKey, privateAgentMutationKey: privateKey } = mod.exports;
 const id='10000000-0000-4000-8000-0000000000ab';
 const other='20000000-0000-4000-8000-0000000000cd';
 const stock=`stock_id=${id}`, product=`product_id=${other}`;
@@ -38,6 +38,16 @@ const cases = [
   ['question proposal stays current for unchanged question',()=>assert.equal(stale('How many towels?', ' How many towels? '),false)],
   ['edited question invalidates derived selection',()=>assert.equal(stale('How many towels?', 'How many soap?'),true)],
   ['manual selection is independent of question lookup',()=>assert.equal(stale(null,'How many soap?'),false)],
+  ['existing product-filter pages supported',()=>{ for(const path of ['/products','/purchase-orders','/procurement-recommendations','/stock-transfers','/stock-movements']) assert.equal(context(path,'?'+product),product); }],
+  ['movement location and product combine',()=>assert.equal(context('/stock-movements','?storage_location_id='+id+'&'+product),product+'&storage_location_id='+id)],
+  ['existing movement aliases supported',()=>assert.equal(context('/stock-movements','?productId='+other+'&storageLocationId='+id),product+'&storage_location_id='+id)],
+  ['ambiguous aliases and repeated location rejected',()=>{assert.equal(context('/stock-movements','?'+product+'&productId='+other),'');assert.equal(context('/stock-movements','?storage_location_id='+id+'&storage_location_id='+id),'');}],
+  ['transfer from/to filters are not stock location hints',()=>assert.equal(context('/stock-transfers','?from_storage_location_id='+id+'&to_storage_location_id='+other+'&'+product),product)],
+  ['stock ID and arbitrary fields ignored outside stock',()=>assert.equal(context('/products','?'+stock+'&token=fixture'),'')],
+  ['route change invalidates prior same-product context',()=>assert.notEqual(contextKey('/products',product),contextKey('/stock',product))],
+  ['private request requires opaque secure UUID',()=>{assert.equal(privateKey({randomUUID:()=>id}),id);assert.throws(()=>privateKey({}));assert.throws(()=>privateKey({randomUUID:()=> 'not-a-uuid'}));}],
+  ['all private mutations explicitly bypass shared body fingerprint cache without disabling idempotency',()=>{const source=fs.readFileSync(path.join(root,'TenantStockAgent.tsx'),'utf8');assert.equal((source.match(/idempotencyKey: privateAgentMutationKey\(\)/g)||[]).length,3);assert.ok(!source.includes('skipIdempotencyKey'));const api=fs.readFileSync(path.join(root,'../../lib/api.ts'),'utf8');assert.ok(api.includes("if (options.idempotencyKey || headers.has('Idempotency-Key')) return null;"));}],
+  ['ambiguous send/delete failure requires reload',()=>{const source=fs.readFileSync(path.join(root,'TenantStockAgent.tsx'),'utf8');assert.ok(source.includes('mutation && (reason.status === 0 || reason.status === 409 || reason.status >= 500)'));assert.ok(source.includes('if (!thread || !deletePending || uncertain) return;'));assert.equal((source.match(/}, true\);/g)||[]).length,2);}],
   ['assistant TSX transpile diagnostics clear',()=>compile('TenantStockAgent.tsx')]
 ];
 for(const [name,fn] of cases) {fn();console.log('PASS '+name);}
