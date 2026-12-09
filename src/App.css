@@ -2037,3 +2037,32 @@ main[data-route-scroll-container] .io-advanced-inventory-page [data-tenant-form-
     font-variant-numeric: normal;
   }
 }
+
+/* SMOOOZ visual consistency — Batch 10: forecast and optimization evidence.
+   Only the nine source-reviewed EvidenceSection tables. Insights has
+   interactive review queues and separate print HTML, not native screen tables.
+   Preserve native table widths, min-widths, scroll wrappers, word wrapping,
+   row borders/states, disclosure controls, decision forms and print. */
+@media screen {
+  .decision-intelligence-page[data-probabilistic-forecasting-refined="true"] section.card.forecast-evidence-section > .table-wrap > table.data-table.forecast-table:not(:where(form *, [role="dialog"] *, [data-tenant-form-region="dialog"] *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > thead > tr > th,
+  .decision-intelligence-page[data-cross-domain-optimization-refined="true"] section.card.cross-domain-section > .table-wrap > table.data-table.cross-domain-table:not(:where(form *, [role="dialog"] *, [data-tenant-form-region="dialog"] *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > thead > tr > th {
+    background: #f8fafc !important;
+    color: #475569 !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    padding: 12px !important;
+    text-transform: none !important;
+    letter-spacing: normal !important;
+  }
+  .decision-intelligence-page[data-probabilistic-forecasting-refined="true"] section.card.forecast-evidence-section > .table-wrap > table.data-table.forecast-table:not(:where(form *, [role="dialog"] *, [data-tenant-form-region="dialog"] *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:not([colspan]),
+  .decision-intelligence-page[data-cross-domain-optimization-refined="true"] section.card.cross-domain-section > .table-wrap > table.data-table.cross-domain-table:not(:where(form *, [role="dialog"] *, [data-tenant-form-region="dialog"] *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:not([colspan]) {
+    font-size: 13px !important;
+    padding: 12px !important;
+    vertical-align: top !important;
+    font-variant-numeric: tabular-nums;
+  }
+  .decision-intelligence-page[data-probabilistic-forecasting-refined="true"] section.card.forecast-evidence-section > .table-wrap > table.data-table.forecast-table:not(:where(form *, [role="dialog"] *, [data-tenant-form-region="dialog"] *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:not([colspan]) button,
+  .decision-intelligence-page[data-cross-domain-optimization-refined="true"] section.card.cross-domain-section > .table-wrap > table.data-table.cross-domain-table:not(:where(form *, [role="dialog"] *, [data-tenant-form-region="dialog"] *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:not([colspan]) button {
+    font-variant-numeric: normal;
+  }
+}
