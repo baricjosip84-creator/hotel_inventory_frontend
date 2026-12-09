@@ -1903,3 +1903,45 @@ main[data-route-scroll-container] .io-advanced-inventory-page [data-tenant-form-
     font-size: 11.5px;
   }
 }
+
+/* SMOOOZ visual consistency — Batch 7: procurement and replenishment tables.
+   Review-only outcome tables and recommendation selection registry. Preserve
+   native widths, scroll wrappers, row state colors, warnings and controls.
+   Procurement's four inline tables currently share a direct overflow-x wrapper:
+   two eight-column tables (PO drafts, outcomes), two six-column tables without
+   a margin-top on that wrapper (scheduled run results, execution history).
+   The six-column exception queue has margin-top and is the last governance
+   section. Exclude it even when empty; guard against any editable descendants.
+   Replenishment decision grids are excluded by section and explicit modifiers. */
+@media screen {
+  .io-workspace-page.replenishment-planning-page #replenishment-outcomes .replenishment-planning-table-wrap > table.replenishment-planning-table:not(.replenishment-planning-table--transfers, .replenishment-planning-table--purchases):not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *, form *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > thead > tr > th,
+  .io-workspace-page.procurement-recommendations-page .procurement-recommendations-table-wrap > table.procurement-recommendations-table:not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *, form *)):not(:has(input:not([type="checkbox"]), select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > thead > tr > th,
+  .io-workspace-page.procurement-recommendations-page div[style*="overflow-x: auto"] > table[style]:has(> thead > tr > th:nth-child(8):last-child):not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *, form *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > thead > tr > th,
+  .io-workspace-page.procurement-recommendations-page div[style*="overflow-x: auto"]:not([style*="margin-top"]) > table[style]:has(> thead > tr > th:nth-child(6):last-child):not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *, form *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))):not(:where(.procurement-recommendations-scroll-anchor > details > div > section:last-child *)) > thead > tr > th {
+    background: #f8fafc !important;
+    color: #475569 !important;
+    border-bottom-color: #e2e8f0 !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    padding: 12px !important;
+    text-transform: none !important;
+    letter-spacing: normal !important;
+  }
+  .io-workspace-page.replenishment-planning-page #replenishment-outcomes .replenishment-planning-table-wrap > table.replenishment-planning-table:not(.replenishment-planning-table--transfers, .replenishment-planning-table--purchases):not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *, form *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:not([colspan]),
+  .io-workspace-page.procurement-recommendations-page .procurement-recommendations-table-wrap > table.procurement-recommendations-table:not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *, form *)):not(:has(input:not([type="checkbox"]), select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:not([colspan]),
+  .io-workspace-page.procurement-recommendations-page div[style*="overflow-x: auto"] > table[style]:has(> thead > tr > th:nth-child(8):last-child):not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *, form *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:not([colspan]),
+  .io-workspace-page.procurement-recommendations-page div[style*="overflow-x: auto"]:not([style*="margin-top"]) > table[style]:has(> thead > tr > th:nth-child(6):last-child):not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *, form *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))):not(:where(.procurement-recommendations-scroll-anchor > details > div > section:last-child *)) > tbody > tr > td:not([colspan]) {
+    font-size: 13px !important;
+    padding: 12px !important;
+    vertical-align: top !important;
+    font-variant-numeric: tabular-nums;
+  }
+  /* Native selection and PO navigation inherit the old cell font sizes.
+     Keep these controls independent of the new record typography. */
+  .io-workspace-page.procurement-recommendations-page .procurement-recommendations-table-wrap > table.procurement-recommendations-table:not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *, form *)):not(:has(input:not([type="checkbox"]), select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:first-child > input[type="checkbox"] {
+    font-size: 12px;
+  }
+  .io-workspace-page.procurement-recommendations-page div[style*="overflow-x: auto"] > table[style]:has(> thead > tr > th:nth-child(8):last-child):not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *, form *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:nth-child(8) > button {
+    font-size: 14px;
+  }
+}
