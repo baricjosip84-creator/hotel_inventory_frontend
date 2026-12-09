@@ -1945,3 +1945,62 @@ main[data-route-scroll-container] .io-advanced-inventory-page [data-tenant-form-
     font-size: 14px;
   }
 }
+
+/* SMOOOZ visual consistency — Batch 8: Products and Inventory Usage.
+   Reviewed product catalog, packages, archive and costing tables use the
+   existing 980/860/760px inline widths and 8/5,7/5,6,7 column shapes.
+   Usage summaries, evidence and ledger use 4/6/10/11 columns. The 9-column
+   period closure history is a direct child table wrapper of the existing
+   full-width section; bulk readiness (9) and recording result (8) are excluded.
+   Keep native widths, scroll wrappers, row states, controls and full-span
+   empty cells. No editable descendants, dialog, print or form elements. */
+@media screen {
+  .io-workspace-page.io-products-page div[style*="overflow-x: auto"] > table[style][style*="min-width: 980px"]:is(:has(> thead > tr > th:nth-child(8):last-child)):not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *, form *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > thead > tr > th,
+  .io-workspace-page.io-products-page div[style*="overflow-x: auto"] > table[style][style*="min-width: 860px"]:is(:has(> thead > tr > th:nth-child(5):last-child), :has(> thead > tr > th:nth-child(7):last-child)):not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *, form *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > thead > tr > th,
+  .io-workspace-page.io-products-page div[style*="overflow-x: auto"] > table[style][style*="min-width: 760px"]:is(:has(> thead > tr > th:nth-child(5):last-child), :has(> thead > tr > th:nth-child(6):last-child), :has(> thead > tr > th:nth-child(7):last-child)):not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *, form *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > thead > tr > th,
+  .io-workspace-page.io-usage-ledger-page div[style*="overflow-x: auto"] > table[style*="min-width: 760px"]:is(:has(> thead > tr > th:nth-child(4):last-child), :has(> thead > tr > th:nth-child(6):last-child), :has(> thead > tr > th:nth-child(10):last-child), :has(> thead > tr > th:nth-child(11):last-child)):not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *, form *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > thead > tr > th,
+  .io-workspace-page.io-usage-ledger-page section[style*="grid-column: 1 / -1"] > div[style*="overflow-x: auto"] > table[style*="min-width: 760px"]:is(:has(> thead > tr > th:nth-child(9):last-child)):not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *, form *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > thead > tr > th {
+    background: #f8fafc !important;
+    color: #475569 !important;
+    border-bottom-color: #e2e8f0 !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    padding: 12px !important;
+    text-transform: none !important;
+    letter-spacing: normal !important;
+  }
+  .io-workspace-page.io-products-page div[style*="overflow-x: auto"] > table[style][style*="min-width: 980px"]:is(:has(> thead > tr > th:nth-child(8):last-child)):not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *, form *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:not([colspan]),
+  .io-workspace-page.io-products-page div[style*="overflow-x: auto"] > table[style][style*="min-width: 860px"]:is(:has(> thead > tr > th:nth-child(5):last-child), :has(> thead > tr > th:nth-child(7):last-child)):not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *, form *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:not([colspan]),
+  .io-workspace-page.io-products-page div[style*="overflow-x: auto"] > table[style][style*="min-width: 760px"]:is(:has(> thead > tr > th:nth-child(5):last-child), :has(> thead > tr > th:nth-child(6):last-child), :has(> thead > tr > th:nth-child(7):last-child)):not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *, form *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:not([colspan]),
+  .io-workspace-page.io-usage-ledger-page div[style*="overflow-x: auto"] > table[style*="min-width: 760px"]:is(:has(> thead > tr > th:nth-child(4):last-child), :has(> thead > tr > th:nth-child(6):last-child), :has(> thead > tr > th:nth-child(10):last-child), :has(> thead > tr > th:nth-child(11):last-child)):not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *, form *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:not([colspan]),
+  .io-workspace-page.io-usage-ledger-page section[style*="grid-column: 1 / -1"] > div[style*="overflow-x: auto"] > table[style*="min-width: 760px"]:is(:has(> thead > tr > th:nth-child(9):last-child)):not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *, form *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:not([colspan]) {
+    font-size: 13px !important;
+    padding: 12px !important;
+    vertical-align: top !important;
+    font-variant-numeric: tabular-nums;
+  }
+  /* Preserve inherited action text sizes; earlier explicit action family
+     rules still win. Secondary usage details retain a smaller hierarchy. */
+  .io-workspace-page.io-products-page div[style*="overflow-x: auto"] > table[style][style*="min-width: 980px"]:is(:has(> thead > tr > th:nth-child(8):last-child)):not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *, form *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:not([colspan]) button,
+  .io-workspace-page.io-products-page div[style*="overflow-x: auto"] > table[style][style*="min-width: 860px"]:is(:has(> thead > tr > th:nth-child(5):last-child), :has(> thead > tr > th:nth-child(7):last-child)):not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *, form *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:not([colspan]) button,
+  .io-workspace-page.io-products-page div[style*="overflow-x: auto"] > table[style][style*="min-width: 760px"]:is(:has(> thead > tr > th:nth-child(5):last-child), :has(> thead > tr > th:nth-child(6):last-child), :has(> thead > tr > th:nth-child(7):last-child)):not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *, form *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:not([colspan]) button {
+    font-size: 14px;
+    font-variant-numeric: normal;
+  }
+  .io-workspace-page.io-usage-ledger-page div[style*="overflow-x: auto"] > table[style*="min-width: 760px"]:is(:has(> thead > tr > th:nth-child(4):last-child), :has(> thead > tr > th:nth-child(6):last-child), :has(> thead > tr > th:nth-child(10):last-child), :has(> thead > tr > th:nth-child(11):last-child)):not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *, form *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:not([colspan]) button,
+  .io-workspace-page.io-usage-ledger-page section[style*="grid-column: 1 / -1"] > div[style*="overflow-x: auto"] > table[style*="min-width: 760px"]:is(:has(> thead > tr > th:nth-child(9):last-child)):not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *, form *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:not([colspan]) button {
+    font-size: var(--smoooz-b8-usage-action-font, 1rem);
+    font-variant-numeric: normal;
+  }
+  .io-workspace-page.io-usage-ledger-page div[style*="overflow-x: auto"] > table[style*="min-width: 760px"]:is(:has(> thead > tr > th:nth-child(4):last-child), :has(> thead > tr > th:nth-child(6):last-child), :has(> thead > tr > th:nth-child(10):last-child), :has(> thead > tr > th:nth-child(11):last-child)):not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *, form *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:not([colspan]) small,
+  .io-workspace-page.io-usage-ledger-page section[style*="grid-column: 1 / -1"] > div[style*="overflow-x: auto"] > table[style*="min-width: 760px"]:is(:has(> thead > tr > th:nth-child(9):last-child)):not(:where([role="dialog"] *, [data-tenant-form-region="dialog"] *, form *)):not(:has(input, select, textarea, [role="combobox"], [role="textbox"], [contenteditable]:not([contenteditable="false"]))) > tbody > tr > td:not([colspan]) small {
+    font-size: 12px;
+  }
+}
+/* Match the existing responsive body font inherited by usage ledger actions. */
+@media screen and (max-width: 960px) {
+  .io-workspace-page.io-usage-ledger-page { --smoooz-b8-usage-action-font: 15px; }
+}
+@media screen and (max-width: 640px) {
+  .io-workspace-page.io-usage-ledger-page { --smoooz-b8-usage-action-font: 14px; }
+}
