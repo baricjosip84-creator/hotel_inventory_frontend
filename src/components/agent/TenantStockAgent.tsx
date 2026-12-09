@@ -120,6 +120,11 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable }: {
     if (!valid()) return;
     if (reason instanceof ApiError) {
       if (reason.status === 401 || reason.status === 403 || reason.code === 'AGENT_CONVERSATION_DISABLED') { onUnavailable(); return; }
+      if (reason.code === 'AGENT_CONVERSATION_RETENTION_PROTECTED') {
+        setDeletePending(false);
+        setError(tr('This conversation cannot be deleted because it is protected by the retention policy.', 'Razgovor nije moguće izbrisati zbog pravila čuvanja podataka.'));
+        return;
+      }
       if (mutation && (reason.status === 0 || reason.status === 409 || reason.status >= 500)) {
         setUncertain(true);
         setError(tr('The request may have been interrupted or the conversation changed. Reload history before sending again.', 'Zahtjev je možda prekinut ili se razgovor promijenio. Ponovno učitaj povijest prije slanja.'));
