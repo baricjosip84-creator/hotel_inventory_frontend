@@ -2240,3 +2240,20 @@ main[data-route-scroll-container] .io-advanced-inventory-page [data-tenant-form-
     overflow-wrap: break-word;
   }
 }
+
+/* SMOOOZ Inventory visual Batch 17 — operational text metrics.
+   Extend the existing compact text-metric treatment only to verified
+   long textual summary values. Preserve numeric KPIs, status colors,
+   the separate Intelligence Review readiness grid and print layouts. */
+@media screen {
+  main[data-route-scroll-container] .io-workspace-page.operational-action-center-page > .io-workspace-stats > .io-workspace-stat[data-tone="neutral"]:nth-child(4):last-child > .io-workspace-stat__value,
+  main[data-route-scroll-container] .io-workspace-page.workspace-page > .io-workspace-stats:has(> .io-workspace-stat:nth-child(4):last-child) > .io-workspace-stat[data-tone="blue"]:first-child > .io-workspace-stat__value,
+  main[data-route-scroll-container] .io-workspace-page.ai-copilot-page > .io-workspace-stats:has(> .io-workspace-stat:nth-child(4):last-child) > .io-workspace-stat[data-tone="blue"]:first-child > .io-workspace-stat__value,
+  main[data-route-scroll-container] .io-workspace-page.ai-review-page--refined > .io-workspace-stats > .io-workspace-stat[data-tone="good"]:nth-child(4):last-child > .io-workspace-stat__value {
+    font-size: clamp(18px, 1.45vw, 21px);
+    line-height: 1.16;
+    letter-spacing: -0.01em;
+    word-break: normal;
+    overflow-wrap: break-word;
+  }
+}
