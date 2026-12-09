@@ -2224,3 +2224,19 @@ main[data-route-scroll-container] .io-advanced-inventory-page [data-tenant-form-
     min-height: 38px !important;
   }
 }
+
+/* SMOOOZ Inventory visual Batch 16 — governance posture text metrics.
+   The final slate card in each of these fixed summary grids is textual,
+   unlike its numeric siblings. Use the existing compact metric scale.
+   Keep ordinary word boundaries; exceptionally long tokens may still wrap
+   to avoid overflowing the card. Do not alter the grid or numeric metrics. */
+@media screen {
+  main[data-route-scroll-container] .io-workspace-page.adaptive-policy-page--refined > .io-workspace-stats > .io-workspace-stat[data-tone="slate"]:nth-child(6):last-child > .io-workspace-stat__value,
+  main[data-route-scroll-container] .io-workspace-page[data-probabilistic-forecasting-refined="true"] > .io-workspace-stats > .io-workspace-stat[data-tone="slate"]:nth-child(5):last-child > .io-workspace-stat__value {
+    font-size: clamp(18px, 1.45vw, 21px);
+    line-height: 1.16;
+    letter-spacing: -0.01em;
+    word-break: normal;
+    overflow-wrap: break-word;
+  }
+}
