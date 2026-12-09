@@ -2148,3 +2148,41 @@ main[data-route-scroll-container] .io-advanced-inventory-page [data-tenant-form-
     align-items: start !important;
   }
 }
+
+
+/* SMOOOZ visual consistency — Batch 14: ordinary registry filters.
+   Scope to existing filter boundaries; retain native dates, validation, checkbox,
+   schedule editors, table controls and responsive layout ownership. */
+@media screen {
+  .io-workspace-page.sessions-page .sessions-filters > .sessions-filter-field > select,
+  .io-workspace-page.tenant-audit-page .tenant-audit-filter-grid > .tenant-audit-field > :is(input:not([type]), input[type="text"], input[type="search"], select),
+  .io-workspace-page.automation-schedules-page .automation-schedules-filters > label > :is(input:not([type]), input[type="text"], input[type="search"], select) {
+    box-sizing: border-box !important;
+    height: 40px !important;
+    min-height: 40px !important;
+    font-size: 13px !important;
+    line-height: 20px !important;
+    border-radius: 9px !important;
+    padding: 7px 10px !important;
+  }
+  .io-workspace-page.sessions-page .sessions-filters > .sessions-filter-field > select:not([multiple]):not([size]),
+  .io-workspace-page.tenant-audit-page .tenant-audit-filter-grid > .tenant-audit-field > select:not([multiple]):not([size]),
+  .io-workspace-page.automation-schedules-page .automation-schedules-filters > label > select:not([multiple]):not([size]) {
+    padding-right: 36px !important;
+  }
+  /* Audit helper/error text can make grid items taller. Do not stretch controls. */
+  .io-workspace-page.tenant-audit-page .tenant-audit-filter-grid > .tenant-audit-field {
+    align-content: start;
+  }
+  .io-workspace-page.sessions-page .sessions-filters > .sessions-filter-field,
+  .io-workspace-page.tenant-audit-page .tenant-audit-filter-grid > .tenant-audit-field,
+  .io-workspace-page.automation-schedules-page .automation-schedules-filters > label {
+    font-size: 13px !important;
+  }
+  .io-workspace-page.sessions-page .sessions-filters > .sessions-filter-field > select:focus-visible,
+  .io-workspace-page.tenant-audit-page .tenant-audit-filter-grid > .tenant-audit-field > :is(input:not([type]), input[type="text"], input[type="search"], select):focus-visible,
+  .io-workspace-page.automation-schedules-page .automation-schedules-filters > label > :is(input:not([type]), input[type="text"], input[type="search"], select):focus-visible {
+    outline: 2px solid #2563eb !important;
+    outline-offset: 2px !important;
+  }
+}
