@@ -1,0 +1,24 @@
+/* Scoped to the new, feature-gated assistant only. Existing tenant CSS unchanged. */
+.sm-agent-root { position: fixed; right: 16px; bottom: 18px; z-index: 45; font-size: 13px; color: #0f172a; }
+.sm-agent-root *, .sm-agent-root *::before, .sm-agent-root *::after { box-sizing: border-box; }
+.sm-agent-root .sm-agent-launch, .sm-agent-root .sm-agent-send { background: #0f2749; color: #fff; border: 1px solid #0f2749; border-radius: 8px; padding: 10px 14px; font-weight: 700; }
+.sm-agent-root .sm-agent-panel { width: min(440px, calc(100vw - 32px)); max-height: min(760px, calc(100dvh - 36px)); display: flex; flex-direction: column; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 12px; box-shadow: 0 12px 40px rgba(15,23,42,.24); overflow: hidden; }
+.sm-agent-root .sm-agent-header { background: #0f2749; color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; }
+.sm-agent-root .sm-agent-header h2 { font-size: 16px; margin: 0; color: inherit; }
+.sm-agent-root .sm-agent-header button { color: #fff; background: transparent; border: 1px solid #94a3b8; min-width: 32px; }
+.sm-agent-root .sm-agent-content { display: flex; flex-direction: column; gap: 10px; padding: 14px; overflow: auto; min-height: 0; }
+.sm-agent-root .sm-agent-content p { margin: 3px 0; overflow-wrap: anywhere; }
+.sm-agent-root .sm-agent-content form, .sm-agent-root .sm-agent-content label { display: flex; flex-direction: column; gap: 5px; }
+.sm-agent-root .sm-agent-content label { font-weight: 600; }
+.sm-agent-root input:not([type=checkbox]), .sm-agent-root select, .sm-agent-root textarea { width: 100%; min-width: 0; border: 1px solid #94a3b8; background: #fff; color: #0f172a; padding: 8px; border-radius: 6px; font: inherit; }
+.sm-agent-root .sm-agent-content .sm-agent-check { display: flex; flex-direction: row; align-items: flex-start; font-weight: 400; gap: 8px; }
+.sm-agent-root .sm-agent-check input { flex: 0 0 auto; margin: 3px 0 0; }
+.sm-agent-root button { cursor: pointer; font: inherit; border: 1px solid #94a3b8; border-radius: 7px; color: #0f172a; background: #eef2f7; padding: 7px 10px; }
+.sm-agent-root button:disabled { opacity: .6; cursor: not-allowed; }
+.sm-agent-root button:focus-visible, .sm-agent-root input:focus-visible, .sm-agent-root select:focus-visible, .sm-agent-root textarea:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.sm-agent-root .sm-agent-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.sm-agent-root .sm-agent-note, .sm-agent-root small { color: #475569; }
+.sm-agent-root .sm-agent-error { color: #991b1b; border: 1px solid #fecaca; background: #fff1f2; border-radius: 6px; padding: 8px; }
+.sm-agent-root .sm-agent-history { display: flex; flex-direction: column; gap: 8px; max-height: 230px; overflow: auto; }
+.sm-agent-root .sm-agent-turn, .sm-agent-root .sm-agent-confirm { background: #f1f5f9; border: 1px solid #cbd5e1; padding: 8px; border-radius: 7px; }
+.sm-agent-root .sm-agent-question { font-weight: 600; white-space: pre-wrap; }
