@@ -2186,3 +2186,41 @@ main[data-route-scroll-container] .io-advanced-inventory-page [data-tenant-form-
     outline-offset: 2px !important;
   }
 }
+
+
+/* SMOOOZ visual consistency — Batch 15: registry button geometry.
+   Extend the existing Batch 2 dimensions to verified registry actions.
+   Keep the existing action colors, hover/disabled/focus styles, wrapping,
+   permissions and handlers. Exclude schedule name links, marked workflow
+   buttons, modal actions, tabs, specialist controls and print. */
+@media screen {
+  main[data-route-scroll-container] .io-workspace-page.sessions-page .sessions-hero-actions > button.app-button,
+  main[data-route-scroll-container] .io-workspace-page.sessions-page .sessions-state-panel > button.app-button--secondary,
+  main[data-route-scroll-container] .io-workspace-page.tenant-audit-page .tenant-audit-panel .io-workspace-section-header__actions > button.app-button--secondary:not([data-tenant-file-action]),
+  main[data-route-scroll-container] .io-workspace-page.automation-schedules-page .io-workspace-hero__aside > button.btn-secondary,
+  main[data-route-scroll-container] .io-workspace-page.automation-schedules-page #automation-schedule-registry .io-workspace-section-header__actions > button.btn-secondary,
+  main[data-route-scroll-container] .io-workspace-page.automation-schedules-page .automation-schedules-detail-actions > button.btn-secondary:not([data-tenant-form-action]):not([data-tenant-workflow-action]),
+  main[data-route-scroll-container] .io-workspace-page.sessions-page .sessions-pagination > button.app-button--secondary,
+  main[data-route-scroll-container] .io-workspace-page.sessions-page table.sessions-table td.sessions-col-action > button.app-button--compact,
+  main[data-route-scroll-container] .io-workspace-page.tenant-audit-page .tenant-audit-pagination-buttons > button.app-button--secondary,
+  main[data-route-scroll-container] .io-workspace-page.tenant-audit-page button.tenant-audit-details-button.app-button--secondary,
+  main[data-route-scroll-container] .io-workspace-page.automation-schedules-page #automation-schedule-registry .automation-schedules-row-actions > button:not([data-tenant-form-action]):not([data-tenant-workflow-action]),
+  main[data-route-scroll-container] .io-workspace-page.automation-schedules-page #automation-schedule-registry .automation-schedules-pagination > div > button {
+    box-sizing: border-box !important;
+    height: fit-content !important;
+    min-height: 42px !important;
+    padding: 8px 12px !important;
+    border-radius: 9px !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    line-height: 1.3 !important;
+  }
+  main[data-route-scroll-container] .io-workspace-page.sessions-page .sessions-pagination > button.app-button--secondary,
+  main[data-route-scroll-container] .io-workspace-page.sessions-page table.sessions-table td.sessions-col-action > button.app-button--compact,
+  main[data-route-scroll-container] .io-workspace-page.tenant-audit-page .tenant-audit-pagination-buttons > button.app-button--secondary,
+  main[data-route-scroll-container] .io-workspace-page.tenant-audit-page button.tenant-audit-details-button.app-button--secondary,
+  main[data-route-scroll-container] .io-workspace-page.automation-schedules-page #automation-schedule-registry .automation-schedules-row-actions > button:not([data-tenant-form-action]):not([data-tenant-workflow-action]),
+  main[data-route-scroll-container] .io-workspace-page.automation-schedules-page #automation-schedule-registry .automation-schedules-pagination > div > button {
+    min-height: 38px !important;
+  }
+}
