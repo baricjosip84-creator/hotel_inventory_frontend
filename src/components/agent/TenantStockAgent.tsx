@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { useLocation } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { apiRequest, ApiError } from '../../lib/api';
 import { getAccessToken, getCurrentTenantSessionId, getTenantObservabilityIdentity } from '../../lib/auth';
 import { hasPermission, TENANT_PERMISSIONS, TENANT_PERMISSION_SNAPSHOT_EVENT } from '../../lib/permissions';
 import { useAppTranslation } from '../../i18n/I18nContext';
 import './TenantStockAgent.css';
-import { stockAgentPageContext, uniquePagePosition } from './stockAgentPageContext';
+import { stockAgentPageContext, uniquePagePosition, stockAgentProductLink, questionPositionIsStale } from './stockAgentPageContext';
 
 type Selection = { product_id: string; storage_location_id: string };
 type Position = Selection & { product_name: string; storage_location_name: string };
@@ -93,6 +93,8 @@ function StockAgentSession({ identity, pageContext, onUnavailable }: { identity:
   }, [pageContext, positionContext]);
   const pageSelectionStale = positionContext !== null && positionContext !== pageContext;
   const [question, setQuestion] = useState('');
+  const [questionSource, setQuestionSource] = useState<string | null>(null);
+  const questionSelectionStale = questionPositionIsStale(questionSource, question);
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -141,7 +143,7 @@ function StockAgentSession({ identity, pageContext, onUnavailable }: { identity:
     if (valid()) setList(result.conversations);
   }
   function resetThread() {
-    setThread(null); setSelection(null); setPositions([]); setPositionContext(null); setQuestion(''); setQuery(''); setReuse(false);
+    setThread(null); setSelection(null); setPositions([]); setPositionContext(null); setQuestionSource(null); setQuestion(''); setQuery(''); setReuse(false);
     setConfirmed(false); setDeletePending(false); setError(''); setNotice('');
   }
   function open() {
@@ -174,7 +176,7 @@ function StockAgentSession({ identity, pageContext, onUnavailable }: { identity:
     void perform(async () => {
       const result = await apiRequest<Thread>(`${BASE}/conversations/${id}`);
       if (!valid()) return;
-      setThread(result); setSelection(null); setPositions([]); setPositionContext(null); setReuse(false); setQuestion(''); setQuery('');
+      setThread(result); setSelection(null); setPositions([]); setPositionContext(null); setQuestionSource(null); setReuse(false); setQuestion(''); setQuery('');
       setConfirmed(false); setDeletePending(false); setUncertain(false);
     });
   }
@@ -183,7 +185,7 @@ function StockAgentSession({ identity, pageContext, onUnavailable }: { identity:
     void perform(async () => {
       const result = await apiRequest<{ positions: Position[]; truncated: boolean }>(`${BASE}/positions?q=${encodeURIComponent(query.trim())}`);
       if (!valid()) return;
-      setPositions(result.positions); setPositionContext(null); setSelection(null); setReuse(false); setConfirmed(false);
+      setPositions(result.positions); setPositionContext(null); setQuestionSource(null); setSelection(null); setReuse(false); setConfirmed(false);
       if (!result.positions.length) setNotice(tr('No matching stock positions.', 'Nema odgovarajućih pozicija zalihe.'));
       else if (result.truncated) setNotice(tr('Showing the first 50 positions. Narrow the search.', 'Prikazano je prvih 50 pozicija. Suzi pretragu.'));
     });
@@ -194,16 +196,39 @@ function StockAgentSession({ identity, pageContext, onUnavailable }: { identity:
     void perform(async () => {
       const result = await apiRequest<{ positions: Position[]; truncated: boolean }>(`${BASE}/page-positions?${requestedContext}`);
       if (!valid() || currentContext.current !== requestedContext) return;
-      setPositions(result.positions); setPositionContext(requestedContext); setReuse(false); setConfirmed(false);
+      setPositions(result.positions); setPositionContext(requestedContext); setQuestionSource(null); setReuse(false); setConfirmed(false);
       setSelection(uniquePagePosition(result));
       if (!result.positions.length) setNotice(tr('No visible stock position for this page.', 'Za ovu stranicu nema vidljive pozicije zalihe.'));
       else if (result.truncated) setNotice(tr('Showing the first 50 positions. Narrow the search.', 'Prikazano je prvih 50 pozicija. Suzi pretragu.'));
       else if (result.positions.length > 1) setNotice(tr('Select the intended storage location.', 'Odaberi željenu skladišnu lokaciju.'));
     });
   }
+  function resolveQuestion() {
+    const submitted = question.trim();
+    if (!submitted) return;
+    void perform(async () => {
+      const result = await apiRequest<{ positions: Position[]; truncated: boolean }>(`${BASE}/resolve-question`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: submitted, expected_session_id: getCurrentTenantSessionId() }), skipMutationFeedback: true
+      });
+      if (!valid()) return;
+      setPositions(result.positions); setPositionContext(null); setQuestionSource(submitted);
+      setReuse(false); setConfirmed(false); setSelection(uniquePagePosition(result));
+      if (result.truncated) setNotice(tr('Too many candidates. Search for the exact product.', 'Previše kandidata. Potraži točan proizvod.'));
+      else if (!result.positions.length) setNotice(tr('No exact product name found. Search for a product or location.', 'Nije pronađen točan naziv proizvoda. Potraži proizvod ili lokaciju.'));
+      else if (result.positions.length > 1) setNotice(tr('Several positions match. Select the intended product and location.', 'Pronađeno je više pozicija. Odaberi željeni proizvod i lokaciju.'));
+      else setNotice(tr('Confirm the proposed position before asking.', 'Potvrdi predloženu poziciju prije slanja pitanja.'));
+    });
+  }
+  function changeQuestion(value: string) {
+    setQuestion(value); setConfirmed(false);
+    if (questionPositionIsStale(questionSource, value)) {
+      setSelection(null); setPositions([]); setQuestionSource(null); setNotice('');
+    }
+  }
   function send(event: FormEvent) {
     event.preventDefault();
-    if (pageSelectionStale || !confirmed || !question.trim() || (!selection && !(reuse && canReuse)) || uncertain) return;
+    if (pageSelectionStale || questionSelectionStale || !confirmed || !question.trim() || (!selection && !(reuse && canReuse)) || uncertain) return;
     const body = {
       ...(thread ? { conversation_id: thread.id, expected_version: thread.version } : {}),
       ...(reuse && canReuse ? { reuse_last_position: true } : { selection: selectedIds(selection!) }),
@@ -216,7 +241,7 @@ function StockAgentSession({ identity, pageContext, onUnavailable }: { identity:
         skipMutationFeedback: true
       });
       if (!valid()) return;
-      setThread(result); setQuestion(''); setSelection(null); setReuse(false); setPositions([]); setPositionContext(null); setQuery('');
+      setThread(result); setQuestion(''); setQuestionSource(null); setSelection(null); setReuse(false); setPositions([]); setPositionContext(null); setQuery('');
       await refreshList();
     });
   }
@@ -258,7 +283,7 @@ function StockAgentSession({ identity, pageContext, onUnavailable }: { identity:
             <small>{formatDate(turn.created_at)} · {tr('Recorded result', 'Evidentirani rezultat')}</small>
             {turn.unavailable ? <p>{tr('This stock record is no longer visible.', 'Ova pozicija zalihe više nije vidljiva.')}</p> : <>
               <p className="sm-agent-question">{turn.question}</p>
-              {turn.evidence?.found && turn.evidence.position ? <p><strong>{turn.evidence.position.product_name}</strong> · {turn.evidence.position.storage_location_name}<br /><strong>{turn.evidence.position.quantity_on_hand} {turn.evidence.position.unit}</strong></p> : <p>{tr('No visible stock position. This does not mean zero.', 'Nema vidljive pozicije zalihe. To ne znači nula.')}</p>}
+              {turn.evidence?.found && turn.evidence.position ? <p><strong>{turn.evidence.position.product_name}</strong> · {turn.evidence.position.storage_location_name}<br /><strong>{turn.evidence.position.quantity_on_hand} {turn.evidence.position.unit}</strong>{stockAgentProductLink(turn.evidence.position.product_id) && <><br /><Link to={stockAgentProductLink(turn.evidence.position.product_id)!}>{tr('Open product stock', 'Otvori zalihu proizvoda')}</Link></>}</p> : <p>{tr('No visible stock position. This does not mean zero.', 'Nema vidljive pozicije zalihe. To ne znači nula.')}</p>}
             </>}
           </article>)}
         </div>}
@@ -269,17 +294,18 @@ function StockAgentSession({ identity, pageContext, onUnavailable }: { identity:
           </label>
           <button type="submit" disabled={busy || query.trim().length < 2}>{tr('Search positions', 'Pretraži pozicije')}</button>
         </form>
-        {!pageSelectionStale && positions.length > 0 && <label>{tr('Confirm exact stock position', 'Potvrdi točnu poziciju zalihe')}
+        {!pageSelectionStale && !questionSelectionStale && positions.length > 0 && <label>{tr('Confirm exact stock position', 'Potvrdi točnu poziciju zalihe')}
           <select disabled={busy} value={selection ? selectionKey(selection) : ''} onChange={event => { setSelection(positions.find(p => selectionKey(p) === event.target.value) || null); setReuse(false); setConfirmed(false); }}>
             <option value="">{tr('Select product and location', 'Odaberi proizvod i lokaciju')}</option>
             {positions.map(p => <option key={selectionKey(p)} value={selectionKey(p)}>{p.product_name} — {p.storage_location_name}</option>)}
           </select>
         </label>}
-        {canReuse && <label className="sm-agent-check"><input type="checkbox" checked={reuse} disabled={busy} onChange={event => { setReuse(event.target.checked); setConfirmed(false); if (event.target.checked) { setSelection(null); setPositionContext(null); setPositions([]); } }} />{tr('Use the last product and location again', 'Ponovno koristi zadnji proizvod i lokaciju')}</label>}
+        {canReuse && <label className="sm-agent-check"><input type="checkbox" checked={reuse} disabled={busy} onChange={event => { setReuse(event.target.checked); setConfirmed(false); if (event.target.checked) { setSelection(null); setPositionContext(null); setQuestionSource(null); setPositions([]); } }} />{tr('Use the last product and location again', 'Ponovno koristi zadnji proizvod i lokaciju')}</label>}
         <form onSubmit={send}>
-          <label>{tr('Your question', 'Tvoje pitanje')}<textarea value={question} maxLength={2000} rows={3} disabled={busy} onChange={event => { setQuestion(event.target.value); setConfirmed(false); }} placeholder={tr('How many are in stock now?', 'Koliko ih sada ima na zalihi?')} /></label>
+          <label>{tr('Your question', 'Tvoje pitanje')}<textarea value={question} maxLength={2000} rows={3} disabled={busy} onChange={event => changeQuestion(event.target.value)} placeholder={tr('How many are in stock now?', 'Koliko ih sada ima na zalihi?')} /></label>
+          <button type="button" disabled={busy || !question.trim()} onClick={resolveQuestion}>{tr('Find product in question (local search)', 'Pronađi proizvod iz pitanja (lokalna pretraga)')}</button>
           <label className="sm-agent-check"><input type="checkbox" checked={confirmed} disabled={busy} onChange={event => setConfirmed(event.target.checked)} />{tr('Send this question and limited stock evidence to the configured external AI provider and save this turn in my private history.', 'Pošalji ovo pitanje i ograničene podatke o zalihi vanjskom AI pružatelju te spremi ovaj dio razgovora u moju privatnu povijest.')}</label>
-          <button className="sm-agent-send" type="submit" disabled={busy || uncertain || pageSelectionStale || !confirmed || !question.trim() || (!selection && !(reuse && canReuse)) || (thread?.version ?? 0) >= 20}>{busy ? tr('Working…', 'Obrađujem…') : tr('Ask assistant', 'Pitaj asistenta')}</button>
+          <button className="sm-agent-send" type="submit" disabled={busy || uncertain || pageSelectionStale || questionSelectionStale || !confirmed || !question.trim() || (!selection && !(reuse && canReuse)) || (thread?.version ?? 0) >= 20}>{busy ? tr('Working…', 'Obrađujem…') : tr('Ask assistant', 'Pitaj asistenta')}</button>
         </form>
         {error && <p className="sm-agent-error" role="alert">{error}</p>}
         {notice && <p className="sm-agent-note" role="status">{notice}</p>}

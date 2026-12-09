@@ -14,7 +14,7 @@ function compile(name) {
 }
 const mod = { exports: {} };
 vm.runInNewContext(compile('stockAgentPageContext.ts'), { exports: mod.exports, URLSearchParams });
-const { stockAgentPageContext: context, uniquePagePosition: choose } = mod.exports;
+const { stockAgentPageContext: context, uniquePagePosition: choose, stockAgentProductLink: link, questionPositionIsStale: stale } = mod.exports;
 const id='10000000-0000-4000-8000-0000000000ab';
 const other='20000000-0000-4000-8000-0000000000cd';
 const stock=`stock_id=${id}`, product=`product_id=${other}`;
@@ -33,6 +33,11 @@ const cases = [
   ['no position not proposed',()=>assert.equal(choose({positions:[],truncated:false}),null)],
   ['multiple positions not proposed',()=>assert.equal(choose({positions:[id,other],truncated:false}),null)],
   ['truncated position not proposed',()=>assert.equal(choose({positions:[id],truncated:true}),null)],
+  ['evidence link opens existing product filter',()=>assert.equal(link(id),'/stock?product_id='+id)],
+  ['evidence link rejects non-UUID and URL injection',()=>{assert.equal(link('https://outside.test'),null);assert.equal(link(id+'&tenant_id=bad'),null);assert.equal(link(null),null);}],
+  ['question proposal stays current for unchanged question',()=>assert.equal(stale('How many towels?', ' How many towels? '),false)],
+  ['edited question invalidates derived selection',()=>assert.equal(stale('How many towels?', 'How many soap?'),true)],
+  ['manual selection is independent of question lookup',()=>assert.equal(stale(null,'How many soap?'),false)],
   ['assistant TSX transpile diagnostics clear',()=>compile('TenantStockAgent.tsx')]
 ];
 for(const [name,fn] of cases) {fn();console.log('PASS '+name);}
