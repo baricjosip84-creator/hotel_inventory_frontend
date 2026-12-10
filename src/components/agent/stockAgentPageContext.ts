@@ -264,6 +264,8 @@ export function suggestStockAgentFilters(question:string, operation:StockAgentRe
     if(!explicitFilterDate(interval[1])||!explicitFilterDate(interval[2])) return {kind:'manual'};
     values.from=interval[1];values.through=interval[2];base=base.slice(0,interval.index).trim();
   }
+  const unquotedRelative=base.replace(/"[^"\r\n]+"|“[^”\r\n]+”|„[^“”\r\n]+[“”]/gu,' ');
+  if(/\b(?:last (?:[0-9]+ days|week|month|year)|previous (?:week|month|year)|(?:zadnjih|posljednjih) [0-9]+ dana|prosl\w* (?:tjed\w*|mjesec\w*|godin\w*))\b/u.test(foldFilter(unquotedRelative)))return {kind:'manual'};
   if(!clauses.length && !Object.keys(values).length) {
     const unquoted=base.replace(/"[^"\r\n]+"|“[^”\r\n]+”|„[^“”\r\n]+[“”]/gu,' ');
     // Relative/ambiguous dates require manual clarification, not a local clock.
@@ -340,7 +342,7 @@ export function stockAgentClarification(input:ClarificationInput) {
 // Follow-up reuse is deliberately narrow: a generic read question or an exact
 // same-target phrase can offer the previous target, never a new named entity.
 // This is an advisory UI rule, not authorization or general language parsing.
-export function stockAgentFollowUpHint(question:string, operation:StockAgentReadOperation):boolean {
+function ordinaryFollowUpHint(question:string, operation:StockAgentReadOperation):boolean {
   const filters=suggestStockAgentFilters(question,operation);
   if(filters.kind==='manual')return false;
   const base=filters.kind==='suggested'?filters.targetQuestion:question;
@@ -375,4 +377,50 @@ export function stockAgentFollowUpTarget(operation:StockAgentReadOperation, targ
   if(operation==='read_warehouse_replenishment')return target.product_id===null&&location;
   if(operation==='read_product_procurement_context')return product&&(location||target.storage_location_id===null);
   return product&&location;
+}
+
+// 02AF: only an explicit same-target phrase can carry a new supplier or
+// relative period into reuse. Never infer a supplier ID or use the device clock.
+export type FollowUpPeriod = 'previous_month'|'previous_week'|'last_30_days'|'last_7_days';
+const followPeriodSuffix = /\s+(last month|previous month|last week|previous week|last 30 days|last 7 days|prosli mjesec|proslog mjeseca|prosli tjedan|proslog tjedna|zadnjih 30 dana|posljednjih 30 dana|zadnjih 7 dana|posljednjih 7 dana)$/u;
+const periodKeys:Record<string,FollowUpPeriod> = {'last month':'previous_month','previous month':'previous_month','prosli mjesec':'previous_month','proslog mjeseca':'previous_month','last week':'previous_week','previous week':'previous_week','prosli tjedan':'previous_week','proslog tjedna':'previous_week','last 30 days':'last_30_days','zadnjih 30 dana':'last_30_days','posljednjih 30 dana':'last_30_days','last 7 days':'last_7_days','zadnjih 7 dana':'last_7_days','posljednjih 7 dana':'last_7_days'};
+export function stockAgentFollowUpClarification(question:string, operation:StockAgentReadOperation):{supplier?:string;period?:FollowUpPeriod}|null {
+  const commercial=operation==='read_shipment_lines'||operation==='read_purchase_order_lines';
+  if(!commercial&&operation!=='read_stock_movements'&&operation!=='read_stock_transfers')return null;
+  const intent=suggestStockAgentRead(question,[operation]);
+  if(intent.writeLike||intent.ambiguous||intent.options.length!==1)return null;
+  const raw=question.trim().replace(/\?$/u,'').trim();
+  // One explicit labelled supplier at the end; quoted names may contain spaces.
+  const clauses=raw.split(';'); if(clauses.length>2)return null;
+  let supplier:string|undefined;
+  if(clauses.length===2){
+    const m=clauses[1].trim().match(/^(?:supplier|dobavljač|dobavljac)\s*:\s*(.+)$/iu);
+    if(!commercial||!m)return null;
+    const v=m[1].trim();const quoted=v.match(/^"([^"\r\n]+)"$/u);
+    supplier=quoted?quoted[1].trim():v;
+    if(!validGuidedLookupTerm(supplier)||(!quoted&&(!/^[\p{L}\p{N}][\p{L}\p{N} .'-]*$/u.test(supplier)||/\b(?:and|or|from|to|last|previous|with|i|ili|od|do|zadnjih|prosli)\b/u.test(foldFilter(supplier)))))return null;
+  }
+  let base=foldFilter(clauses[0]);
+  const periodMatch=base.match(followPeriodSuffix);
+  const period=periodMatch?periodKeys[periodMatch[1]]:undefined;
+  if(periodMatch)base=base.slice(0,periodMatch.index).trim();
+  if(!supplier&&!period)return null;
+  if(!/(?: for the same product and location| for the same product| for same product| za isti proizvod i lokaciju| za isti proizvod)$/u.test(base)||!ordinaryFollowUpHint(base,operation))return null;
+  return {...(supplier?{supplier}:{}),...(period?{period}:{})};
+}
+export function stockAgentFollowUpHint(question:string,operation:StockAgentReadOperation):boolean {
+  return ordinaryFollowUpHint(question,operation)||!!stockAgentFollowUpClarification(question,operation);
+}
+// Calendar calculations are based exclusively on an explicitly entered anchor.
+// Rolling periods include the anchor day; previous week is Monday–Sunday.
+export function stockAgentRelativeRange(period:FollowUpPeriod,anchor:string):{from:string;through:string;endExclusive:string}|null {
+  if(!explicitFilterDate(anchor))return null;
+  const start=new Date(anchor+'T00:00:00Z'),end=new Date(start.getTime());
+  if(period==='previous_month') {end.setUTCDate(1);start.setUTCDate(1);start.setUTCMonth(start.getUTCMonth()-1);}
+  else if(period==='previous_week'){end.setUTCDate(end.getUTCDate()-((end.getUTCDay()+6)%7));start.setTime(end.getTime());start.setUTCDate(start.getUTCDate()-7);}
+  else if(period==='last_30_days'||period==='last_7_days'){end.setUTCDate(end.getUTCDate()+1);start.setUTCDate(start.getUTCDate()-(period==='last_30_days'?29:6));}
+  else return null;
+  const from=start.toISOString().slice(0,10),endExclusive=end.toISOString().slice(0,10);
+  const through=new Date(end.getTime()-86400000).toISOString().slice(0,10);
+  return explicitFilterDate(from)&&explicitFilterDate(through)&&explicitFilterDate(endExclusive)&&validMovementRange(from,endExclusive)?{from,through,endExclusive}:null;
 }

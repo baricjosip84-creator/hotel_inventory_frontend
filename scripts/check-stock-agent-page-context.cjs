@@ -179,5 +179,31 @@ for(const [op,target,expected] of [
  ['read_stock_position',productOnly,false],[mv,warehouseOnly,false],[sh,undefined,false],
  [tx,{...both,product_id:'invalid'},false]
 ])cases.push(['follow-up exact shape '+op+' '+JSON.stringify(target),()=>assert.equal(followTarget(op,target),expected)]);
+const relative=mod.exports.stockAgentRelativeRange, followClarify=mod.exports.stockAgentFollowUpClarification;
+for(const [period,anchor,from,through,endExclusive] of [
+ ['previous_month','2026-01-10','2025-12-01','2025-12-31','2026-01-01'],
+ ['previous_month','2024-03-01','2024-02-01','2024-02-29','2024-03-01'],
+ ['previous_month','2025-03-31','2025-02-01','2025-02-28','2025-03-01'],
+ ['previous_week','2026-12-07','2026-11-30','2026-12-06','2026-12-07'],
+ ['previous_week','2026-12-13','2026-11-30','2026-12-06','2026-12-07'],
+ ['last_30_days','2026-12-10','2026-11-11','2026-12-10','2026-12-11'],
+ ['last_7_days','2026-01-02','2025-12-27','2026-01-02','2026-01-03']
+])cases.push(['relative '+period+' '+anchor,()=>assert.deepEqual(plain(relative(period,anchor)),{from,through,endExclusive})]);
+for(const [period,anchor] of [['previous_month',''],['last_30_days','2025-02-29'],['last_7_days','9999-12-31'],['previous_month','1900-01-01'],['unknown','2026-12-10'],['last_7_days','today']])cases.push(['invalid relative '+period+' '+anchor,()=>assert.equal(relative(period,anchor),null)]);
+for(const [q,op,expected] of [
+ ['Stock movements for the same product last month',mv,{period:'previous_month'}],
+ ['A kretanja zaliha za isti proizvod prošli mjesec?',mv,{period:'previous_month'}],
+ ['Stock transfers for the same product last 30 days',tx,{period:'last_30_days'}],
+ ['Transferi zaliha za isti proizvod zadnjih 7 dana',tx,{period:'last_7_days'}],
+ ['Shipments for the same product; supplier: Fixture supplier',sh,{supplier:'Fixture supplier'}],
+ ['Pošiljke za isti proizvod prošli tjedan; dobavljač: "Metro"',sh,{supplier:'Metro',period:'previous_week'}],
+ ['Purchase orders for same product last 30 days; supplier: Metro',po,{supplier:'Metro',period:'last_30_days'}],
+ ['Stock movements last month',mv,null],['Stock movements for another product last month',mv,null],
+ ['Shipments for the same product; supplier: A; status: open',sh,null],['Shipments for the same product; supplier: A or B',sh,null],
+ ['Stock transfers for same product; supplier: Metro',tx,null],['Shipments for same product last 365 days',sh,null],
+ ['Create purchase order for same product last month',po,null],['Shipments for same product; supplier: "A; B"',sh,null],
+ ['Shipments and purchase orders for same product last month',sh,null]
+])cases.push(['relative/supplier follow-up '+q,()=>assert.deepEqual(plain(followClarify(q,op)),expected)]);
+for(const [q,op] of [['Late shipments last month',sh],['Open purchase orders last 30 days',po],['Stock transfers zadnjih 30 dana',tx]])cases.push(['relative without exact clarification stays manual '+q,()=>assert.equal(filter(q,op).kind,'manual')]);
 for(const [name,fn] of cases) {fn();console.log('PASS '+name);}
 console.log(`${cases.length}/${cases.length} frontend context/transpile checks PASS`);
