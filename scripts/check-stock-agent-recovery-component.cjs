@@ -36,8 +36,11 @@ const thread={id:threadId,version:2,created_at:'2026-12-10T00:00:00Z',updated_at
 class ApiError extends Error{constructor(message,status,code){super(message);this.status=status;this.code=code;}}
 const supplierId=randomUUID(),supplierId2=randomUUID();
 const calls=[], results=new Map();let lastBody, responseThread=thread;let responseMode='commit-lost', lastId, scope, recoveryDenied=false, heldSend=null, cancelResult='not_confirmed', cancelCalls=[];
+let guidedLookupFixture=null;
 async function apiRequest(url,opts={}){
   const method=opts.method||'GET';calls.push({url,method});
+  if(guidedLookupFixture && url.startsWith(guidedLookupFixture.prefix))return guidedLookupFixture.result;
+  if(url.startsWith('/stock-agent/positions?q='))return {positions:[position],truncated:false};
   if(url.startsWith('/stock-agent/entities?kind=supplier'))return {entities:[{supplier_id:supplierId,supplier_name:'Fixture supplier'},{supplier_id:supplierId2,supplier_name:'Fixture supplier'}],truncated:false};
   if(url.startsWith('/stock-agent/entities?kind=product'))return {entities:[{product_id:position.product_id,product_name:'Fixture towels',sku:'TOWEL'}],truncated:false};
   if(url.startsWith('/stock-agent/entities?kind=warehouse'))return {entities:[{storage_location_id:position.storage_location_id,storage_location_name:'Fixture store'}],truncated:false};
@@ -284,6 +287,48 @@ async function test(name,fn){await fn();console.log('PASS '+name);count++;}
     node(tree,n=>n.type==='textarea').props.onChange({target:{value:'Purchase orders and shipments'}});tree=render();assert.ok(textOf(tree).includes('Several topics detected'));assert.ok(button(tree,'Use: Purchase order analysis'));assert.ok(button(tree,'Use: Shipment analysis'));
     node(tree,n=>n.type==='textarea').props.onChange({target:{value:'Create purchase order'}});tree=render();assert.ok(textOf(tree).includes('cannot create or change business records'));assert.ok(!flatten(tree).some(n=>n.type==='button'&&textOf(n).startsWith('Use: ')));
     node(tree,n=>n.type==='textarea').props.onChange({target:{value:'Which supplier has towels?'}});tree=render();const staleClick=button(tree,'Use: Product and supplier catalog').props.onClick;catalogPermission=false;staleClick();tree=render();assert.ok(!flatten(tree).some(n=>n.type==='button'&&textOf(n)==='Use: Product and supplier catalog'));assert.equal(calls.length,before);
+  });
+  async function guidedStart(q,label){
+    movementPermission=true;shipmentPermission=true;purchasePermission=true;transferPermission=true;catalogPermission=true;responseMode='success';H.clearStockAgentRecovery();remount();let tree=await open();const before=calls.length;
+    node(tree,n=>n.type==='textarea').props.onChange({target:{value:q}});tree=render();button(tree,'Use: '+label).props.onClick();tree=render();assert.equal(calls.length,before);assert.ok(button(tree,'Ask assistant').props.disabled);return tree;
+  }
+  function pick(tree,value){node(tree,n=>n.type==='select'&&flatten(n).some(x=>x.type==='option'&&x.props.value===value)).props.onChange({target:{value}});return render();}
+  function agree(tree){node(tree,n=>n.type==='input'&&n.props.type==='checkbox'&&textOf(n)==='').props.onChange({target:{checked:true}});return render();}
+  for(const [q,label,route] of [
+    ['Current stock for Fixture towels','Current stock','positions?q=Fixture%20towels'],
+    ['Stock movements for Fixture towels','Stock movements','historical-positions?q=Fixture%20towels'],
+    ['Shipments for Fixture towels','Shipment analysis','shipment-positions?q=Fixture%20towels'],
+    ['Purchase orders for Fixture towels','Purchase order analysis','purchase-order-products?q=Fixture%20towels'],
+    ['Replenishment need for Fixture towels','Replenishment need analysis','positions?q=Fixture%20towels'],
+    ['Warehouse shortages in Fixture store','Warehouse minimum-gap analysis','entities?kind=warehouse&q=Fixture%20store'],
+    ['Stock transfers for Fixture towels','Recorded stock transfers','positions?q=Fixture%20towels'],
+    ['Product catalog for Fixture towels','Product and supplier catalog','entities?kind=product&q=Fixture%20towels']
+  ])await test('guided lookup routes '+label+' without automatic record selection or provider call',async()=>{
+    let tree=await guidedStart(q,label);const before=calls.length,posts=sendCount();button(tree,'Search suggested target').props.onClick();tree=await settle();assert.equal(calls.length,before+1);assert.equal(calls.at(-1).url,'/stock-agent/'+route);assert.equal(calls.at(-1).method,'GET');assert.equal(sendCount(),posts);assert.ok(button(tree,'Ask assistant').props.disabled);assert.ok(flatten(tree).some(n=>n.type==='select'&&n.props.value===''&&flatten(n).some(x=>x.type==='option'&&String(x.props.value).includes(':'))));
+  });
+  await test('guided warehouse can be confirmed without a stock position; edits invalidate record and consent',async()=>{
+    let tree=await guidedStart('Warehouse shortages in Fixture store','Warehouse minimum-gap analysis');button(tree,'Search suggested target').props.onClick();tree=await settle();tree=pick(tree,'null:'+position.storage_location_id);tree=agree(tree);assert.ok(!button(tree,'Ask assistant').props.disabled);
+    node(tree,n=>n.type==='textarea').props.onChange({target:{value:'Warehouse shortages in Another store'}});tree=render();assert.ok(button(tree,'Ask assistant').props.disabled);assert.ok(!flatten(tree).some(n=>n.type==='option'&&n.props.value==='null:'+position.storage_location_id));assert.equal(node(tree,n=>n.type==='input'&&n.props.maxLength===100).props.value,'');
+  });
+  await test('guided supplier catalog duplicate names require explicit supplier and product choice; edit clears both',async()=>{
+    let tree=await guidedStart('Supplier catalog supplier: Fixture supplier','Product and supplier catalog');button(tree,'Search suggested target').props.onClick();tree=await settle();assert.ok(flatten(tree).some(n=>n.type==='option'&&n.props.value===supplierId));assert.ok(flatten(tree).some(n=>n.type==='option'&&n.props.value===supplierId2));assert.ok(button(tree,'Find catalog products without stock').props.disabled);tree=pick(tree,supplierId2);button(tree,'Find catalog products without stock').props.onClick();tree=await settle();assert.ok(calls.at(-1).url.endsWith('q=&supplier_id='+supplierId2));tree=pick(tree,position.product_id+':null');tree=agree(tree);assert.ok(!button(tree,'Ask assistant').props.disabled);node(tree,n=>n.type==='textarea').props.onChange({target:{value:'Supplier catalog supplier: Other supplier'}});tree=render();assert.ok(button(tree,'Ask assistant').props.disabled);assert.ok(!flatten(tree).some(n=>n.type==='option'&&n.props.value===supplierId2));
+  });
+  await test('guided shipment supplier requires exact supplier and reference date, then POST uses selected UUID',async()=>{
+    let tree=await guidedStart('Shipments supplier: Fixture supplier','Shipment analysis');button(tree,'Search suggested target').props.onClick();tree=await settle();tree=pick(tree,position.product_id+':'+position.storage_location_id);tree=agree(tree);assert.ok(button(tree,'Ask assistant').props.disabled);
+    flatten(tree).find(n=>n.type==='input'&&n.props.type==='date').props.onChange({target:{value:'2026-12-10'}});tree=render();tree=agree(tree);assert.ok(button(tree,'Ask assistant').props.disabled);button(tree,'Load suppliers for selected position').props.onClick();tree=await settle();tree=pick(tree,supplierId2);tree=agree(tree);assert.ok(!button(tree,'Ask assistant').props.disabled);
+    tree=pick(tree,'latest');tree=agree(tree);assert.ok(button(tree,'Ask assistant').props.disabled);tree=pick(tree,'filtered');tree=agree(tree);assert.ok(!button(tree,'Ask assistant').props.disabled);const before=sendCount();node(tree,n=>n.type==='form'&&flatten(n).some(x=>x.type==='textarea')).props.onSubmit({preventDefault(){}});await settle();assert.equal(sendCount(),before+1);assert.equal(lastBody.shipment_filter.supplier_id,supplierId2);assert.equal(lastBody.shipment_filter.as_of,'2026-12-10');
+  });
+  await test('guided lookup with truncated or empty result never exposes a selected candidate',async()=>{
+    for(const result of [{positions:[position],truncated:true},{positions:[],truncated:false}]){let tree=await guidedStart('Current stock for Fixture towels','Current stock');guidedLookupFixture={prefix:'/stock-agent/positions?q=',result};button(tree,'Search suggested target').props.onClick();tree=await settle();guidedLookupFixture=null;assert.ok(button(tree,'Ask assistant').props.disabled);assert.ok(!flatten(tree).some(n=>n.type==='option'&&n.props.value===position.product_id+':'+position.storage_location_id));}
+  });
+  await test('guided stale click after question edit or permission revocation issues no lookup',async()=>{
+    let tree=await guidedStart('Product catalog for Fixture towels','Product and supplier catalog');const old=button(tree,'Search suggested target').props.onClick;const before=calls.length;node(tree,n=>n.type==='textarea').props.onChange({target:{value:'Product catalog for Other'}});old();assert.equal(calls.length,before);tree=await guidedStart('Product catalog for Fixture towels','Product and supplier catalog');const revoked=button(tree,'Search suggested target').props.onClick;const count=calls.length;catalogPermission=false;revoked();assert.equal(calls.length,count);
+  });
+  await test('guided narrowing retains operation-specific route; old query and wildcards do not issue a request',async()=>{
+    let tree=await guidedStart('Warehouse shortages in Fixture store','Warehouse minimum-gap analysis');guidedLookupFixture={prefix:'/stock-agent/entities?kind=warehouse',result:{entities:[],truncated:true}};button(tree,'Search suggested target').props.onClick();tree=await settle();guidedLookupFixture=null;assert.ok(textOf(tree).includes('Too many matches'));const old=button(tree,'Search suggested target').props.onClick;const before=calls.length;node(tree,n=>n.type==='input'&&n.props.maxLength===100).props.onChange({target:{value:'Fixture'}});old();assert.equal(calls.length,before);tree=render();button(tree,'Search suggested target').props.onClick();tree=await settle();assert.equal(calls.at(-1).url,'/stock-agent/entities?kind=warehouse&q=Fixture');node(tree,n=>n.type==='input'&&n.props.maxLength===100).props.onChange({target:{value:'%'}});tree=render();assert.ok(!flatten(tree).some(n=>n.type==='button'&&textOf(n)==='Search suggested target'));
+  });
+  await test('guided purchase order supplier requires exact supplier and date and sends organization-wide product only',async()=>{
+    let tree=await guidedStart('Purchase orders supplier: Fixture supplier','Purchase order analysis');button(tree,'Search suggested target').props.onClick();tree=await settle();tree=pick(tree,position.product_id+':null');flatten(tree).find(n=>n.type==='input'&&n.props.type==='date').props.onChange({target:{value:'2026-12-10'}});tree=render();tree=agree(tree);assert.ok(button(tree,'Ask assistant').props.disabled);button(tree,'Load purchase order suppliers').props.onClick();tree=await settle();tree=pick(tree,supplierId);tree=agree(tree);assert.ok(!button(tree,'Ask assistant').props.disabled);const before=sendCount();node(tree,n=>n.type==='form'&&flatten(n).some(x=>x.type==='textarea')).props.onSubmit({preventDefault(){}});await settle();assert.equal(sendCount(),before+1);assert.deepEqual(lastBody.selection,{product_id:position.product_id,storage_location_id:null});assert.equal(lastBody.purchase_order_filter.supplier_id,supplierId);assert.equal(lastBody.purchase_order_filter.as_of,'2026-12-10');
   });
   console.log(`${count}/${count} actual component-handler checks PASS (hook and HTTP doubles)`);
 })().catch(err=>{console.error(err);process.exitCode=1;});

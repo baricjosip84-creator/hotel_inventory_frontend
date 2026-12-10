@@ -82,5 +82,36 @@ cases.push(
  ['multiple quoted names never automatically chosen',()=>assert.equal(suggest('Stock transfers "A product" "B product"',all).target,'')],
  ['wildcard and overlong target not prefilled',()=>{assert.equal(suggest('Current stock "a%b"',all).target,'');assert.equal(suggest('Current stock "'+'a'.repeat(101)+'"',all).target,'');}]
 );
+const guide=mod.exports.guidedStockAgentLookup;
+for(const [question,operation,term,route,kind,supplierFilter] of [
+ ['Current stock for Fixture towels','read_stock_position','Fixture towels','positions?q=','position',false],
+ ['Koliko imamo ručnika?','read_stock_position','ručnika','positions?q=','position',false],
+ ['Stock movements for Fixture towels','read_stock_movements','Fixture towels','historical-positions?q=','position',false],
+ ['Koje isporuke kasne? Dobavljač: Fixture supplier','read_shipment_lines','Fixture supplier','shipment-positions?q=','position',true],
+ ['Purchase orders supplier : "Fixture supplier"','read_purchase_order_lines','Fixture supplier','purchase-order-products?q=','position',true],
+ ['Što trebamo naručiti? proizvod: Ručnik','read_replenishment_need','Ručnik','positions?q=','position',false],
+ ['Manjak cijelog skladišta: skladište: Centralno','read_warehouse_replenishment','Centralno','entities?kind=warehouse&q=','warehouse',false],
+ ['Warehouse shortages in Central store','read_warehouse_replenishment','Central store','entities?kind=warehouse&q=','warehouse',false],
+ ['Stock transfers for Fixture towels','read_stock_transfers','Fixture towels','positions?q=','position',false],
+ ['Product catalog for Fixture towels','read_product_procurement_context','Fixture towels','entities?kind=product&q=','product',false],
+ ['Katalog dobavljača: dobavljač: „Dobavljač A“','read_product_procurement_context','Dobavljač A','entities?kind=supplier&q=','supplier',false],
+ ['Current stock for "product: Towel"','read_stock_position','product: Towel','positions?q=','position',false]
+]) cases.push([`guided route ${question}`,()=>assert.equal(JSON.stringify(guide(question,operation)),JSON.stringify({term,route,kind,supplierFilter}))]);
+for(const [question,operation] of [
+ ['Current stock for Towels and Soap','read_stock_position'],
+ ['Current stock for Towels in warehouse A','read_stock_position'],
+ ['Current stock for "A" "B"','read_stock_position'],
+ ['Current stock product: Towels warehouse: Central','read_stock_position'],
+ ['Current stock product: %abc','read_stock_position'],
+ ['Current stock for Towels 2026-12-10','read_stock_position'],
+ ['Current stock supplier: Fixture supplier','read_stock_position'],
+ ['Purchase orders warehouse: Central','read_purchase_order_lines'],
+ ['Warehouse shortages product: Towels','read_warehouse_replenishment'],
+ ['Current stock for Towels and shipments','read_stock_position'],
+ ['Delete stock transfers for Towels','read_stock_transfers'],
+ ['Current stock for Towels','read_stock_movements'],
+ ['Current stock product: '+ 'x'.repeat(101),'read_stock_position'],
+ ['Current stock for Towels from yesterday','read_stock_position']
+]) cases.push([`guided declines ${question}`,()=>assert.equal(guide(question,operation),null)]);
 for(const [name,fn] of cases) {fn();console.log('PASS '+name);}
 console.log(`${cases.length}/${cases.length} frontend context/transpile checks PASS`);

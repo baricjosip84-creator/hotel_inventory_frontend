@@ -142,3 +142,59 @@ export function suggestStockAgentRead(question: string, allowed: readonly StockA
     target: target.length >= 2 && target.length <= 100 && !/[%_\\\p{Cc}]/u.test(target) ? target : ''
   };
 }
+
+
+// A narrow, advisory grammar, not general NLP. Only one explicit target is
+// carried into an existing tenant-scoped lookup; never synthesize IDs or dates.
+export type GuidedAgentLookup = { term: string; route: string; kind: 'position'|'product'|'warehouse'|'supplier'; supplierFilter: boolean };
+export function validGuidedLookupTerm(term: string): boolean {
+  const trimmed=term.trim();
+  return trimmed.length>=2 && term.length<=100 && !/[%_\\\p{Cc}]/u.test(term);
+}
+export function guidedStockAgentLookup(question: string, operation: StockAgentReadOperation): GuidedAgentLookup | null {
+  const hint = suggestStockAgentRead(question, [operation]);
+  if (hint.writeLike || hint.ambiguous || hint.options.length !== 1) return null;
+  const quoted = [...question.matchAll(/"([^"\r\n]+)"|“([^”\r\n]+)”|„([^“”\r\n]+)[“”]/gu)];
+  if (quoted.length > 1 || (quoted.length === 1 && !hint.target)) return null;
+  const fold = (s:string) => s.normalize('NFD').replace(/\p{M}/gu,'').replace(/đ/gi,'d').toLowerCase();
+  const labels = /(?:^|[\s;])(?:product|proizvod|warehouse|skladište|skladiste|location|lokacija|supplier|dobavljač|dobavljac)\s*:/giu;
+  const explicit = [...question.matchAll(labels)].filter(marker => !quoted.some(q => marker.index! >= q.index! && marker.index! < q.index! + q[0].length));
+  if (explicit.length > 1) return null;
+  let kind = '';
+  let term = '';
+  if (explicit.length === 1) {
+    const marker = explicit[0];
+    kind = fold(marker[0].trim().replace(/:$/,'').trim());
+    const rest = question.slice(marker.index! + marker[0].length).trim().replace(/\?$/,'').trim();
+    // Quoted names must be the whole target, not one of several constraints.
+    if (quoted.length && !/^(?:"[^"\r\n]+"|“[^”\r\n]+”|„[^“”\r\n]+[“”])$/u.test(rest)) return null;
+    term = quoted.length ? hint.target : rest;
+  } else if (quoted.length === 1) {
+    term = hint.target;
+    const before = question.slice(0,quoted[0].index).trim();
+    if (/\b(?:supplier|dobavljac|dobavljaca|dobavljacu)\s*$/u.test(fold(before))) kind='supplier';
+    else if (/\b(?:warehouse|skladiste|skladista|skladistu|location|lokacija|lokaciji)\s*$/u.test(fold(before))) kind='warehouse';
+  } else {
+    // Conservative single-name suffixes: no dates, amounts, multiple targets
+    // or filters are interpreted. Croatian inflection may need manual editing.
+    const q=question.trim().replace(/\?$/,'').trim();
+    const patterns = [/^(?:current stock|available stock|stock on hand|free stock|stock movements?|movement history|purchase orders?|shipments?|deliveries|recorded transfers?|stock transfers?|replenishment need|product catalog|supplier catalog)\s+(?:for|of)\s+(.+)$/iu,
+      /^(?:how many|koliko imamo|trenutna zaliha|povijest kretanja zaliha)\s+(.+)$/iu,
+      /^(?:warehouse shortages?)\s+(?:in|for)\s+(.+)$/iu,
+      /^(?:manjak cijelog skladišta|manjak u skladištu)\s+(.+)$/iu];
+    const m=patterns.map(r=>q.match(r)).find(Boolean);
+    if (!m) return null;
+    term=m[1].trim();
+  }
+  if (!validGuidedLookupTerm(term)) return null;
+  if (!quoted.length && (!/^[\p{L}\p{N}][\p{L}\p{N} .'-]*$/u.test(term) || /\b(?:and|or|in|from|to|with|between|since|today|yesterday|tomorrow|last|this|overdue|late|open|pending|received|approved|cancelled|i|ili|u|od|do|za|sa|s|danas|jucer|sutra|prosli|kasne|otvorene)\b/u.test(fold(term)) || /\d{4}-\d{2}-\d{2}/u.test(term))) return null;
+  const supplier = ['supplier','dobavljac'].includes(kind);
+  const location = ['warehouse','skladiste','location','lokacija'].includes(kind);
+  const product = ['product','proizvod'].includes(kind);
+  if (operation==='read_warehouse_replenishment') return supplier||product ? null : {term,route:'entities?kind=warehouse&q=',kind:'warehouse',supplierFilter:false};
+  if (operation==='read_product_procurement_context') return location ? null : {term,route:supplier?'entities?kind=supplier&q=':'entities?kind=product&q=',kind:supplier?'supplier':'product',supplierFilter:false};
+  if (operation==='read_purchase_order_lines') return location ? null : {term,route:'purchase-order-products?q=',kind:'position',supplierFilter:supplier};
+  if (operation==='read_shipment_lines') return {term,route:'shipment-positions?q=',kind:'position',supplierFilter:supplier};
+  if (supplier) return null;
+  return {term,route:operation==='read_stock_movements'?'historical-positions?q=':'positions?q=',kind:'position',supplierFilter:false};
+}
