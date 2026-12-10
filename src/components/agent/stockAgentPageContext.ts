@@ -303,3 +303,36 @@ export function suggestStockAgentFilters(question:string, operation:StockAgentRe
   }
   return Object.keys(filters).length?{kind:'suggested',filters,targetQuestion:base}:{kind:'none'};
 }
+
+
+// Explicit supplier labels survive failed filter parsing. No ID or permission
+// is inferred, and labels inside quoted product names are not constraints.
+export function explicitCommercialSupplier(question:string, operation:StockAgentReadOperation):boolean {
+  if(operation!=='read_shipment_lines'&&operation!=='read_purchase_order_lines') return false;
+  const unquoted=question.replace(/"[^"\r\n]+"|“[^”\r\n]+”|„[^“”\r\n]+[“”]/gu,' ');
+  return /(?:^|[\s;])(?:supplier|dobavljac)\s*:/u.test(foldFilter(unquoted));
+}
+
+export type ClarificationInput = {
+  question:string; permitted:boolean; operationChoice:boolean; targetReady:boolean;
+  stale:boolean; supplierRequired:boolean; supplierReady:boolean; filteredModeRequired:boolean;
+  referenceRequired:boolean; referenceValid:boolean; rangeInvalid:boolean;
+  commercialRangeInvalid:boolean; warehouseInvalid:boolean; filtersNeedReview:boolean;
+  explicitScopeNeeded:boolean; explicitScopeAccepted:boolean;
+};
+// Ordered, local missing-information checklist, never a request or an auth gate
+// replacement. The component uses the same checklist for UI and submit.
+export function stockAgentClarification(input:ClarificationInput) {
+  const issues: string[]=[];
+  if(!input.question.trim()) issues.push('question');
+  if(!input.permitted) issues.push('permission');
+  if(input.operationChoice) issues.push('operation');
+  if(!input.targetReady||input.stale) issues.push('target');
+  if(input.filtersNeedReview||input.filteredModeRequired) issues.push('filters');
+  if(input.supplierRequired&&!input.supplierReady) issues.push('supplier');
+  if(input.referenceRequired&&!input.referenceValid) issues.push('reference');
+  if(input.rangeInvalid||input.commercialRangeInvalid) issues.push('range');
+  if(input.warehouseInvalid) issues.push('warehouse');
+  if(input.explicitScopeNeeded&&!input.explicitScopeAccepted) issues.push('scope');
+  return issues;
+}
