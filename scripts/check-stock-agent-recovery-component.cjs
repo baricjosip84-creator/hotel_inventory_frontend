@@ -33,7 +33,7 @@ const position={product_id:randomUUID(),storage_location_id:randomUUID(),product
 const threadId=randomUUID();
 const thread={id:threadId,version:2,created_at:'2026-12-10T00:00:00Z',updated_at:'2026-12-10T00:00:00Z',turns:[{created_at:'2026-12-10T00:00:00Z',question:'First fixture answer',historical:true,selection:position,evidence:{found:false,position:null}},{created_at:'2026-12-10T00:00:01Z',question:'Exact recovered fixture answer',historical:true,selection:position,evidence:{found:false,position:null}}]};
 class ApiError extends Error{constructor(message,status,code){super(message);this.status=status;this.code=code;}}
-const calls=[], results=new Map();let responseMode='commit-lost', lastId, scope, recoveryDenied=false;
+const calls=[], results=new Map();let responseMode='commit-lost', lastId, scope, recoveryDenied=false, heldSend=null, cancelResult='not_confirmed', cancelCalls=[];
 async function apiRequest(url,opts={}){
   const method=opts.method||'GET';calls.push({url,method});
   if(url.startsWith('/stock-agent/page-positions'))return {positions:[position],truncated:false};
@@ -42,8 +42,14 @@ async function apiRequest(url,opts={}){
     assert.ok(H.readRecoveryPointers(scope,storage).some(p=>p.id===lastId&&p.state==='pending'),'pointer persisted before POST');
     if(responseMode==='commit-lost'||responseMode==='success')results.set(lastId,{status:'saved',conversation:thread,turn_index:1});
     if(responseMode==='success')return thread;
+    if(responseMode==='held') { results.set(lastId,{status:'in_progress'}); return new Promise((resolve,reject)=>{heldSend={resolve,reject};}); }
     if(responseMode==='definite')throw new ApiError('invalid',400,'AGENT_CONVERSATION_INVALID');
     throw new ApiError('interrupted',0);
+  }
+  if(url==='/stock-agent/request-cancel'&&method==='POST'){
+    const body=JSON.parse(opts.body);cancelCalls.push({body,key:opts.idempotencyKey});
+    assert.equal(body.expected_session_id,sid);assert.notEqual(opts.idempotencyKey,body.request_id);assert.equal(Object.keys(body).length,2);
+    return {status:cancelResult};
   }
   if(url.startsWith('/stock-agent/request-result/')){
     if(recoveryDenied)throw new ApiError('disabled',503,'AGENT_CONVERSATION_DISABLED');
@@ -68,7 +74,7 @@ async function settle(){for(let i=0;i<100;i++){await new Promise(r=>setTimeout(r
 async function open(){button(render(),'Stock assistant').props.onClick();return settle();}
 function remount(){for(const s of slots)s?.cleanup?.();mounted=false;slots=[];mounted=true;return render();}
 function sendCount(){return calls.filter(x=>x.method==='POST'&&x.url==='/stock-agent/conversations').length;}
-async function ask(){let tree=render();button(tree,'Use stock from this page').props.onClick();tree=await settle();node(tree,n=>n.type==='textarea').props.onChange({target:{value:'How many fixture towels?'}});tree=render();node(tree,n=>n.type==='input'&&n.props.type==='checkbox'&&textOf(n)==='').props.onChange({target:{checked:true}});tree=render();const form=node(tree,n=>n.type==='form'&&flatten(n).some(x=>x.type==='textarea'));assert.ok(!button(tree,'Ask assistant').props.disabled);form.props.onSubmit({preventDefault(){}});return settle();}
+async function ask(wait=true){let tree=render();button(tree,'Use stock from this page').props.onClick();tree=await settle();node(tree,n=>n.type==='textarea').props.onChange({target:{value:'How many fixture towels?'}});tree=render();node(tree,n=>n.type==='input'&&n.props.type==='checkbox'&&textOf(n)==='').props.onChange({target:{checked:true}});tree=render();const form=node(tree,n=>n.type==='form'&&flatten(n).some(x=>x.type==='textarea'));assert.ok(!button(tree,'Ask assistant').props.disabled);form.props.onSubmit({preventDefault(){}});if(wait)return settle();for(let i=0;i<100&&!heldSend;i++)await new Promise(r=>setTimeout(r,3));assert.ok(heldSend);return render();}
 let count=0;
 async function test(name,fn){await fn();console.log('PASS '+name);count++;}
 (async()=>{
@@ -97,6 +103,27 @@ async function test(name,fn){await fn();console.log('PASS '+name);count++;}
   });
   await test('changed actor cannot open old session or trigger recovery',()=>{
     const before=calls.length;activeSid='other-session';remount();assert.equal(render(),null);assert.equal(calls.length,before);activeSid=sid;
+  });
+  await test('cancel control available during actual pending send; separate authenticated POST with exact correlation; no replay',async()=>{
+    H.clearStockAgentRecovery();remount();await open();responseMode='held';cancelResult='cancelling';const before=sendCount();let tree=await ask(false);
+    assert.equal(sendCount(),before+1);assert.equal(button(tree,'Request cancellation').props.disabled,false);
+    button(tree,'Request cancellation').props.onClick();for(let i=0;i<20&&cancelCalls.length===0;i++)await new Promise(r=>setTimeout(r,3));await new Promise(r=>setTimeout(r,3));
+    tree=render();assert.equal(cancelCalls.at(-1).body.request_id,lastId);assert.ok(textOf(tree).includes('Cancellation requested'));assert.ok(H.readRecoveryPointers(scope,storage).some(p=>p.id===lastId));
+    results.set(lastId,{status:'cancelled'});heldSend.reject(new ApiError('cancelled',409,'AGENT_REQUEST_CANCELLED'));heldSend=null;tree=await settle();
+    assert.ok(button(tree,'Ask assistant').props.disabled);button(tree,'Reload history').props.onClick();tree=await settle();assert.ok(textOf(tree).includes('Request cancelled before saving an answer'));assert.equal(H.readRecoveryPointers(scope,storage).length,0);assert.equal(sendCount(),before+1);
+  });
+  await test('reopened in-progress request can be cancelled but unconfirmed cancel keeps pointer and blocks send',async()=>{
+    H.clearStockAgentRecovery();const id=randomUUID();H.rememberPending(scope,id,storage);results.set(id,{status:'in_progress'});remount();let tree=await open();const before=sendCount();assert.ok(textOf(tree).includes('Request is still processing'));
+    cancelResult='not_confirmed';button(tree,'Request cancellation').props.onClick();for(let i=0;i<30&&cancelCalls.at(-1).body.request_id!==id;i++)await new Promise(r=>setTimeout(r,3));await new Promise(r=>setTimeout(r,3));tree=render();
+    assert.ok(textOf(tree).includes('Cancellation was not confirmed'));assert.ok(button(tree,'Ask assistant').props.disabled);assert.equal(H.readRecoveryPointers(scope,storage)[0].id,id);assert.equal(sendCount(),before);
+  });
+  await test('proven failed request clears exact hint only; never triggers new AI POST',async()=>{
+    const id=H.readRecoveryPointers(scope,storage)[0].id;results.set(id,{status:'failed'});const before=sendCount();button(render(),'Reload history').props.onClick();const tree=await settle();assert.ok(textOf(tree).includes('Request failed before saving an answer'));assert.equal(H.readRecoveryPointers(scope,storage).length,0);assert.equal(sendCount(),before);
+  });
+  await test('late cancellation cannot discard committed answer; committing remains uncertain until saved GET',async()=>{
+    H.clearStockAgentRecovery();const id=randomUUID();H.rememberPending(scope,id,storage);results.set(id,{status:'committing'});remount();let tree=await open();const before=sendCount();assert.ok(textOf(tree).includes('Answer may be saving'));assert.ok(button(tree,'Ask assistant').props.disabled);
+    cancelResult='committing';button(tree,'Request cancellation').props.onClick();await new Promise(r=>setTimeout(r,15));assert.equal(H.readRecoveryPointers(scope,storage)[0].state,'pending');
+    results.set(id,{status:'saved',conversation:thread,turn_index:1});button(render(),'Reload history').props.onClick();tree=await settle();assert.ok(textOf(tree).includes('Recovered answer'));assert.equal(H.readRecoveryPointers(scope,storage)[0].state,'saved');assert.equal(sendCount(),before);
   });
   console.log(`${count}/${count} actual component-handler checks PASS (hook and HTTP doubles)`);
 })().catch(err=>{console.error(err);process.exitCode=1;});
