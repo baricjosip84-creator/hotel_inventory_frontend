@@ -113,5 +113,37 @@ for(const [question,operation] of [
  ['Current stock product: '+ 'x'.repeat(101),'read_stock_position'],
  ['Current stock for Towels from yesterday','read_stock_position']
 ]) cases.push([`guided declines ${question}`,()=>assert.equal(guide(question,operation),null)]);
+const filter=mod.exports.suggestStockAgentFilters;
+const plain=x=>JSON.parse(JSON.stringify(x));
+const sh='read_shipment_lines',po='read_purchase_order_lines',mv='read_stock_movements',tx='read_stock_transfers';
+for(const [operation,base,entries] of [
+ [sh,'Shipments',[['pending','očekivane','pending'],['partial','djelomične','partial'],['received','zaprimljene','received'],['open','otvorene','open'],['overdue','zakašnjele','overdue'],['all','sve','all']]],
+ [po,'Purchase orders',[['open','otvorene','open'],['draft','nacrt','draft'],['submitted','podnesene','submitted'],['approved','odobrene','approved'],['completed','završene','completed'],['cancelled','otkazane','cancelled'],['overdue','zakašnjele','overdue'],['all','sve','all']]],
+ [tx,'Stock transfers',[['draft','nacrt','draft'],['executed','izvršeni','executed'],['cancelled','otkazani','cancelled'],['all','svi','all']]]
+])for(const [en,hr,expected] of entries)cases.push(['filter maps '+operation+' '+expected+' in EN/HR',()=>{for(const term of [en,hr])assert.deepEqual(plain(filter(base+'; status: '+term,operation).filters),{status:expected});}]);
+for(const [q,op,expected] of [
+ ['Zakašnjele pošiljke',sh,{status:'overdue'}],
+ ['Which deliveries are late?',sh,{status:'overdue'}],
+ ['Koje isporuke kasne?',sh,{status:'overdue'}],
+ ['Open purchase orders',po,{status:'open'}],
+ ['Dolazni transferi zaliha',tx,{direction:'incoming'}],
+ ['Outgoing stock transfers',tx,{direction:'outgoing'}],
+ ['Stock transfers; smjer: izlazni; status: izvršeni',tx,{status:'executed',direction:'outgoing'}],
+ ['Pošiljke; status: djelomične; referentni datum: 2026-12-10; od: 2026-12-01; do: 2026-12-10',sh,{status:'partial',asOf:'2026-12-10',from:'2026-12-01',through:'2026-12-10'}],
+ ['Purchase orders; reference date: 2026-12-10; from: 2026-12-10; through: 2026-12-10',po,{asOf:'2026-12-10',from:'2026-12-10',through:'2026-12-10'}],
+ ['Stock movements for Towels from 2026-12-01 to 2026-12-10',mv,{start:'2026-12-01',endExclusive:'2026-12-11'}],
+ ['Povijest kretanja zaliha ručnika od 2024-02-29 do 2024-02-29',mv,{start:'2024-02-29',endExclusive:'2024-03-01'}],
+ ['Stock transfers; from: 2026-12-31; through: 2026-12-31; direction: incoming',tx,{direction:'incoming',start:'2026-12-31',endExclusive:'2027-01-01'}],
+ ['Stock movements; from: 2024-01-01; until exclusive: 2025-01-01',mv,{start:'2024-01-01',endExclusive:'2025-01-01'}],
+ ['Shipments for "Late; pending"; status: received',sh,{status:'received'}]
+])cases.push(['explicit filter '+q,()=>{const out=filter(q,op);assert.equal(out.kind,'suggested');assert.deepEqual(plain(out.filters),expected);}]);
+for(const [q,op] of [
+ ['Stock movements; from: 2026-02-29; through: 2026-03-01',mv],['Stock movements; from: 2026-02-30; through: 2026-03-01',mv],['Stock movements; from: 2026-12-01',mv],['Stock movements; from: 2026-12-10; through: 2026-12-01',mv],['Stock movements; from: 2024-01-01; through: 2025-01-01',mv],['Stock movements; from: 9999-12-31; through: 9999-12-31',mv],['Stock movements; from: 2026-12-01; until exclusive: 2026-12-01',mv],['Stock movements; from: 2026-12-01; through: 2026-12-10; until exclusive: 2026-12-11',mv],['Stock movements; status: received',mv],['Shipments; status: approved',sh],['Purchase orders; status: received',po],['Stock transfers; direction: both',tx],['Stock transfers; as of: 2026-12-10',tx],['Shipments; direction: outgoing',sh],['Shipments; status: pending; status: received',sh],['Late shipments; status: received',sh],['Shipments; as of: today',sh],['Shipments last month',sh],['Open purchase orders last month',po],['Stock movements from yesterday',mv],['Stock movements 2026-12-01',mv],['Shipments; status: pending; unknown: 2026-12-10',sh],['Shipments; from: 2026-12-10; through: 2026-12-01',sh],['Shipments for "unclosed; status: pending',sh],['Stock transfers; direction: incoming or outgoing',tx],['Stock movements; from: 2026-12-01; to: 2026-12-10; do: 2026-12-11',mv]
+])cases.push(['manual clarification '+q,()=>assert.equal(filter(q,op).kind,'manual')]);
+for(const [q,op] of [['Delete shipments; status: pending',sh],['Shipments and purchase orders; status: open',sh],['Shipments for "pending shipments"',sh],['Stock movements for "Towels from 2026-12-01 to 2026-12-10"',mv],['Current stock; status: pending','read_stock_position'],['Purchase orders; status: open',sh]])cases.push(['no filter '+q,()=>assert.equal(filter(q,op).kind,'none')]);
+cases.push(['guided target excludes explicit interval',()=>assert.equal(guide('Stock movements for Fixture towels from 2026-12-01 to 2026-12-10',mv).term,'Fixture towels')]);
+cases.push(['guided supplier target remains exact with status and reference date',()=>{const r=guide('Shipments supplier: Fixture supplier; status: overdue; as of: 2026-12-10',sh);assert.equal(r.term,'Fixture supplier');assert.equal(r.supplierFilter,true);}]);
+cases.push(['quoted semicolon preserved in target',()=>assert.equal(guide('Shipments for "Late; pending"; status: received',sh).term,'Late; pending')]);
+cases.push(['invalid filters are not included in guided target',()=>assert.equal(guide('Shipments supplier: Fixture supplier; status: unknown',sh),null)]);
 for(const [name,fn] of cases) {fn();console.log('PASS '+name);}
 console.log(`${cases.length}/${cases.length} frontend context/transpile checks PASS`);

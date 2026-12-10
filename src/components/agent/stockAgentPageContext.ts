@@ -152,6 +152,9 @@ export function validGuidedLookupTerm(term: string): boolean {
   return trimmed.length>=2 && term.length<=100 && !/[%_\\\p{Cc}]/u.test(term);
 }
 export function guidedStockAgentLookup(question: string, operation: StockAgentReadOperation): GuidedAgentLookup | null {
+  const filters = suggestStockAgentFilters(question, operation);
+  if (filters.kind === 'manual') return null;
+  question = filters.kind === 'suggested' ? filters.targetQuestion : question;
   const hint = suggestStockAgentRead(question, [operation]);
   if (hint.writeLike || hint.ambiguous || hint.options.length !== 1) return null;
   const quoted = [...question.matchAll(/"([^"\r\n]+)"|“([^”\r\n]+)”|„([^“”\r\n]+)[“”]/gu)];
@@ -197,4 +200,106 @@ export function guidedStockAgentLookup(question: string, operation: StockAgentRe
   if (operation==='read_shipment_lines') return {term,route:'shipment-positions?q=',kind:'position',supplierFilter:supplier};
   if (supplier) return null;
   return {term,route:operation==='read_stock_movements'?'historical-positions?q=':'positions?q=',kind:'position',supplierFilter:false};
+}
+
+
+// 02AB: explicit, local filter clarification. No reference date is derived
+// from the device clock; no guessed date ranges or arbitrary filter values.
+// A semicolon separates clauses only outside quoted business names.
+export type GuidedAgentFilters = {
+  status?: string; direction?: string; asOf?: string;
+  from?: string; through?: string; start?: string; endExclusive?: string;
+};
+type FilterHint = {kind:'none'|'manual'} | {kind:'suggested'; filters:GuidedAgentFilters; targetQuestion:string};
+const foldFilter = (s:string) => s.normalize('NFD').replace(/\p{M}/gu,'').replace(/đ/gi,'d').toLowerCase().trim().replace(/\s+/gu,' ');
+function explicitFilterDate(value:string):boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value<'1900-01-01' || value>'9999-12-31') return false;
+  const d=new Date(value+'T00:00:00Z');
+  return Number.isFinite(d.getTime()) && d.toISOString().slice(0,10)===value;
+}
+function nextFilterDay(value:string):string {
+  const d=new Date(value+'T00:00:00Z'); d.setUTCDate(d.getUTCDate()+1);
+  return d.toISOString().slice(0,10);
+}
+const filterStatuses: Partial<Record<StockAgentReadOperation,Record<string,readonly string[]>>> = {
+  read_shipment_lines: { all:['all','svi','sve'], pending:['pending','ocekivana','ocekivane','ocekivani','na cekanju'], partial:['partial','djelomicna','djelomicne','djelomicni'], received:['received','zaprimljena','zaprimljene','zaprimljeni'], open:['open','otvorena','otvorene','otvoreni'], overdue:['overdue','late','zakasnjela','zakasnjele','kasne'] },
+  read_purchase_order_lines: { all:['all','svi','sve'], open:['open','otvorena','otvorene','otvoreni'], draft:['draft','nacrt','nacrti'], submitted:['submitted','podnesena','podnesene'], approved:['approved','odobrena','odobrene'], completed:['completed','zavrsena','zavrsene'], cancelled:['cancelled','canceled','otkazana','otkazane'], overdue:['overdue','late','zakasnjela','zakasnjele'] },
+  read_stock_transfers: { all:['all','svi','sve'], draft:['draft','nacrt','nacrti'], executed:['executed','izvrsen','izvrseni'], cancelled:['cancelled','canceled','otkazan','otkazani'] }
+};
+const filterDirections: Record<string,readonly string[]> = { all:['all','svi','sve'], incoming:['incoming','inbound','dolazni','ulazni'], outgoing:['outgoing','outbound','odlazni','izlazni'] };
+function matchFilterValue(map:Record<string,readonly string[]>|undefined, value:string):string|undefined {
+  return Object.keys(map??{}).find(key=>map![key].includes(foldFilter(value)));
+}
+export function suggestStockAgentFilters(question:string, operation:StockAgentReadOperation):FilterHint {
+  const intent=suggestStockAgentRead(question,[operation]);
+  if (intent.writeLike || intent.ambiguous || intent.options.length!==1) return {kind:'none'};
+  const commercial=operation==='read_shipment_lines'||operation==='read_purchase_order_lines';
+  const range=operation==='read_stock_movements'||operation==='read_stock_transfers';
+  const transfer=operation==='read_stock_transfers';
+  // Preserve semicolons inside a well-formed quoted target. Reject malformed
+  // quotes when parsing a clause rather than guessing what the user meant.
+  const pieces:string[]=[]; let offset=0;
+  for(const token of question.matchAll(/"[^"\r\n]+"|“[^”\r\n]+”|„[^“”\r\n]+[“”]|;/gu)) {
+    if(token[0]===';') {pieces.push(question.slice(offset,token.index));offset=token.index!+1;}
+  }
+  pieces.push(question.slice(offset));
+  let base=pieces[0].trim();
+  const clauses=pieces.slice(1);
+  const filters:GuidedAgentFilters={};
+  const values:Record<string,string>={};
+  // Natural single status/direction prefix only, never words inside a name.
+  const prefix=base.match(/^([\p{L}]+)\s+(.+)$/u);
+  const head=prefix&&foldFilter(prefix[2]);
+  if(prefix&&head&&/^(?:shipments?|deliveries|purchase orders?|stock transfers?|recorded transfers?|posilj\w*|isporuk\w*|narudzbenic\w*|transfer\w*|prijenos\w*)\b/u.test(head)) {
+    const status=matchFilterValue(filterStatuses[operation],prefix[1]);
+    const direction=transfer?matchFilterValue(filterDirections,prefix[1]):undefined;
+    if(status||direction) {if(status)values.status=status;else values.direction=direction!;base=prefix[2];}
+  }
+  if(commercial && /^(?:which (?:shipments|deliveries) are late|koje isporuke kasne)\??$/u.test(foldFilter(base)) && operation==='read_shipment_lines') values.status='overdue';
+  if(!commercial&&!range) return {kind:'none'};
+  // Recognize a single explicit ISO interval at the end of the question as
+  // well as labelled clauses. Only remove the unquoted suffix; preserve names.
+  const interval=base.match(/\s+(?:from|od)\s+(\d{4}-\d{2}-\d{2})\s+(?:through|to|do)\s+(\d{4}-\d{2}-\d{2})\??$/iu);
+  if(interval) {
+    if(!explicitFilterDate(interval[1])||!explicitFilterDate(interval[2])) return {kind:'manual'};
+    values.from=interval[1];values.through=interval[2];base=base.slice(0,interval.index).trim();
+  }
+  if(!clauses.length && !Object.keys(values).length) {
+    const unquoted=base.replace(/"[^"\r\n]+"|“[^”\r\n]+”|„[^“”\r\n]+[“”]/gu,' ');
+    // Relative/ambiguous dates require manual clarification, not a local clock.
+    return (commercial||range)&&(/\b(?:today|yesterday|tomorrow|last (?:week|month|year)|this (?:week|month|year)|danas|jucer|sutra|prosl\w* (?:tjed\w*|mjesec\w*|godin\w*)|ov\w* (?:tjed\w*|mjesec\w*|godin\w*))\b/u.test(foldFilter(unquoted))||/\d{4}-\d{2}-\d{2}/u.test(unquoted))?{kind:'manual'}:{kind:'none'};
+  }
+  const unquotedBase=base.replace(/"[^"\r\n]+"|“[^”\r\n]+”|„[^“”\r\n]+[“”]/gu,' ');
+  if(/["“”„]/u.test(unquotedBase)||/\d{4}-\d{2}-\d{2}/u.test(unquotedBase)||/\b(?:today|yesterday|tomorrow|last (?:week|month|year)|this (?:week|month|year)|danas|jucer|sutra|prosl\w* (?:tjed\w*|mjesec\w*|godin\w*)|ov\w* (?:tjed\w*|mjesec\w*|godin\w*))\b/u.test(foldFilter(unquotedBase))) return {kind:'manual'};
+  const labels:Record<string,string>={'status':'status','direction':'direction','smjer':'direction','as of':'asOf','reference date':'asOf','referentni datum':'asOf','from':'from','od':'from','through':'through','to':'through','do':'through','until exclusive':'exclusive','do iskljucivo':'exclusive'};
+  for(const raw of clauses) {
+    const m=raw.trim().replace(/\?$/u,'').match(/^([^:]+):\s*(.+)$/u);
+    if(!m) return {kind:'manual'};
+    const label=foldFilter(m[1]);
+    if(!Object.prototype.hasOwnProperty.call(labels,label)) return {kind:'manual'};
+    const key=labels[label];
+    if(Object.prototype.hasOwnProperty.call(values,key)) return {kind:'manual'};
+    if(key==='status'||key==='direction') {
+      const val=key==='status'?matchFilterValue(filterStatuses[operation],m[2]):transfer?matchFilterValue(filterDirections,m[2]):undefined;
+      if(!val) return {kind:'manual'}; values[key]=val;
+    } else {
+      const val=m[2].trim(); if(!explicitFilterDate(val)) return {kind:'manual'}; values[key]=val;
+    }
+  }
+  if(values.status) filters.status=values.status;
+  if(values.direction) filters.direction=values.direction;
+  if(commercial) {
+    if(values.exclusive||values.direction||values.from&&values.through&&values.from>values.through) return {kind:'manual'};
+    if(values.asOf) filters.asOf=values.asOf;
+    if(values.from) filters.from=values.from;
+    if(values.through) filters.through=values.through;
+  } else {
+    if(values.asOf||values.through&&values.exclusive) return {kind:'manual'};
+    if(values.from||values.through||values.exclusive) {
+      const end=values.exclusive||(values.through?nextFilterDay(values.through):'');
+      if(!values.from||!validMovementRange(values.from,end)) return {kind:'manual'};
+      filters.start=values.from; filters.endExclusive=end;
+    }
+  }
+  return Object.keys(filters).length?{kind:'suggested',filters,targetQuestion:base}:{kind:'none'};
 }
