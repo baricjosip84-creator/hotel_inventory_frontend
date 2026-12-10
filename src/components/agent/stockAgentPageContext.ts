@@ -89,3 +89,14 @@ export function stockAgentMovementLink(productId: unknown, locationId: unknown):
   return typeof productId === 'string' && UUID.test(productId) && typeof locationId === 'string' && UUID.test(locationId)
     ? `/stock-movements?product_id=${productId.toLowerCase()}&storage_location_id=${locationId.toLowerCase()}` : null;
 }
+
+// Must match the server's date-only, half-open, at-most-366-day contract.
+export function validMovementRange(start: string, end: string): boolean {
+  const parse=(v:string)=>{
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(v)||v<'1900-01-01'||v>'9999-12-31') return NaN;
+    const d=new Date(v+'T00:00:00Z');
+    return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===v?d.getTime():NaN;
+  };
+  const duration=parse(end)-parse(start);
+  return duration>0&&duration<=366*86400000;
+}

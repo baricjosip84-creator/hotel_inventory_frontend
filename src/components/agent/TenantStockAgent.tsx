@@ -7,12 +7,12 @@ import { hasPermission, TENANT_PERMISSIONS, TENANT_PERMISSION_SNAPSHOT_EVENT } f
 import { useAppTranslation } from '../../i18n/I18nContext';
 import './TenantStockAgent.css';
 import { recoveryScope, readRecoveryPointers, rememberPending, markRecoverySaved, forgetRecovery, forgetSavedRecovery, clearStockAgentRecovery } from '../../lib/stockAgentRecovery';
-import { stockAgentPageContext, uniquePagePosition, stockAgentProductLink, questionPositionIsStale, stockAgentContextKey, privateAgentMutationKey, stockEvidenceMetrics, stockAgentMovementLink } from './stockAgentPageContext';
+import { stockAgentPageContext, uniquePagePosition, stockAgentProductLink, questionPositionIsStale, stockAgentContextKey, privateAgentMutationKey, stockEvidenceMetrics, stockAgentMovementLink, validMovementRange } from './stockAgentPageContext';
 
 type Selection = { product_id: string; storage_location_id: string };
 type Position = Selection & { product_name: string; storage_location_name: string };
 type Evidence = { found: boolean; position: (Position & { quantity_on_hand: string; unit: string; reserved_quantity?: string; projected_free_quantity?: string; usable_lot_quantity?: string; usable_free_quantity?: string; effective_min_quantity?: string }) | null };
-type MovementEvidence = { target_labels?: {product_name:string;storage_location_name:string}; scope: 'latest_movements'; limit: number; truncated: boolean; rows: {id:string;created_at:string;change:string;movement_kind:string;unit:string;unit_source:string}[]; summary:{inbound_rows:number;outbound_rows:number;no_change_rows:number;by_unit:{unit:string;unit_source:string;inbound:string;outbound:string;net:string}[]} };
+type MovementEvidence = { target_labels?: {product_name:string;storage_location_name:string}; scope: 'latest_movements' | 'movement_range'; range?: {start_date:string;end_date_exclusive:string}; matched_rows?:number; limit: number; truncated: boolean; rows: {id:string;created_at:string;change:string;movement_kind:string;unit:string;unit_source:string}[]; summary:{inbound_rows:number;outbound_rows:number;no_change_rows:number;by_unit:{unit:string;unit_source:string;inbound:string;outbound:string;net:string}[]} };
 type Operation = 'read_stock_position' | 'read_stock_movements';
 type Turn = { operation?: Operation; created_at: string; historical: true; unavailable?: boolean; question?: string; selection?: Selection; evidence?: Evidence | MovementEvidence };
 type Summary = { id: string; version: number; created_at: string; updated_at: string };
@@ -112,6 +112,10 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
   const questionSelectionStale = questionPositionIsStale(questionSource, question);
   const [confirmed, setConfirmed] = useState(false);
   const [operation, setOperation] = useState<Operation>('read_stock_position');
+  const [rangeStart, setRangeStart] = useState('');
+  const [rangeEnd, setRangeEnd] = useState('');
+  const hasRange=operation==='read_stock_movements'&&!!(rangeStart||rangeEnd);
+  const rangeInvalid=hasRange&&!validMovementRange(rangeStart,rangeEnd);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [error, setError] = useState('');
@@ -156,6 +160,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
         setError(tr('The request may have been interrupted or the conversation changed. Reload history before sending again.', 'Zahtjev je možda prekinut ili se razgovor promijenio. Ponovno učitaj povijest prije slanja.'));
         return;
       }
+      if (reason.code === 'AGENT_MOVEMENT_RANGE_TOO_WIDE') { setError(tr('Too many movements for this range. Choose a shorter period; no partial totals were returned.', 'Previše kretanja za ovo razdoblje. Odaberi kraće razdoblje; nepotpuni zbrojevi nisu vraćeni.')); return; }
       if (reason.code === 'AGENT_TOOL_LIMIT' || reason.code === 'AGENT_INVALID_TOOL_ARGUMENTS') {
         setError(tr('Ask a question for the selected stock operation, product and location. Other actions are not enabled.', 'Postavi pitanje za odabranu operaciju, proizvod i lokaciju. Ostale radnje nisu dostupne.'));
         return;
@@ -177,7 +182,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
   }
   function resetThread() {
     setThread(null); setSelection(null); setPositions([]); setPositionContext(null); setQuestionSource(null); setQuestion(''); setQuery(''); setReuse(false);
-    setConfirmed(false); setOperation('read_stock_position'); setDeletePending(false); setError(''); setNotice(''); setRecoveredTurnIndex(null);
+    setConfirmed(false); setOperation('read_stock_position'); setRangeStart(''); setRangeEnd(''); setDeletePending(false); setError(''); setNotice(''); setRecoveredTurnIndex(null);
   }
   async function currentRecoveryScope() {
     const scope = await recoveryScope(identity);
@@ -286,7 +291,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
           if (valid()) resetThread();
         }
       }
-      if (valid()) { setUncertain(false); setConfirmed(false); setOperation('read_stock_position'); setDeletePending(false); }
+      if (valid()) { setUncertain(false); setConfirmed(false); setOperation('read_stock_position'); setRangeStart(''); setRangeEnd(''); setDeletePending(false); }
     });
   }
   function discardRecovery() {
@@ -321,7 +326,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
       const result = await apiRequest<Thread>(`${BASE}/conversations/${id}`);
       if (!valid()) return;
       setThread(result); setSelection(null); setPositions([]); setPositionContext(null); setQuestionSource(null); setReuse(false); setQuestion(''); setQuery('');
-      setConfirmed(false); setOperation('read_stock_position'); setDeletePending(false); setRecoveredTurnIndex(null);
+      setConfirmed(false); setOperation('read_stock_position'); setRangeStart(''); setRangeEnd(''); setDeletePending(false); setRecoveredTurnIndex(null);
       setRecoveryUnavailable(localUnavailable); setUncertain(localUnavailable);
     });
   }
@@ -333,6 +338,15 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
       setPositions(result.positions); setPositionContext(null); setQuestionSource(null); setSelection(null); setReuse(false); setConfirmed(false);
       if (!result.positions.length) setNotice(tr('No matching stock positions.', 'Nema odgovarajućih pozicija zalihe.'));
       else if (result.truncated) setNotice(tr('Showing the first 50 positions. Narrow the search.', 'Prikazano je prvih 50 pozicija. Suzi pretragu.'));
+    });
+  }
+  function searchHistorical() {
+    if(!movementAllowed||query.trim().length<2) return;
+    void perform(async()=>{
+      const result=await apiRequest<{positions:Position[];truncated:boolean}>(`${BASE}/historical-positions?q=${encodeURIComponent(query.trim())}`);
+      if(!valid()) return;
+      setPositions(result.positions); setPositionContext(null); setQuestionSource(null); setSelection(null); setReuse(false); setConfirmed(false); setOperation('read_stock_movements');
+      setNotice(result.truncated?tr('Showing the first 50 historical positions. Narrow the search.','Prikazano je prvih 50 povijesnih pozicija. Suzi pretragu.'):result.positions.length?tr('Select a product and location with recorded movements.','Odaberi proizvod i lokaciju s evidentiranim kretanjima.'):tr('No matching historical positions.','Nema odgovarajućih povijesnih pozicija.'));
     });
   }
   function usePagePosition() {
@@ -373,11 +387,12 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
   }
   function send(event: FormEvent) {
     event.preventDefault();
-    if ((operation === 'read_stock_movements' && !movementAllowed) || pageSelectionStale || questionSelectionStale || !confirmed || !question.trim() || (!selection && !(reuse && canReuse)) || uncertain) return;
+    if (rangeInvalid || (operation === 'read_stock_movements' && !movementAllowed) || pageSelectionStale || questionSelectionStale || !confirmed || !question.trim() || (!selection && !(reuse && canReuse)) || uncertain) return;
     const body = {
       ...(thread ? { conversation_id: thread.id, expected_version: thread.version } : {}),
       ...(reuse && canReuse ? { reuse_last_position: true } : { selection: selectedIds(selection!) }),
       ...(operation === 'read_stock_movements' ? { operation } : {}),
+      ...(hasRange?{movement_range:{start_date:rangeStart,end_date_exclusive:rangeEnd}}:{}),
       prompt: question.trim(), expected_session_id: getCurrentTenantSessionId(), external_processing_confirmed: true, history_confirmed: true
     };
     setConfirmed(false);
@@ -412,7 +427,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
         pendingRequest.current = remaining[0]?.id ?? null;
         setPendingCount(remaining.length); setUncertain(remaining.length > 0);
       } catch { setRecoveryUnavailable(true); setUncertain(true); }
-      setNotice(''); setError(''); setRecoveredTurnIndex(null); setThread(result); setOperation('read_stock_position'); setQuestion(''); setQuestionSource(null); setSelection(null); setReuse(false); setPositions([]); setPositionContext(null); setQuery('');
+      setNotice(''); setError(''); setRecoveredTurnIndex(null); setThread(result); setOperation('read_stock_position'); setRangeStart(''); setRangeEnd(''); setQuestion(''); setQuestionSource(null); setSelection(null); setReuse(false); setPositions([]); setPositionContext(null); setQuery('');
       await refreshList();
     }, true);
   }
@@ -473,6 +488,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
             <input value={query} maxLength={100} onChange={event => setQuery(event.target.value)} disabled={busy} />
           </label>
           <button type="submit" disabled={busy || query.trim().length < 2}>{tr('Search positions', 'Pretraži pozicije')}</button>
+          {movementAllowed && <button type="button" disabled={busy || uncertain || query.trim().length<2} onClick={searchHistorical}>{tr('Search historical positions','Pretraži povijesne pozicije')}</button>}
         </form>
         {!pageSelectionStale && !questionSelectionStale && positions.length > 0 && <label>{tr('Confirm exact stock position', 'Potvrdi točnu poziciju zalihe')}
           <select disabled={busy} value={selection ? selectionKey(selection) : ''} onChange={event => { setSelection(positions.find(p => selectionKey(p) === event.target.value) || null); setReuse(false); setConfirmed(false); }}>
@@ -488,10 +504,16 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
               <option value="read_stock_movements">{tr('Latest stock movements (up to 20)', 'Zadnja kretanja zaliha (do 20)')}</option>
             </select>
           </label>}
+          {operation==='read_stock_movements' && <div>
+            <label>{tr('From date (inclusive)','Od datuma (uključivo)')}<input type="date" value={rangeStart} disabled={busy||uncertain} onChange={event=>{setRangeStart(event.target.value);setConfirmed(false);}} /></label>
+            <label>{tr('Until date (exclusive)','Do datuma (isključivo)')}<input type="date" value={rangeEnd} disabled={busy||uncertain} onChange={event=>{setRangeEnd(event.target.value);setConfirmed(false);}} /></label>
+            <small>{tr('Leave both blank for latest 20. Database calendar dates; maximum 366 days and 1,000 movements per range.','Ostavi oba prazna za zadnjih 20. Datumi prema kalendaru baze; najviše 366 dana i 1.000 kretanja po razdoblju.')}</small>
+            {rangeInvalid&&<p role="alert">{tr('Enter a valid start and later end date, up to 366 days apart.','Unesi ispravan početni i kasniji završni datum, do 366 dana razlike.')}</p>}
+          </div>}
           <label>{tr('Your question', 'Tvoje pitanje')}<textarea value={question} maxLength={2000} rows={3} disabled={busy} onChange={event => changeQuestion(event.target.value)} placeholder={tr('How many are in stock now?', 'Koliko ih sada ima na zalihi?')} /></label>
           <button type="button" disabled={busy || !question.trim()} onClick={resolveQuestion}>{tr('Find product in question (local search)', 'Pronađi proizvod iz pitanja (lokalna pretraga)')}</button>
-          <label className="sm-agent-check"><input type="checkbox" checked={confirmed} disabled={busy} onChange={event => setConfirmed(event.target.checked)} />{operation === 'read_stock_movements' ? tr('Send this question and up to 20 recorded movements (IDs, timestamps, signed quantities, units, classifications and product/location names) to the configured external AI provider and save this turn in my private history.', 'Pošalji ovo pitanje i do 20 evidentiranih kretanja (identifikatore, vremena, predznake količina, jedinice, klasifikacije i nazive proizvoda/lokacije) vanjskom AI pružatelju te spremi ovaj dio razgovora u moju privatnu povijest.') : tr('Send this question and limited stock evidence (quantities, reservations and minimum) to the configured external AI provider and save this turn in my private history.', 'Pošalji ovo pitanje i ograničene podatke o zalihi (količine, rezervacije i minimum) vanjskom AI pružatelju te spremi ovaj dio razgovora u moju privatnu povijest.')}</label>
-          <button className="sm-agent-send" type="submit" disabled={(operation === 'read_stock_movements' && !movementAllowed) || busy || cancelBusy || uncertain || pageSelectionStale || questionSelectionStale || !confirmed || !question.trim() || (!selection && !(reuse && canReuse)) || (thread?.version ?? 0) >= 20}>{busy ? tr('Working…', 'Obrađujem…') : tr('Ask assistant', 'Pitaj asistenta')}</button>
+          <label className="sm-agent-check"><input type="checkbox" checked={confirmed} disabled={busy} onChange={event => setConfirmed(event.target.checked)} />{hasRange ? tr('Send this question, up to 20 movement details and grouped totals for the confirmed range to the configured external AI provider and save this turn in my private history.','Pošalji pitanje, do 20 detalja kretanja i grupirane zbrojeve potvrđenog razdoblja vanjskom AI pružatelju te spremi ovaj dio razgovora u moju privatnu povijest.') : operation === 'read_stock_movements' ? tr('Send this question and up to 20 recorded movements (IDs, timestamps, signed quantities, units, classifications and product/location names) to the configured external AI provider and save this turn in my private history.', 'Pošalji ovo pitanje i do 20 evidentiranih kretanja (identifikatore, vremena, predznake količina, jedinice, klasifikacije i nazive proizvoda/lokacije) vanjskom AI pružatelju te spremi ovaj dio razgovora u moju privatnu povijest.') : tr('Send this question and limited stock evidence (quantities, reservations and minimum) to the configured external AI provider and save this turn in my private history.', 'Pošalji ovo pitanje i ograničene podatke o zalihi (količine, rezervacije i minimum) vanjskom AI pružatelju te spremi ovaj dio razgovora u moju privatnu povijest.')}</label>
+          <button className="sm-agent-send" type="submit" disabled={rangeInvalid || (operation === 'read_stock_movements' && !movementAllowed) || busy || cancelBusy || uncertain || pageSelectionStale || questionSelectionStale || !confirmed || !question.trim() || (!selection && !(reuse && canReuse)) || (thread?.version ?? 0) >= 20}>{busy ? tr('Working…', 'Obrađujem…') : tr('Ask assistant', 'Pitaj asistenta')}</button>
         </form>
         {error && <p className="sm-agent-error" role="alert">{error}</p>}
         {notice && <p className="sm-agent-note" role="status">{notice}</p>}
@@ -506,11 +528,13 @@ function MovementResult({evidence,selection,hr,locale}:{evidence:MovementEvidenc
   const link=selection?stockAgentMovementLink(selection.product_id,selection.storage_location_id):null;
   const kinds:Record<string,[string,string]>={consumption:['Consumption','Potrošnja'],receipt:['Receipt','Primitak'],transfer_out:['Transfer out','Prijenos izlaz'],transfer_in:['Transfer in','Prijenos ulaz'],count_reconciliation:['Count reconciliation','Usklađivanje inventure'],adjustment:['Adjustment','Korekcija'],unclassified:['Unclassified','Neklasificirano']};
   const source=(value:string)=>value==='historical_snapshot'?tr('Recorded unit','Povijesna jedinica'):tr('Current catalog unit (fallback)','Trenutna jedinica iz kataloga (zamjenska)');
+  const ranged=evidence.scope==='movement_range'&&!!evidence.range;
   return <div>
-    <p><strong>{tr('Latest recorded stock movements','Zadnja evidentirana kretanja zaliha')}</strong> · {evidence.rows.length}/{evidence.limit}</p>
+    {ranged && <p><strong>{tr('Recorded movements in confirmed range','Evidentirana kretanja u potvrđenom razdoblju')}</strong> · {evidence.range!.start_date} – {evidence.range!.end_date_exclusive} ({tr('end excluded','završni datum isključen')}) · {evidence.matched_rows} {tr('matching rows','zapisa')}</p>}
+    {!ranged && <p><strong>{tr('Latest recorded stock movements','Zadnja evidentirana kretanja zaliha')}</strong> · {evidence.rows.length}/{evidence.limit}</p>}
     {evidence.target_labels && <p><strong>{evidence.target_labels.product_name}</strong> · {evidence.target_labels.storage_location_name} <small>({tr('Catalog names at read time','Nazivi iz kataloga u trenutku čitanja')})</small></p>}
-    <p>{tr('Summary of displayed rows only, not current stock or total history.','Sažetak samo prikazanih zapisa, ne trenutne zalihe ni ukupne povijesti.')}</p>
-    {evidence.truncated && <p>{tr('Older movements omitted. Open the movement page for more.','Starija kretanja nisu uključena. Otvori stranicu kretanja za više.')}</p>}
+    <p>{ranged?tr('Totals cover every matching recorded row in the selected range, not current stock or total history.','Zbrojevi uključuju sve evidentirane zapise odabranog razdoblja, ne trenutnu zalihu ni ukupnu povijest.'):tr('Summary of displayed rows only, not current stock or total history.','Sažetak samo prikazanih zapisa, ne trenutne zalihe ni ukupne povijesti.')}</p>
+    {evidence.truncated && <p>{ranged?tr('Only the latest 20 detail rows are displayed; totals include all matching rows.','Prikazano je samo zadnjih 20 detaljnih zapisa; zbrojevi uključuju sve odgovarajuće zapise.'):tr('Older movements omitted. Open the movement page for more.','Starija kretanja nisu uključena. Otvori stranicu kretanja za više.')}</p>}
     {evidence.rows.length===0 ? <p>{tr('No recorded movements in this selection.','Nema evidentiranih kretanja za ovaj odabir.')}</p> : <>
       <p>{tr('Positive','Pozitivna')}: {evidence.summary.inbound_rows} · {tr('Negative','Negativna')}: {evidence.summary.outbound_rows} · {tr('Zero','Nulta')}: {evidence.summary.no_change_rows}</p>
       {evidence.summary.by_unit.map(group=><p key={`${group.unit}:${group.unit_source}`}>{group.unit} ({source(group.unit_source)}) · {tr('In','Ulaz')}: {group.inbound} · {tr('Out','Izlaz')}: {group.outbound} · {tr('Net','Neto')}: {group.net}</p>)}

@@ -36,6 +36,7 @@ class ApiError extends Error{constructor(message,status,code){super(message);thi
 const calls=[], results=new Map();let lastBody, responseThread=thread;let responseMode='commit-lost', lastId, scope, recoveryDenied=false, heldSend=null, cancelResult='not_confirmed', cancelCalls=[];
 async function apiRequest(url,opts={}){
   const method=opts.method||'GET';calls.push({url,method});
+  if(url.startsWith('/stock-agent/historical-positions'))return {positions:[position],truncated:false};
   if(url.startsWith('/stock-agent/page-positions'))return {positions:[position],truncated:false};
   if(url==='/stock-agent/conversations'&&method==='POST'){
     lastId=opts.idempotencyKey;lastBody=JSON.parse(opts.body);
@@ -144,6 +145,34 @@ async function test(name,fn){await fn();console.log('PASS '+name);count++;}
   });
   await test('revocation hides movement turn including prompt even if stale UI state still contains it',()=>{
     movementPermission=false;const tree=render();assert.ok(!textOf(tree).includes('Latest movements?'));assert.ok(!flatten(tree).some(n=>n.type===MovementResult));assert.ok(!textOf(tree).includes('Latest stock movements (up to 20)'));
+  });
+  await test('historical search is explicit and permission scoped; selects movement mode without implicit consent',async()=>{
+    movementPermission=true;H.clearStockAgentRecovery();remount();let tree=await open();
+    node(tree,n=>n.type==='input'&&n.props.maxLength===100).props.onChange({target:{value:'Fixture towels'}});tree=render();
+    button(tree,'Search historical positions').props.onClick();tree=await settle();
+    assert.ok(calls.some(x=>x.url==='/stock-agent/historical-positions?q=Fixture%20towels'&&x.method==='GET'));
+    assert.ok(flatten(tree).some(n=>n.type==='select'&&n.props.value==='read_stock_movements'));
+    node(tree,n=>n.type==='select'&&flatten(n).some(x=>x.type==='option'&&x.props.value===`${position.product_id}:${position.storage_location_id}`)).props.onChange({target:{value:`${position.product_id}:${position.storage_location_id}`}});tree=render();
+    node(tree,n=>n.type==='textarea').props.onChange({target:{value:'Movements by range?'}});tree=render();
+    assert.ok(button(tree,'Ask assistant').props.disabled);
+  });
+  await test('range validation and consent invalidation prevent accidental send; exact dates bound to POST',async()=>{
+    let tree=render();const dates=()=>flatten(tree).filter(n=>n.type==='input'&&n.props.type==='date');
+    dates()[0].props.onChange({target:{value:'2026-12-01'}});tree=render();
+    assert.ok(button(tree,'Ask assistant').props.disabled);assert.ok(textOf(tree).includes('Enter a valid start'));
+    dates()[1].props.onChange({target:{value:'2026-12-22'}});tree=render();
+    node(tree,n=>n.type==='input'&&n.props.type==='checkbox').props.onChange({target:{checked:true}});tree=render();assert.ok(!button(tree,'Ask assistant').props.disabled);
+    dates()[1].props.onChange({target:{value:'2026-12-23'}});tree=render();assert.ok(button(tree,'Ask assistant').props.disabled);
+    node(tree,n=>n.type==='input'&&n.props.type==='checkbox').props.onChange({target:{checked:true}});tree=render();
+    const before=sendCount();node(tree,n=>n.type==='form'&&flatten(n).some(x=>x.type==='textarea')).props.onSubmit({preventDefault(){}});tree=await settle();
+    assert.equal(sendCount(),before+1);assert.deepEqual(lastBody.movement_range,{start_date:'2026-12-01',end_date_exclusive:'2026-12-23'});assert.equal(lastBody.operation,'read_stock_movements');
+  });
+  await test('range render distinguishes full matching totals and truncated detail rows; legacy wording preserved',()=>{
+    const evidence={...movementEvidence,scope:'movement_range',range:{start_date:'2026-12-01',end_date_exclusive:'2026-12-22'},matched_rows:21};
+    const result=MovementResult({evidence,selection:position,hr:false,locale:'en-US'}),text=textOf(result);
+    assert.ok(text.includes('2026-12-01'));assert.ok(text.includes('end excluded'));assert.ok(text.includes('21 matching rows'));assert.ok(text.includes('Totals cover every matching recorded row'));assert.ok(text.includes('Only the latest 20 detail rows'));assert.ok(!text.includes('Summary of displayed rows only'));
+    assert.equal(node(result,n=>n.type==='Link').props.to,`/stock-movements?product_id=${position.product_id}&storage_location_id=${position.storage_location_id}`);
+    assert.equal(C.validMovementRange('2024-02-29','2024-03-01'),true);assert.equal(C.validMovementRange('2026-02-29','2026-03-01'),false);assert.equal(C.validMovementRange('2025-01-01','2026-01-03'),false);
   });
   console.log(`${count}/${count} actual component-handler checks PASS (hook and HTTP doubles)`);
 })().catch(err=>{console.error(err);process.exitCode=1;});
