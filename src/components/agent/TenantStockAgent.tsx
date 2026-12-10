@@ -443,6 +443,14 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
     if (!valid()) throw new Error('Agent identity changed');
     return scope;
   }
+  function syncPendingPointers(scope: string) {
+    const remaining = readRecoveryPointers(scope).filter(p => p.state === 'pending');
+    pendingRequest.current = remaining[0]?.id ?? null;
+    setPendingCount(remaining.length); setUncertain(remaining.length > 0);
+  }
+  function recoveryStorageFailed() {
+    setRecoveryUnavailable(true); setUncertain(true); setConfirmed(false);
+  }
   // Only authenticated GETs are issued on open/reload. An unresolved POST is
   // never replayed, even if its response was lost on a different browser tab.
   async function reconcile(restoreSaved: boolean): Promise<boolean> {
@@ -451,7 +459,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
     try { scope = await currentRecoveryScope(); pointers = readRecoveryPointers(scope); }
     catch {
       if (!valid()) return true;
-      setRecoveryUnavailable(true); setUncertain(true);
+      recoveryStorageFailed();
       setNotice(tr('Recovery storage is unavailable. Check your private history; new questions are blocked until recovery storage is available.', 'Pohrana za oporavak nije dostupna. Provjeri privatnu povijest; nova pitanja su blokirana dok pohrana ne postane dostupna.'));
       return true;
     }
@@ -470,22 +478,20 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
       // because the browser failed to update its local correlation hint.
       try {
         markRecoverySaved(scope, pointer.id);
-        const remaining = readRecoveryPointers(scope).filter(p => p.state === 'pending');
-        pendingRequest.current = remaining[0]?.id ?? null;
-        setPendingCount(remaining.length); setUncertain(remaining.length > 0);
-      } catch { setRecoveryUnavailable(true); setUncertain(true); }
+        syncPendingPointers(scope);
+      } catch { recoveryStorageFailed(); }
       setNotice(tr('Saved answer recovered from your private history. No new AI request was made.', 'Spremljeni odgovor pronađen je u tvojoj privatnoj povijesti. Nije poslan novi AI zahtjev.'));
     } else if (pointer.state === 'pending' && (result.status === 'cancelled' || result.status === 'failed')) {
-      forgetRecovery(scope, pointer.id);
-      const remaining = readRecoveryPointers(scope).filter(p => p.state === 'pending');
-      pendingRequest.current = remaining[0]?.id ?? null;
-      setPendingCount(remaining.length); setUncertain(remaining.length > 0); setConfirmed(false);
+      try { forgetRecovery(scope, pointer.id); syncPendingPointers(scope); }
+      catch { recoveryStorageFailed(); }
+      setConfirmed(false);
       setNotice(result.status === 'cancelled'
         ? tr('Request cancelled before saving an answer. External processing may already have incurred costs.', 'Zahtjev je otkazan prije spremanja odgovora. Vanjska obrada možda je već izazvala trošak.')
         : tr('Request failed before saving an answer. No question was resent.', 'Zahtjev nije uspio prije spremanja odgovora. Pitanje nije ponovno poslano.'));
     } else if (pointer.state === 'saved') {
       // Previously confirmed but no longer visible (deleted, expired, etc.).
-      forgetRecovery(scope, pointer.id);
+      try { forgetRecovery(scope, pointer.id); syncPendingPointers(scope); }
+      catch { recoveryStorageFailed(); }
       setNotice(tr('The previously saved conversation is no longer available. Choose from your private history.', 'Prethodno spremljeni razgovor više nije dostupan. Odaberi iz privatne povijesti.'));
     } else if (result.status === 'in_progress' || result.status === 'cancelling' || result.status === 'committing') {
       setNotice(requestStatusText(result.status));
@@ -553,11 +559,13 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
     const id = pendingRequest.current;
     void perform(async () => {
       const scope = await currentRecoveryScope();
-      forgetRecovery(scope, id);
+      try {
+        forgetRecovery(scope, id);
+        // Do not reopen an unrelated older confirmed conversation on next open.
+        forgetSavedRecovery(scope);
+      } catch { recoveryStorageFailed(); return; }
       pendingRequest.current = null;
       resetThread();
-      // Do not reopen an unrelated older confirmed conversation on next open.
-      forgetSavedRecovery(scope);
       if (!await reconcile(false)) setNotice(tr('Recovery link discarded locally. The earlier request may still complete; check private history. Nothing was cancelled or resent.', 'Poveznica za oporavak lokalno je odbačena. Prethodni zahtjev još može završiti; provjeri privatnu povijest. Ništa nije otkazano ni ponovno poslano.'));
       if (valid()) await refreshList();
     });
@@ -785,10 +793,8 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
       if (!valid()) return;
       try {
         markRecoverySaved(scope, requestId);
-        const remaining = readRecoveryPointers(scope).filter(p => p.state === 'pending');
-        pendingRequest.current = remaining[0]?.id ?? null;
-        setPendingCount(remaining.length); setUncertain(remaining.length > 0);
-      } catch { setRecoveryUnavailable(true); setUncertain(true); }
+        syncPendingPointers(scope);
+      } catch { recoveryStorageFailed(); }
       setNotice(''); setError(''); setRecoveredTurnIndex(null); setThread(result); setOperation('read_stock_position'); setRangeStart(''); setRangeEnd(''); setQuestion(''); setQuestionSource(null); setSelection(null); setReuse(false); setPositions([]); setPositionContext(null); setQuery('');
       await refreshList();
     }, true);
@@ -840,6 +846,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
           {uncertain && pendingCount > 0 && <button type="button" disabled={busy || cancelBusy} onClick={discardRecovery}>{tr('Discard recovery link (does not cancel request)', 'Odbaci poveznicu za oporavak (ne otkazuje zahtjev)')}</button>}
           {thread && <button type="button" disabled={busy || uncertain} onClick={() => setDeletePending(true)}>{tr('Delete conversation', 'Izbriši razgovor')}</button>}
         </div>
+        {recoveryUnavailable && <p className="sm-agent-note" role="status">{tr('Recovery storage could not be updated or read. Sending is blocked; reload history after storage becomes available. A saved or stopped result is not resent.', 'Pohranu za oporavak nije moguće ažurirati ili pročitati. Slanje je blokirano; ponovno učitaj povijest kad pohrana bude dostupna. Spremljeni ili zaustavljeni zahtjev ne šalje se ponovno.')}</p>}
         {uncertain && pendingCount > 1 && <p className="sm-agent-note" role="status">{tr('Several interrupted requests exist. Checking the oldest first. Reload to check the next one after recovery or discard.', 'Postoji više prekinutih zahtjeva. Prvo se provjerava najstariji. Nakon oporavka ili odbacivanja ponovno učitaj za sljedeći.')}</p>}
         {deletePending && <div className="sm-agent-confirm" role="group" aria-label={tr('Confirm history deletion', 'Potvrda brisanja povijesti')}>
           <span>{tr('Permanently remove this conversation? Minimal request-control metadata remains subject to retention rules.', 'Trajno izbrisati ovaj razgovor? Minimalni kontrolni metapodaci zahtjeva ostaju prema pravilima čuvanja.')}</span>

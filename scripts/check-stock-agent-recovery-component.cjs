@@ -8,7 +8,8 @@ const ts = require('typescript');
 const { webcrypto, randomUUID } = require('node:crypto');
 const root = path.join(__dirname,'../src');
 const store = new Map();
-const storage = { get length(){return store.size;}, key(i){return [...store.keys()][i]??null;}, getItem(k){return store.get(k)??null;}, setItem(k,v){store.set(k,String(v));}, removeItem(k){store.delete(k);} };
+let failRecoverySet=false,failRecoveryRemove=false;
+const storage = { get length(){return store.size;}, key(i){return [...store.keys()][i]??null;}, getItem(k){return store.get(k)??null;}, setItem(k,v){if(failRecoverySet)throw Error('fixture storage write denied');store.set(k,String(v));}, removeItem(k){if(failRecoveryRemove)throw Error('fixture storage remove denied');store.delete(k);} };
 let exportedBlob=null, downloadedName=null, revokedUrl=null, pauseExport=null;
 const env = { localStorage:storage, crypto:webcrypto, TextEncoder, URLSearchParams, console, Blob, URL:{createObjectURL(blob){exportedBlob=blob;return 'blob:fixture';},revokeObjectURL(url){revokedUrl=url;}}, window:{setTimeout}, document:{body:{appendChild(){}},createElement(tag){assert.equal(tag,'a');return {style:{},setAttribute(){},remove(){},click(){downloadedName=this.download;}};}} };
 function compile(file, dependencies={}, suffix='') {
@@ -138,6 +139,21 @@ async function test(name,fn){await fn();console.log('PASS '+name);count++;}
     H.clearStockAgentRecovery();const id=randomUUID();H.rememberPending(scope,id,storage);results.set(id,{status:'committing'});remount();let tree=await open();const before=sendCount();assert.ok(textOf(tree).includes('Answer may be saving'));assert.ok(button(tree,'Ask assistant').props.disabled);
     cancelResult='committing';button(tree,'Request cancellation').props.onClick();await new Promise(r=>setTimeout(r,15));assert.equal(H.readRecoveryPointers(scope,storage)[0].state,'pending');
     results.set(id,{status:'saved',conversation:thread,turn_index:1});button(render(),'Reload history').props.onClick();tree=await settle();assert.ok(textOf(tree).includes('Recovered answer'));assert.equal(H.readRecoveryPointers(scope,storage)[0].state,'saved');assert.equal(sendCount(),before);
+  });
+  await test('saved answer remains visible if recovery pointer cannot be updated; retry uses GET only',async()=>{
+    H.clearStockAgentRecovery();const id=randomUUID();H.rememberPending(scope,id,storage);results.set(id,{status:'saved',conversation:thread,turn_index:1});const before=sendCount();remount();
+    failRecoverySet=true;let tree;try {tree=await open();assert.ok(textOf(tree).includes('Recovered answer'));assert.ok(textOf(tree).includes('Recovery storage could not be updated or read'));assert.ok(button(tree,'Ask assistant').props.disabled);assert.equal(H.readRecoveryPointers(scope,storage)[0].state,'pending');}finally{failRecoverySet=false;}
+    button(tree,'Reload history').props.onClick();tree=await settle();assert.ok(!textOf(tree).includes('Recovery storage could not be updated or read'));assert.equal(H.readRecoveryPointers(scope,storage)[0].state,'saved');assert.equal(sendCount(),before);
+  });
+  await test('known cancelled result survives local removal failure; other pending request stays protected and no resend',async()=>{
+    H.clearStockAgentRecovery();const id=randomUUID(),nextId=randomUUID();H.rememberPending(scope,id,storage,Date.now()-1000);storage.setItem([...store.keys()][0].replace(id,nextId),`p:${Date.now()}`);results.set(id,{status:'cancelled'});results.set(nextId,{status:'in_progress'});const before=sendCount();remount();
+    failRecoveryRemove=true;let tree;try {tree=await open();assert.ok(textOf(tree).includes('Request cancelled before saving an answer'));assert.ok(textOf(tree).includes('Recovery storage could not be updated or read'));assert.ok(button(tree,'Ask assistant').props.disabled);assert.equal(H.readRecoveryPointers(scope,storage).length,2);}finally{failRecoveryRemove=false;}
+    button(tree,'Reload history').props.onClick();tree=await settle();assert.equal(H.readRecoveryPointers(scope,storage)[0].id,nextId);assert.ok(button(tree,'Ask assistant').props.disabled);button(tree,'Reload history').props.onClick();tree=await settle();assert.ok(textOf(tree).includes('Request is still processing'));assert.equal(sendCount(),before);
+  });
+  await test('failed explicit discard leaves recovery blocked until storage works',async()=>{
+    H.clearStockAgentRecovery();const id=randomUUID();H.rememberPending(scope,id,storage);const before=sendCount();remount();let tree=await open();
+    failRecoveryRemove=true;try{node(tree,n=>n.type==='button'&&textOf(n).startsWith('Discard recovery link')).props.onClick();tree=await settle();assert.ok(textOf(tree).includes('Recovery storage could not be updated or read'));assert.ok(button(tree,'Ask assistant').props.disabled);assert.equal(H.readRecoveryPointers(scope,storage)[0].id,id);}finally{failRecoveryRemove=false;}
+    node(tree,n=>n.type==='button'&&textOf(n).startsWith('Discard recovery link')).props.onClick();tree=await settle();assert.ok(textOf(tree).includes('Nothing was cancelled or resent'));assert.equal(H.readRecoveryPointers(scope,storage).length,0);assert.equal(sendCount(),before);
   });
   await test('movement selector hidden without additional permission; ordinary stock mode remains available',async()=>{
     H.clearStockAgentRecovery();remount();const tree=await open();assert.ok(!textOf(tree).includes('Latest stock movements (up to 20)'));
