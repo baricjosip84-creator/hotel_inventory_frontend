@@ -138,6 +138,8 @@ export function suggestStockAgentRead(question: string, allowed: readonly StockA
     // Do not turn a mixed authorized/unauthorized question into a single
     // seemingly complete answer. No forbidden operation label is returned.
     ambiguous: matches.length > 1,
+    unavailableTopic: matches.some(item => !allowed.includes(item.id)),
+    recognized: matches.length > 0,
     options: matches.filter(item => allowed.includes(item.id)).map(({id,en,hr})=>({id,en,hr})),
     target: target.length >= 2 && target.length <= 100 && !/[%_\\\p{Cc}]/u.test(target) ? target : ''
   };
@@ -367,13 +369,16 @@ export type ClarificationInput = {
   referenceRequired:boolean; referenceValid:boolean; rangeInvalid:boolean;
   commercialRangeInvalid:boolean; warehouseInvalid:boolean; filtersNeedReview:boolean;
   explicitScopeNeeded:boolean; explicitScopeAccepted:boolean;
+  writeLike?:boolean; unavailableTopic?:boolean; singleTopicChosen?:boolean;
 };
 // Ordered, local missing-information checklist, never a request or an auth gate
 // replacement. The component uses the same checklist for UI and submit.
 export function stockAgentClarification(input:ClarificationInput) {
   const issues: string[]=[];
   if(!input.question.trim()) issues.push('question');
-  if(!input.permitted) issues.push('permission');
+  if(input.writeLike) issues.push('readOnly');
+  if(!input.permitted||input.unavailableTopic) issues.push('permission');
+  if(input.singleTopicChosen===false) issues.push('singleTopic');
   if(input.operationChoice) issues.push('operation');
   if(!input.targetReady||input.stale) issues.push('target');
   if(input.filtersNeedReview||input.filteredModeRequired) issues.push('filters');

@@ -236,5 +236,21 @@ for(const [q,op,expected] of [
 ])cases.push(['compound follow-up '+q,()=>assert.deepEqual(plain(followClarify(q,op)),expected)]);
 cases.push(['compound two names without filters keeps exact product hint',()=>{const q='Shipments for Fixture towels; supplier: Metro';assert.equal(guide(q,sh).term,'Fixture towels');assert.equal(guide(q,sh).supplierFilter,true);assert.equal(filter(q,sh).kind,'none');}]);
 cases.push(['compound unauthorized or mixed intent does not offer a target',()=>{for(const q of ['Create shipments for Fixture towels; supplier: Metro; status: partial','Shipments and purchase orders for Fixture towels; supplier: Metro; status: partial']){assert.equal(guide(q,sh),null);assert.equal(compound(q,sh),null);}}]);
+for(const [q,allowed,recognized,unavailable,write] of [
+ ['Shipments',['read_stock_position'],true,true,false],
+ ['Pošiljke',['read_stock_position'],true,true,false],
+ ['Shipments and purchase orders',['read_shipment_lines'],true,true,false],
+ ['Shipments and purchase orders',all,true,false,false],
+ ['Current stock for "Purchase orders"',['read_stock_position'],true,false,false],
+ ['Create purchase order',all,false,false,true],
+ ['Obriši proizvod',all,false,false,true],
+ ['Tell me more about it',all,false,false,false]
+])cases.push(['clarification classification '+q,()=>{const r=suggest(q,allowed);assert.equal(r.recognized,recognized);assert.equal(r.unavailableTopic,unavailable);assert.equal(r.writeLike,write);assert.ok(r.options.every(o=>allowed.includes(o.id)));}]);
+for(const [changes,expected] of [
+ [{writeLike:true},['readOnly']],[{unavailableTopic:true},['permission']],
+ [{singleTopicChosen:false},['singleTopic']],
+ [{writeLike:true,unavailableTopic:true,singleTopicChosen:false,targetReady:false,explicitScopeNeeded:true},['readOnly','permission','singleTopic','target','scope']],
+ [{singleTopicChosen:true},[]]
+])cases.push(['workflow gates '+JSON.stringify(changes),()=>assert.deepEqual(plain(clarify({...clean,...changes})),expected)]);
 for(const [name,fn] of cases) {fn();console.log('PASS '+name);}
 console.log(`${cases.length}/${cases.length} frontend context/transpile checks PASS`);
