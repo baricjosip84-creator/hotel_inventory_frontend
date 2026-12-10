@@ -1,4 +1,5 @@
 import { getAccessToken } from './auth';
+import { clearStockAgentRecovery } from './stockAgentRecovery';
 
 export type UserRole =
   | 'admin'
@@ -704,6 +705,7 @@ export function setTenantPermissionSnapshot(snapshot: Omit<TenantPermissionSnaps
     loaded_at: snapshot.loaded_at || new Date().toISOString()
   };
   localStorage.setItem(TENANT_PERMISSION_SNAPSHOT_KEY, JSON.stringify(normalized));
+  if (snapshotMatchesCurrentTenantIdentity(normalized) && !normalized.permissions.includes(TENANT_PERMISSIONS.STOCK_READ)) clearStockAgentRecovery();
   window.dispatchEvent(new CustomEvent(TENANT_PERMISSION_SNAPSHOT_EVENT));
 }
 

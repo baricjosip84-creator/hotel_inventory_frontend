@@ -6,6 +6,7 @@
  * short-lived access token and the signed refresh-CSRF token.
  */
 
+import { clearStockAgentRecovery } from './stockAgentRecovery';
 import type { AuthTokens } from '../types/auth';
 import { clearRuntimeIdentity, setRuntimeIdentity } from '../observability/runtimeErrorMonitoring';
 
@@ -18,6 +19,7 @@ function removeLegacyRefreshToken(): void {
 }
 
 export function saveSupportSessionAccessToken(accessToken: string): void {
+  clearStockAgentRecovery();
   localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
   localStorage.removeItem(CSRF_TOKEN_KEY);
   removeLegacyRefreshToken();
@@ -26,6 +28,9 @@ export function saveSupportSessionAccessToken(accessToken: string): void {
 
 export function saveAuthTokens(tokens: AuthTokens): void {
   if (tokens.accessToken) {
+    // Refresh in the same authenticated session preserves recovery; a different
+    // account, tenant, session or support identity does not.
+    if (!sameRecoverySession(getAccessToken(), tokens.accessToken)) clearStockAgentRecovery();
     localStorage.setItem(ACCESS_TOKEN_KEY, tokens.accessToken);
     syncTenantRuntimeIdentity(tokens.accessToken);
   }
@@ -63,6 +68,7 @@ export function getRefreshToken(): null {
 }
 
 export function clearAuthTokens(): void {
+  clearStockAgentRecovery();
   localStorage.removeItem(ACCESS_TOKEN_KEY);
   localStorage.removeItem(CSRF_TOKEN_KEY);
   removeLegacyRefreshToken();
@@ -87,6 +93,15 @@ function decodeJwtPayload(token: string | null): Record<string, unknown> | null 
   } catch {
     return null;
   }
+}
+
+function sameRecoverySession(before: string | null, after: string): boolean {
+  const a = decodeJwtPayload(before), b = decodeJwtPayload(after);
+  if (!a || !b || a.typ === 'support_session' || b.typ === 'support_session') return false;
+  const user = a.id ?? a.user_id;
+  return typeof user === 'string' && user === (b.id ?? b.user_id) &&
+    typeof a.tenant_id === 'string' && a.tenant_id === b.tenant_id &&
+    typeof a.sid === 'string' && a.sid === b.sid;
 }
 
 export function isAccessTokenExpired(token: string | null, bufferSeconds = 15): boolean {
@@ -168,6 +183,7 @@ export function isSupportSessionAccess(): boolean {
 }
 
 export function clearSupportSessionAccessToken(): void {
+  clearStockAgentRecovery();
   localStorage.removeItem(ACCESS_TOKEN_KEY);
   localStorage.removeItem(CSRF_TOKEN_KEY);
   removeLegacyRefreshToken();
