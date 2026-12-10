@@ -28,20 +28,20 @@ const react={
 const jsx=(type,props,key)=>({type,props,key});
 const jsxRuntime={jsx,jsxs:jsx,Fragment:Symbol('Fragment')};
 const user='fixture-user', tenant='fixture-tenant', sid='fixture-session', identity=`${tenant}:${user}:${sid}`;
-let permission=true, activeIdentity={userId:user,tenantId:tenant}, activeSid=sid, unavailable=0;
+let permission=true, movementPermission=false, activeIdentity={userId:user,tenantId:tenant}, activeSid=sid, unavailable=0;
 const position={product_id:randomUUID(),storage_location_id:randomUUID(),product_name:'Fixture towels',storage_location_name:'Fixture store'};
 const threadId=randomUUID();
 const thread={id:threadId,version:2,created_at:'2026-12-10T00:00:00Z',updated_at:'2026-12-10T00:00:00Z',turns:[{created_at:'2026-12-10T00:00:00Z',question:'First fixture answer',historical:true,selection:position,evidence:{found:false,position:null}},{created_at:'2026-12-10T00:00:01Z',question:'Exact recovered fixture answer',historical:true,selection:position,evidence:{found:false,position:null}}]};
 class ApiError extends Error{constructor(message,status,code){super(message);this.status=status;this.code=code;}}
-const calls=[], results=new Map();let responseMode='commit-lost', lastId, scope, recoveryDenied=false, heldSend=null, cancelResult='not_confirmed', cancelCalls=[];
+const calls=[], results=new Map();let lastBody, responseThread=thread;let responseMode='commit-lost', lastId, scope, recoveryDenied=false, heldSend=null, cancelResult='not_confirmed', cancelCalls=[];
 async function apiRequest(url,opts={}){
   const method=opts.method||'GET';calls.push({url,method});
   if(url.startsWith('/stock-agent/page-positions'))return {positions:[position],truncated:false};
   if(url==='/stock-agent/conversations'&&method==='POST'){
-    lastId=opts.idempotencyKey;
+    lastId=opts.idempotencyKey;lastBody=JSON.parse(opts.body);
     assert.ok(H.readRecoveryPointers(scope,storage).some(p=>p.id===lastId&&p.state==='pending'),'pointer persisted before POST');
-    if(responseMode==='commit-lost'||responseMode==='success')results.set(lastId,{status:'saved',conversation:thread,turn_index:1});
-    if(responseMode==='success')return thread;
+    if(responseMode==='commit-lost'||responseMode==='success')results.set(lastId,{status:'saved',conversation:responseThread,turn_index:responseThread.turns.length-1});
+    if(responseMode==='success')return responseThread;
     if(responseMode==='held') { results.set(lastId,{status:'in_progress'}); return new Promise((resolve,reject)=>{heldSend={resolve,reject};}); }
     if(responseMode==='definite')throw new ApiError('invalid',400,'AGENT_CONVERSATION_INVALID');
     throw new ApiError('interrupted',0);
@@ -59,13 +59,13 @@ async function apiRequest(url,opts={}){
   if(url===`/stock-agent/conversations/${threadId}`)return thread;
   throw Error('Unexpected request '+method+' '+url);
 }
-const {StockAgentSession}=compile('components/agent/TenantStockAgent.tsx',{
+const {StockAgentSession,MovementResult}=compile('components/agent/TenantStockAgent.tsx',{
   react,'react/jsx-runtime':jsxRuntime,'react-router':{Link:'Link',useLocation:()=>({pathname:'/stock',search:''})},
   '../../lib/api':{apiRequest,ApiError},'../../lib/auth':{getAccessToken:()=> 'fixture-token',getCurrentTenantSessionId:()=>activeSid,getTenantObservabilityIdentity:()=>activeIdentity},
-  '../../lib/permissions':{hasPermission:()=>permission,TENANT_PERMISSIONS:{STOCK_READ:'stock.read'},TENANT_PERMISSION_SNAPSHOT_EVENT:'fixture'},
+  '../../lib/permissions':{hasPermission:p=>p==='stock_movements.read'?movementPermission:permission,TENANT_PERMISSIONS:{STOCK_READ:'stock.read',STOCK_MOVEMENTS_READ:'stock_movements.read'},TENANT_PERMISSION_SNAPSHOT_EVENT:'fixture'},
   '../../i18n/I18nContext':{useAppTranslation:()=>({locale:'en-US'})},'./TenantStockAgent.css':{},'../../lib/stockAgentRecovery':H,'./stockAgentPageContext':C
-},'\nexport { StockAgentSession };');
-function render(){cursor=0;effects=[];const tree=StockAgentSession({identity,pathname:'/stock',pageContext:`product_id=${position.product_id}`,onUnavailable:()=>{unavailable++;}});effects.forEach(f=>f());return tree;}
+},'\nexport { StockAgentSession, MovementResult };');
+function render(){cursor=0;effects=[];const tree=StockAgentSession({identity,movementAllowed:movementPermission,pathname:'/stock',pageContext:`product_id=${position.product_id}`,onUnavailable:()=>{unavailable++;}});effects.forEach(f=>f());return tree;}
 function flatten(tree){if(!tree||typeof tree!=='object')return [];if(Array.isArray(tree))return tree.flatMap(flatten);return [tree,...flatten(tree.props?.children)];}
 function textOf(x){if(typeof x==='string'||typeof x==='number')return String(x);if(Array.isArray(x))return x.map(textOf).join('');return x&&typeof x==='object'?textOf(x.props?.children):'';}
 function button(tree,label){const found=flatten(tree).find(n=>n.type==='button'&&textOf(n)===label);assert.ok(found,'Missing button '+label);return found;}
@@ -124,6 +124,26 @@ async function test(name,fn){await fn();console.log('PASS '+name);count++;}
     H.clearStockAgentRecovery();const id=randomUUID();H.rememberPending(scope,id,storage);results.set(id,{status:'committing'});remount();let tree=await open();const before=sendCount();assert.ok(textOf(tree).includes('Answer may be saving'));assert.ok(button(tree,'Ask assistant').props.disabled);
     cancelResult='committing';button(tree,'Request cancellation').props.onClick();await new Promise(r=>setTimeout(r,15));assert.equal(H.readRecoveryPointers(scope,storage)[0].state,'pending');
     results.set(id,{status:'saved',conversation:thread,turn_index:1});button(render(),'Reload history').props.onClick();tree=await settle();assert.ok(textOf(tree).includes('Recovered answer'));assert.equal(H.readRecoveryPointers(scope,storage)[0].state,'saved');assert.equal(sendCount(),before);
+  });
+  await test('movement selector hidden without additional permission; ordinary stock mode remains available',async()=>{
+    H.clearStockAgentRecovery();remount();const tree=await open();assert.ok(!textOf(tree).includes('Latest stock movements (up to 20)'));
+  });
+  const movementEvidence={scope:'latest_movements',limit:20,truncated:true,rows:[{id:randomUUID(),created_at:'2026-12-10T00:00:00Z',change:'-1.250',movement_kind:'consumption',unit:'pcs',unit_source:'historical_snapshot'}],summary:{inbound_rows:0,outbound_rows:1,no_change_rows:0,by_unit:[{unit:'pcs',unit_source:'historical_snapshot',inbound:'0.000',outbound:'1.250',net:'-1.250'}]}};
+  await test('movement mode invalidates prior consent, requires explicit renewed consent and sends bound operation',async()=>{
+    movementPermission=true;responseMode='success';responseThread={...thread,version:1,turns:[{...thread.turns[0],operation:'read_stock_movements',question:'Latest movements?',evidence:movementEvidence}]};
+    H.clearStockAgentRecovery();remount();let tree=await open();button(tree,'Use stock from this page').props.onClick();tree=await settle();node(tree,n=>n.type==='textarea').props.onChange({target:{value:'Latest movements?'}});tree=render();node(tree,n=>n.type==='input'&&n.props.type==='checkbox').props.onChange({target:{checked:true}});tree=render();assert.ok(!button(tree,'Ask assistant').props.disabled);
+    node(tree,n=>n.type==='select'&&n.props.value==='read_stock_position').props.onChange({target:{value:'read_stock_movements'}});tree=render();assert.ok(button(tree,'Ask assistant').props.disabled);assert.ok(textOf(tree).includes('up to 20 recorded movements'));
+    node(tree,n=>n.type==='input'&&n.props.type==='checkbox').props.onChange({target:{checked:true}});tree=render();const before=sendCount();node(tree,n=>n.type==='form'&&flatten(n).some(x=>x.type==='textarea')).props.onSubmit({preventDefault(){}});tree=await settle();assert.equal(sendCount(),before+1);assert.equal(lastBody.operation,'read_stock_movements');assert.equal(lastBody.selection.product_id,position.product_id);assert.ok(flatten(tree).some(n=>n.type===MovementResult));
+  });
+  await test('movement result renders scope, signed precision, classification, source and filtered link; no total-history claim',()=>{
+    const result=MovementResult({evidence:movementEvidence,selection:position,hr:false,locale:'en-US'});const text=textOf(result);
+    assert.ok(text.includes('Summary of displayed rows only'));assert.ok(text.includes('Older movements omitted'));assert.ok(text.includes('-1.250'));assert.ok(text.includes('Consumption'));assert.ok(text.includes('Recorded unit'));
+    assert.equal(node(result,n=>n.type==='Link').props.to,`/stock-movements?product_id=${position.product_id}&storage_location_id=${position.storage_location_id}`);
+    assert.equal(C.stockAgentMovementLink('invalid',position.storage_location_id),null);
+    const empty=MovementResult({evidence:{...movementEvidence,truncated:false,rows:[],summary:{inbound_rows:0,outbound_rows:0,no_change_rows:0,by_unit:[]}},selection:position,hr:true,locale:'hr-HR'});assert.ok(textOf(empty).includes('Nema evidentiranih kretanja'));
+  });
+  await test('revocation hides movement turn including prompt even if stale UI state still contains it',()=>{
+    movementPermission=false;const tree=render();assert.ok(!textOf(tree).includes('Latest movements?'));assert.ok(!flatten(tree).some(n=>n.type===MovementResult));assert.ok(!textOf(tree).includes('Latest stock movements (up to 20)'));
   });
   console.log(`${count}/${count} actual component-handler checks PASS (hook and HTTP doubles)`);
 })().catch(err=>{console.error(err);process.exitCode=1;});

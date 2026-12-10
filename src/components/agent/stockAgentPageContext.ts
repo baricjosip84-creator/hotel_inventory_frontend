@@ -83,3 +83,9 @@ export function stockEvidenceMetrics(position: {
     return typeof value === 'string' && value.length <= 64 && /^-?\d+(?:\.\d+)?$/.test(value) ? [{key, en, hr, value}] : [];
   });
 }
+
+// Actual StockMovementsPage supports these exact two URL filters.
+export function stockAgentMovementLink(productId: unknown, locationId: unknown): string | null {
+  return typeof productId === 'string' && UUID.test(productId) && typeof locationId === 'string' && UUID.test(locationId)
+    ? `/stock-movements?product_id=${productId.toLowerCase()}&storage_location_id=${locationId.toLowerCase()}` : null;
+}
