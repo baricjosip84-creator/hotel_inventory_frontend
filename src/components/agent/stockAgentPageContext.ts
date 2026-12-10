@@ -336,3 +336,43 @@ export function stockAgentClarification(input:ClarificationInput) {
   if(input.explicitScopeNeeded&&!input.explicitScopeAccepted) issues.push('scope');
   return issues;
 }
+
+// Follow-up reuse is deliberately narrow: a generic read question or an exact
+// same-target phrase can offer the previous target, never a new named entity.
+// This is an advisory UI rule, not authorization or general language parsing.
+export function stockAgentFollowUpHint(question:string, operation:StockAgentReadOperation):boolean {
+  const filters=suggestStockAgentFilters(question,operation);
+  if(filters.kind==='manual')return false;
+  const base=filters.kind==='suggested'?filters.targetQuestion:question;
+  if(/["“”„:;]/u.test(base))return false;
+  const hint=suggestStockAgentRead(base,[operation]);
+  if(hint.writeLike||hint.ambiguous)return false;
+  const text=foldFilter(base).replace(/\?$/u,'').trim().replace(/^(?:and |what about |a sto je s |a )/u,'');
+  const generic:Record<StockAgentReadOperation,readonly string[]>={
+    read_stock_position:['current stock','available stock','stock on hand','free stock','trenutna zaliha','raspoloziva zaliha','slobodna zaliha','koliko imamo','now','sada'],
+    read_stock_movements:['stock movements','movement history','kretanja zaliha','povijest kretanja zaliha','promet zaliha'],
+    read_shipment_lines:['shipments','deliveries','posiljke','isporuke'],
+    read_purchase_order_lines:['purchase orders','narudzbenice'],
+    read_replenishment_need:['replenishment need','what should we order','potreba za nabavom','sto trebamo naruciti'],
+    read_warehouse_replenishment:['warehouse shortages','warehouse minimum gaps','manjak cijelog skladista'],
+    read_stock_transfers:['stock transfers','recorded transfers','transferi zaliha','evidentirani transferi zaliha'],
+    read_product_procurement_context:['supplier catalog','product catalog','katalog dobavljaca','katalog proizvoda','koji dobavljac']
+  };
+  // Reuse always means the complete exact previous selection, not a projected
+  // product or location. Do not interpret an arbitrary noun as an anaphor.
+  const suffix=operation==='read_warehouse_replenishment'
+    ? /(?: for the same warehouse| for same warehouse| za isto skladiste)$/u
+    : /(?: for the same product and location| for the same product| for same product| za isti proizvod i lokaciju| za isti proizvod)$/u;
+  const stripped=text.replace(suffix,'');
+  return generic[operation].includes(stripped);
+}
+
+export function stockAgentFollowUpTarget(operation:StockAgentReadOperation, target:{product_id:string|null;storage_location_id:string|null}|undefined):boolean {
+  if(!target)return false;
+  const uuid=(v:string|null)=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(v);
+  const product=uuid(target.product_id), location=uuid(target.storage_location_id);
+  if(operation==='read_purchase_order_lines')return product&&target.storage_location_id===null;
+  if(operation==='read_warehouse_replenishment')return target.product_id===null&&location;
+  if(operation==='read_product_procurement_context')return product&&(location||target.storage_location_id===null);
+  return product&&location;
+}

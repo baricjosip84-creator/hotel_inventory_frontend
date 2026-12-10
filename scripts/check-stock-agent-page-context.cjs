@@ -1,0 +1,183 @@
+// Run with the project-installed TypeScript. No React runtime or browser needed
+// for the pure page-context and ambiguity rules. Not a component/browser test.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const ts = require('typescript');
+const root = path.join(__dirname, '../src/components/agent');
+const compilerOptions = { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX };
+function compile(name) {
+  const result = ts.transpileModule(fs.readFileSync(path.join(root, name), 'utf8'), { fileName: name, compilerOptions, reportDiagnostics: true });
+  assert.deepEqual((result.diagnostics || []).filter(d => d.category === ts.DiagnosticCategory.Error), []);
+  return result.outputText;
+}
+const mod = { exports: {} };
+vm.runInNewContext(compile('stockAgentPageContext.ts'), { exports: mod.exports, URLSearchParams });
+const { stockAgentPageContext: context, uniquePagePosition: choose, stockAgentProductLink: link, questionPositionIsStale: stale, stockAgentContextKey: contextKey, privateAgentMutationKey: privateKey, freshAgentRequestKey: freshKey, stockEvidenceMetrics: metrics } = mod.exports;
+const id='10000000-0000-4000-8000-0000000000ab';
+const other='20000000-0000-4000-8000-0000000000cd';
+const stock=`stock_id=${id}`, product=`product_id=${other}`;
+const cases = [
+  ['stock deep link',()=>assert.equal(context('/stock','?'+stock),stock)],
+  ['product deep link',()=>assert.equal(context('/stock','?'+product),product)],
+  ['both retained with canonical order',()=>assert.equal(context('/stock/','?'+product+'&'+stock),stock+'&'+product)],
+  ['uppercase UUID normalized',()=>assert.equal(context('/stock','?stock_id='+id.toUpperCase()),stock)],
+  ['unrelated and sensitive fields dropped',()=>assert.equal(context('/stock','?'+stock+'&token=fixture&tenant_id='+other),stock)],
+  ['different page ignored',()=>assert.equal(context('/shipments','?'+stock),'')],
+  ['platform route ignored',()=>assert.equal(context('/platform/stock','?'+stock),'')],
+  ['malformed UUID denied',()=>assert.equal(context('/stock','?stock_id=bad&'+product),'')],
+  ['duplicate UUID denied',()=>assert.equal(context('/stock','?'+stock+'&'+stock),'')],
+  ['missing hint returns empty',()=>assert.equal(context('/stock','?q=soap'),'')],
+  ['single position proposed',()=>assert.equal(choose({positions:[id],truncated:false}),id)],
+  ['no position not proposed',()=>assert.equal(choose({positions:[],truncated:false}),null)],
+  ['multiple positions not proposed',()=>assert.equal(choose({positions:[id,other],truncated:false}),null)],
+  ['truncated position not proposed',()=>assert.equal(choose({positions:[id],truncated:true}),null)],
+  ['evidence link opens existing product filter',()=>assert.equal(link(id),'/stock?product_id='+id)],
+  ['evidence link rejects non-UUID and URL injection',()=>{assert.equal(link('https://outside.test'),null);assert.equal(link(id+'&tenant_id=bad'),null);assert.equal(link(null),null);}],
+  ['question proposal stays current for unchanged question',()=>assert.equal(stale('How many towels?', ' How many towels? '),false)],
+  ['edited question invalidates derived selection',()=>assert.equal(stale('How many towels?', 'How many soap?'),true)],
+  ['manual selection is independent of question lookup',()=>assert.equal(stale(null,'How many soap?'),false)],
+  ['existing product-filter pages supported',()=>{ for(const path of ['/products','/purchase-orders','/procurement-recommendations','/stock-transfers','/stock-movements']) assert.equal(context(path,'?'+product),product); }],
+  ['movement location and product combine',()=>assert.equal(context('/stock-movements','?storage_location_id='+id+'&'+product),product+'&storage_location_id='+id)],
+  ['existing movement aliases supported',()=>assert.equal(context('/stock-movements','?productId='+other+'&storageLocationId='+id),product+'&storage_location_id='+id)],
+  ['ambiguous aliases and repeated location rejected',()=>{assert.equal(context('/stock-movements','?'+product+'&productId='+other),'');assert.equal(context('/stock-movements','?storage_location_id='+id+'&storage_location_id='+id),'');}],
+  ['transfer from/to filters are not stock location hints',()=>assert.equal(context('/stock-transfers','?from_storage_location_id='+id+'&to_storage_location_id='+other+'&'+product),product)],
+  ['stock ID and arbitrary fields ignored outside stock',()=>assert.equal(context('/products','?'+stock+'&token=fixture'),'')],
+  ['route change invalidates prior same-product context',()=>assert.notEqual(contextKey('/products',product),contextKey('/stock',product))],
+  ['private request requires opaque secure UUID',()=>{assert.equal(privateKey({randomUUID:()=>id}),id);assert.throws(()=>privateKey({}));assert.throws(()=>privateKey({randomUUID:()=> 'not-a-uuid'}));}],
+  ['fresh request key encodes time with secure UUID randomness',()=>{const t=Date.now();const key=freshKey({randomUUID:()=>id},t);assert.match(key,/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);assert.equal(parseInt(key.slice(0,8)+key.slice(9,13),16),t);assert.equal(key.slice(15),id.slice(15));assert.throws(()=>freshKey({},t));assert.throws(()=>freshKey({randomUUID:()=>id},-1));}],
+  ['all private mutations explicitly bypass shared body fingerprint cache without disabling idempotency',()=>{const source=fs.readFileSync(path.join(root,'TenantStockAgent.tsx'),'utf8');assert.equal((source.match(/idempotencyKey: privateAgentMutationKey\(\)/g)||[]).length,3);assert.ok(source.includes('idempotencyKey: requestId'));assert.ok(!source.includes('skipIdempotencyKey'));const api=fs.readFileSync(path.join(root,'../../lib/api.ts'),'utf8');assert.ok(api.includes("if (options.idempotencyKey || headers.has('Idempotency-Key')) return null;"));}],
+  ['ambiguous send/delete failure requires reload',()=>{const source=fs.readFileSync(path.join(root,'TenantStockAgent.tsx'),'utf8');assert.ok(source.includes('mutation && (reason.status === 0 || reason.status === 409 || reason.status >= 500 || [408, 425, 499].includes(reason.status))'));assert.ok(source.includes('if (!thread || !deletePending || uncertain) return;'));assert.equal((source.match(/}, true\);/g)||[]).length,2);}],
+  ['retention-protected deletion has explicit bilingual feedback',()=>{const source=fs.readFileSync(path.join(root,'TenantStockAgent.tsx'),'utf8');assert.ok(source.includes("reason.code === 'AGENT_CONVERSATION_RETENTION_PROTECTED'"));assert.ok(source.includes('Razgovor nije moguće izbrisati zbog pravila čuvanja podataka.'));}],
+  ['old history only displays recorded on-hand, not fabricated zeros',()=>{const out=metrics({quantity_on_hand:'20'});assert.equal(out.length,1);assert.equal(out[0].value,'20');}],
+  ['new evidence preserves zero, negative and decimal strings',()=>{const out=metrics({quantity_on_hand:'5.125',reserved_quantity:'6',projected_free_quantity:'-0.875',usable_lot_quantity:'0',usable_free_quantity:'-6',effective_min_quantity:'2'});assert.equal(out.length,6);assert.equal(out.map(x=>x.value).join(','),'5.125,6,-0.875,0,-6,2');}],
+  ['malformed metrics are not rendered as stock facts',()=>assert.equal(metrics({quantity_on_hand:'5',reserved_quantity:'NaN',usable_free_quantity:'1e9',effective_min_quantity:null}).length,1)],
+  ['send correlation is a secure persisted key used by the same POST',()=>{const source=fs.readFileSync(path.join(root,'TenantStockAgent.tsx'),'utf8');assert.ok(source.includes('const requestId = freshAgentRequestKey();'));assert.ok(source.includes('pendingRequest.current = requestId;'));assert.ok(source.indexOf('rememberPending(scope, requestId)')<source.indexOf('idempotencyKey: requestId')); assert.ok(source.includes('idempotencyKey: requestId'));}],
+  ['recovery uses read-only endpoint and blocks unconfirmed resend',()=>{const source=fs.readFileSync(path.join(root,'TenantStockAgent.tsx'),'utf8');assert.ok(source.includes('`${BASE}/request-result/${pointer.id}`'));assert.ok(source.includes("result.status === 'saved'"));assert.ok(source.includes('no request will be resent automatically'));assert.ok(source.includes('|| uncertain) return;'));}],
+  ['assistant TSX transpile diagnostics clear' ,()=>compile('TenantStockAgent.tsx')]
+];
+const suggest=mod.exports.suggestStockAgentRead;
+const all=mod.exports.stockAgentReadSuggestions.map(x=>x.id);
+for (const [en,hr,id] of [
+  ['Current stock for towels','Trenutna zaliha ručnika','read_stock_position'],
+  ['Stock movement history','Povijest kretanja zaliha','read_stock_movements'],
+  ['Which deliveries are late?','Koje isporuke kasne?','read_shipment_lines'],
+  ['Open purchase orders','Otvorene narudžbenice','read_purchase_order_lines'],
+  ['What should we order?','Što trebamo naručiti?','read_replenishment_need'],
+  ['Warehouse shortages','Manjak cijelog skladišta','read_warehouse_replenishment'],
+  ['Recorded stock transfers','Evidentirani transferi zaliha','read_stock_transfers'],
+  ['Which supplier has this product?','Koji dobavljač ima ovaj proizvod?','read_product_procurement_context']
+]) {
+  cases.push([`local EN suggestion ${id}`,()=>assert.equal(JSON.stringify(suggest(en,all).options.map(x=>x.id)),JSON.stringify([id]))]);
+  cases.push([`local HR suggestion ${id}`,()=>assert.equal(JSON.stringify(suggest(hr,all).options.map(x=>x.id)),JSON.stringify([id]))]);
+}
+cases.push(
+ ['ambiguous across topics remains ambiguous even with restricted permissions',()=>{const r=suggest('Purchase orders and shipments',['read_shipment_lines']);assert.equal(r.ambiguous,true);assert.equal(r.options.length,1);assert.equal(r.options[0].id,'read_shipment_lines');}],
+ ['restricted catalog operation not suggested',()=>assert.equal(suggest('Which supplier?', ['read_stock_position']).options.length,0)],
+ ['unrecognized question does not invent an operation',()=>assert.equal(suggest('Hello there',all).options.length,0)],
+ ['write-like commands suppress suggestions in both languages',()=>{for(const q of ['Create purchase order','Odobri narudžbenicu','Pošalji isporuku']){const r=suggest(q,all);assert.equal(r.writeLike,true);assert.equal(r.options.length,0);}}],
+ ['quoted target preserved and not classified as an operation',()=>{const r=suggest('Current stock for "Purchase orders"',all);assert.equal(r.target,'Purchase orders');assert.equal(r.ambiguous,false);assert.equal(r.options[0].id,'read_stock_position');}],
+ ['Croatian quoted target remains intact',()=>assert.equal(suggest('Koji dobavljač za „Ručnik“?',all).target,'Ručnik')],
+ ['multiple quoted names never automatically chosen',()=>assert.equal(suggest('Stock transfers "A product" "B product"',all).target,'')],
+ ['wildcard and overlong target not prefilled',()=>{assert.equal(suggest('Current stock "a%b"',all).target,'');assert.equal(suggest('Current stock "'+'a'.repeat(101)+'"',all).target,'');}]
+);
+const guide=mod.exports.guidedStockAgentLookup;
+for(const [question,operation,term,route,kind,supplierFilter] of [
+ ['Current stock for Fixture towels','read_stock_position','Fixture towels','positions?q=','position',false],
+ ['Koliko imamo ručnika?','read_stock_position','ručnika','positions?q=','position',false],
+ ['Stock movements for Fixture towels','read_stock_movements','Fixture towels','historical-positions?q=','position',false],
+ ['Koje isporuke kasne? Dobavljač: Fixture supplier','read_shipment_lines','Fixture supplier','shipment-positions?q=','position',true],
+ ['Purchase orders supplier : "Fixture supplier"','read_purchase_order_lines','Fixture supplier','purchase-order-products?q=','position',true],
+ ['Što trebamo naručiti? proizvod: Ručnik','read_replenishment_need','Ručnik','positions?q=','position',false],
+ ['Manjak cijelog skladišta: skladište: Centralno','read_warehouse_replenishment','Centralno','entities?kind=warehouse&q=','warehouse',false],
+ ['Warehouse shortages in Central store','read_warehouse_replenishment','Central store','entities?kind=warehouse&q=','warehouse',false],
+ ['Stock transfers for Fixture towels','read_stock_transfers','Fixture towels','positions?q=','position',false],
+ ['Product catalog for Fixture towels','read_product_procurement_context','Fixture towels','entities?kind=product&q=','product',false],
+ ['Katalog dobavljača: dobavljač: „Dobavljač A“','read_product_procurement_context','Dobavljač A','entities?kind=supplier&q=','supplier',false],
+ ['Current stock for "product: Towel"','read_stock_position','product: Towel','positions?q=','position',false]
+]) cases.push([`guided route ${question}`,()=>assert.equal(JSON.stringify(guide(question,operation)),JSON.stringify({term,route,kind,supplierFilter}))]);
+for(const [question,operation] of [
+ ['Current stock for Towels and Soap','read_stock_position'],
+ ['Current stock for Towels in warehouse A','read_stock_position'],
+ ['Current stock for "A" "B"','read_stock_position'],
+ ['Current stock product: Towels warehouse: Central','read_stock_position'],
+ ['Current stock product: %abc','read_stock_position'],
+ ['Current stock for Towels 2026-12-10','read_stock_position'],
+ ['Current stock supplier: Fixture supplier','read_stock_position'],
+ ['Purchase orders warehouse: Central','read_purchase_order_lines'],
+ ['Warehouse shortages product: Towels','read_warehouse_replenishment'],
+ ['Current stock for Towels and shipments','read_stock_position'],
+ ['Delete stock transfers for Towels','read_stock_transfers'],
+ ['Current stock for Towels','read_stock_movements'],
+ ['Current stock product: '+ 'x'.repeat(101),'read_stock_position'],
+ ['Current stock for Towels from yesterday','read_stock_position']
+]) cases.push([`guided declines ${question}`,()=>assert.equal(guide(question,operation),null)]);
+const filter=mod.exports.suggestStockAgentFilters;
+const plain=x=>JSON.parse(JSON.stringify(x));
+const sh='read_shipment_lines',po='read_purchase_order_lines',mv='read_stock_movements',tx='read_stock_transfers';
+for(const [operation,base,entries] of [
+ [sh,'Shipments',[['pending','očekivane','pending'],['partial','djelomične','partial'],['received','zaprimljene','received'],['open','otvorene','open'],['overdue','zakašnjele','overdue'],['all','sve','all']]],
+ [po,'Purchase orders',[['open','otvorene','open'],['draft','nacrt','draft'],['submitted','podnesene','submitted'],['approved','odobrene','approved'],['completed','završene','completed'],['cancelled','otkazane','cancelled'],['overdue','zakašnjele','overdue'],['all','sve','all']]],
+ [tx,'Stock transfers',[['draft','nacrt','draft'],['executed','izvršeni','executed'],['cancelled','otkazani','cancelled'],['all','svi','all']]]
+])for(const [en,hr,expected] of entries)cases.push(['filter maps '+operation+' '+expected+' in EN/HR',()=>{for(const term of [en,hr])assert.deepEqual(plain(filter(base+'; status: '+term,operation).filters),{status:expected});}]);
+for(const [q,op,expected] of [
+ ['Zakašnjele pošiljke',sh,{status:'overdue'}],
+ ['Which deliveries are late?',sh,{status:'overdue'}],
+ ['Koje isporuke kasne?',sh,{status:'overdue'}],
+ ['Open purchase orders',po,{status:'open'}],
+ ['Dolazni transferi zaliha',tx,{direction:'incoming'}],
+ ['Outgoing stock transfers',tx,{direction:'outgoing'}],
+ ['Stock transfers; smjer: izlazni; status: izvršeni',tx,{status:'executed',direction:'outgoing'}],
+ ['Pošiljke; status: djelomične; referentni datum: 2026-12-10; od: 2026-12-01; do: 2026-12-10',sh,{status:'partial',asOf:'2026-12-10',from:'2026-12-01',through:'2026-12-10'}],
+ ['Purchase orders; reference date: 2026-12-10; from: 2026-12-10; through: 2026-12-10',po,{asOf:'2026-12-10',from:'2026-12-10',through:'2026-12-10'}],
+ ['Stock movements for Towels from 2026-12-01 to 2026-12-10',mv,{start:'2026-12-01',endExclusive:'2026-12-11'}],
+ ['Povijest kretanja zaliha ručnika od 2024-02-29 do 2024-02-29',mv,{start:'2024-02-29',endExclusive:'2024-03-01'}],
+ ['Stock transfers; from: 2026-12-31; through: 2026-12-31; direction: incoming',tx,{direction:'incoming',start:'2026-12-31',endExclusive:'2027-01-01'}],
+ ['Stock movements; from: 2024-01-01; until exclusive: 2025-01-01',mv,{start:'2024-01-01',endExclusive:'2025-01-01'}],
+ ['Shipments for "Late; pending"; status: received',sh,{status:'received'}]
+])cases.push(['explicit filter '+q,()=>{const out=filter(q,op);assert.equal(out.kind,'suggested');assert.deepEqual(plain(out.filters),expected);}]);
+for(const [q,op] of [
+ ['Stock movements; from: 2026-02-29; through: 2026-03-01',mv],['Stock movements; from: 2026-02-30; through: 2026-03-01',mv],['Stock movements; from: 2026-12-01',mv],['Stock movements; from: 2026-12-10; through: 2026-12-01',mv],['Stock movements; from: 2024-01-01; through: 2025-01-01',mv],['Stock movements; from: 9999-12-31; through: 9999-12-31',mv],['Stock movements; from: 2026-12-01; until exclusive: 2026-12-01',mv],['Stock movements; from: 2026-12-01; through: 2026-12-10; until exclusive: 2026-12-11',mv],['Stock movements; status: received',mv],['Shipments; status: approved',sh],['Purchase orders; status: received',po],['Stock transfers; direction: both',tx],['Stock transfers; as of: 2026-12-10',tx],['Shipments; direction: outgoing',sh],['Shipments; status: pending; status: received',sh],['Late shipments; status: received',sh],['Shipments; as of: today',sh],['Shipments last month',sh],['Open purchase orders last month',po],['Stock movements from yesterday',mv],['Stock movements 2026-12-01',mv],['Shipments; status: pending; unknown: 2026-12-10',sh],['Shipments; from: 2026-12-10; through: 2026-12-01',sh],['Shipments for "unclosed; status: pending',sh],['Stock transfers; direction: incoming or outgoing',tx],['Stock movements; from: 2026-12-01; to: 2026-12-10; do: 2026-12-11',mv]
+])cases.push(['manual clarification '+q,()=>assert.equal(filter(q,op).kind,'manual')]);
+for(const [q,op] of [['Delete shipments; status: pending',sh],['Shipments and purchase orders; status: open',sh],['Shipments for "pending shipments"',sh],['Stock movements for "Towels from 2026-12-01 to 2026-12-10"',mv],['Current stock; status: pending','read_stock_position'],['Purchase orders; status: open',sh]])cases.push(['no filter '+q,()=>assert.equal(filter(q,op).kind,'none')]);
+cases.push(['guided target excludes explicit interval',()=>assert.equal(guide('Stock movements for Fixture towels from 2026-12-01 to 2026-12-10',mv).term,'Fixture towels')]);
+cases.push(['guided supplier target remains exact with status and reference date',()=>{const r=guide('Shipments supplier: Fixture supplier; status: overdue; as of: 2026-12-10',sh);assert.equal(r.term,'Fixture supplier');assert.equal(r.supplierFilter,true);}]);
+cases.push(['quoted semicolon preserved in target',()=>assert.equal(guide('Shipments for "Late; pending"; status: received',sh).term,'Late; pending')]);
+cases.push(['invalid filters are not included in guided target',()=>assert.equal(guide('Shipments supplier: Fixture supplier; status: unknown',sh),null)]);
+const clarify=mod.exports.stockAgentClarification;
+const supplierConstraint=mod.exports.explicitCommercialSupplier;
+const clean={question:'Fixture',permitted:true,operationChoice:false,targetReady:true,stale:false,supplierRequired:false,supplierReady:false,filteredModeRequired:false,referenceRequired:false,referenceValid:false,rangeInvalid:false,commercialRangeInvalid:false,warehouseInvalid:false,filtersNeedReview:false,explicitScopeNeeded:false,explicitScopeAccepted:false};
+cases.push(['complete draft has no outstanding clarification',()=>assert.deepEqual(plain(clarify(clean)),[])]);
+for(const [changes,expected] of [
+ [{question:' '},['question']],[{permitted:false},['permission']],[{operationChoice:true},['operation']],[{targetReady:false},['target']],[{stale:true},['target']],[{supplierRequired:true},['supplier']],[{supplierRequired:true,supplierReady:true},[]],[{referenceRequired:true},['reference']],[{referenceRequired:true,referenceValid:true},[]],[{rangeInvalid:true},['range']],[{commercialRangeInvalid:true},['range']],[{warehouseInvalid:true},['warehouse']],[{filtersNeedReview:true},['filters']],[{filteredModeRequired:true},['filters']],[{explicitScopeNeeded:true},['scope']],[{explicitScopeNeeded:true,explicitScopeAccepted:true},[]],
+ [{targetReady:false,supplierRequired:true,referenceRequired:true,filtersNeedReview:true,explicitScopeNeeded:true},['target','filters','supplier','reference','scope']]
+])cases.push(['clarification '+JSON.stringify(changes),()=>assert.deepEqual(plain(clarify({...clean,...changes})),expected)]);
+for(const [q,op,expected] of [
+ ['Shipments supplier: A; status: unknown',sh,true],['Pošiljke dobavljač: A prošli mjesec',sh,true],['Purchase orders supplier: A; as of: today',po,true],['Shipments for "supplier: A"',sh,false],['Stock movements supplier: A',mv,false],['Shipments for Towels',sh,false]
+])cases.push(['supplier constraint '+q,()=>assert.equal(supplierConstraint(q,op),expected)]);
+const follow=mod.exports.stockAgentFollowUpHint, followTarget=mod.exports.stockAgentFollowUpTarget;
+for(const [q,op,expected] of [
+ ['And current stock?', 'read_stock_position',true],['A sada?', 'read_stock_position',true],
+ ['Stock movements for the same product',mv,true],['A kretanja zaliha za isti proizvod i lokaciju?',mv,true],
+ ['Shipments; status: overdue; as of: 2026-12-10',sh,true],['Open purchase orders',po,true],
+ ['Replenishment need for the same product','read_replenishment_need',true],
+ ['Warehouse shortages for the same warehouse','read_warehouse_replenishment',true],
+ ['Stock transfers; direction: outgoing',tx,true],['Product catalog for same product','read_product_procurement_context',true],
+ ['Stock movements for Towels',mv,false],['Stock movements for "same product"',mv,false],
+ ['Stock movements for the same product in another warehouse',mv,false],['Stock movements product: same product',mv,false],
+ ['Shipments supplier: A; as of: 2026-12-10',sh,false],['Shipments and purchase orders',sh,false],
+ ['Create purchase order',po,false],['Stock movements last month',mv,false],['Stock movements',sh,false],
+ ['Current stock for same warehouse','read_stock_position',false],['Stock transfers; direction: unknown',tx,false],['And late shipments',sh,false],['And open purchase orders',po,false]
+])cases.push(['follow-up grammar '+q+' '+op,()=>assert.equal(follow(q,op),expected)]);
+const both={product_id:id,storage_location_id:other},productOnly={...both,storage_location_id:null},warehouseOnly={...both,product_id:null};
+for(const [op,target,expected] of [
+ ['read_stock_position',both,true],[mv,both,true],[sh,both,true],[tx,both,true],['read_replenishment_need',both,true],
+ [po,both,false],[po,productOnly,true],[po,warehouseOnly,false],
+ ['read_warehouse_replenishment',warehouseOnly,true],['read_warehouse_replenishment',both,false],
+ ['read_product_procurement_context',both,true],['read_product_procurement_context',productOnly,true],
+ ['read_stock_position',productOnly,false],[mv,warehouseOnly,false],[sh,undefined,false],
+ [tx,{...both,product_id:'invalid'},false]
+])cases.push(['follow-up exact shape '+op+' '+JSON.stringify(target),()=>assert.equal(followTarget(op,target),expected)]);
+for(const [name,fn] of cases) {fn();console.log('PASS '+name);}
+console.log(`${cases.length}/${cases.length} frontend context/transpile checks PASS`);
