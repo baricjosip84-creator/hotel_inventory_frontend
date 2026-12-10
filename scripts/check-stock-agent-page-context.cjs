@@ -14,7 +14,7 @@ function compile(name) {
 }
 const mod = { exports: {} };
 vm.runInNewContext(compile('stockAgentPageContext.ts'), { exports: mod.exports, URLSearchParams });
-const { stockAgentPageContext: context, uniquePagePosition: choose, stockAgentProductLink: link, questionPositionIsStale: stale, stockAgentContextKey: contextKey, privateAgentMutationKey: privateKey, stockEvidenceMetrics: metrics } = mod.exports;
+const { stockAgentPageContext: context, uniquePagePosition: choose, stockAgentProductLink: link, questionPositionIsStale: stale, stockAgentContextKey: contextKey, privateAgentMutationKey: privateKey, freshAgentRequestKey: freshKey, stockEvidenceMetrics: metrics } = mod.exports;
 const id='10000000-0000-4000-8000-0000000000ab';
 const other='20000000-0000-4000-8000-0000000000cd';
 const stock=`stock_id=${id}`, product=`product_id=${other}`;
@@ -46,15 +46,41 @@ const cases = [
   ['stock ID and arbitrary fields ignored outside stock',()=>assert.equal(context('/products','?'+stock+'&token=fixture'),'')],
   ['route change invalidates prior same-product context',()=>assert.notEqual(contextKey('/products',product),contextKey('/stock',product))],
   ['private request requires opaque secure UUID',()=>{assert.equal(privateKey({randomUUID:()=>id}),id);assert.throws(()=>privateKey({}));assert.throws(()=>privateKey({randomUUID:()=> 'not-a-uuid'}));}],
+  ['fresh request key encodes time with secure UUID randomness',()=>{const t=Date.now();const key=freshKey({randomUUID:()=>id},t);assert.match(key,/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);assert.equal(parseInt(key.slice(0,8)+key.slice(9,13),16),t);assert.equal(key.slice(15),id.slice(15));assert.throws(()=>freshKey({},t));assert.throws(()=>freshKey({randomUUID:()=>id},-1));}],
   ['all private mutations explicitly bypass shared body fingerprint cache without disabling idempotency',()=>{const source=fs.readFileSync(path.join(root,'TenantStockAgent.tsx'),'utf8');assert.equal((source.match(/idempotencyKey: privateAgentMutationKey\(\)/g)||[]).length,3);assert.ok(source.includes('idempotencyKey: requestId'));assert.ok(!source.includes('skipIdempotencyKey'));const api=fs.readFileSync(path.join(root,'../../lib/api.ts'),'utf8');assert.ok(api.includes("if (options.idempotencyKey || headers.has('Idempotency-Key')) return null;"));}],
   ['ambiguous send/delete failure requires reload',()=>{const source=fs.readFileSync(path.join(root,'TenantStockAgent.tsx'),'utf8');assert.ok(source.includes('mutation && (reason.status === 0 || reason.status === 409 || reason.status >= 500 || [408, 425, 499].includes(reason.status))'));assert.ok(source.includes('if (!thread || !deletePending || uncertain) return;'));assert.equal((source.match(/}, true\);/g)||[]).length,2);}],
   ['retention-protected deletion has explicit bilingual feedback',()=>{const source=fs.readFileSync(path.join(root,'TenantStockAgent.tsx'),'utf8');assert.ok(source.includes("reason.code === 'AGENT_CONVERSATION_RETENTION_PROTECTED'"));assert.ok(source.includes('Razgovor nije moguće izbrisati zbog pravila čuvanja podataka.'));}],
   ['old history only displays recorded on-hand, not fabricated zeros',()=>{const out=metrics({quantity_on_hand:'20'});assert.equal(out.length,1);assert.equal(out[0].value,'20');}],
   ['new evidence preserves zero, negative and decimal strings',()=>{const out=metrics({quantity_on_hand:'5.125',reserved_quantity:'6',projected_free_quantity:'-0.875',usable_lot_quantity:'0',usable_free_quantity:'-6',effective_min_quantity:'2'});assert.equal(out.length,6);assert.equal(out.map(x=>x.value).join(','),'5.125,6,-0.875,0,-6,2');}],
   ['malformed metrics are not rendered as stock facts',()=>assert.equal(metrics({quantity_on_hand:'5',reserved_quantity:'NaN',usable_free_quantity:'1e9',effective_min_quantity:null}).length,1)],
-  ['send correlation is a secure persisted key used by the same POST',()=>{const source=fs.readFileSync(path.join(root,'TenantStockAgent.tsx'),'utf8');assert.ok(source.includes('const requestId = privateAgentMutationKey();'));assert.ok(source.includes('pendingRequest.current = requestId;'));assert.ok(source.indexOf('rememberPending(scope, requestId)')<source.indexOf('idempotencyKey: requestId')); assert.ok(source.includes('idempotencyKey: requestId'));}],
+  ['send correlation is a secure persisted key used by the same POST',()=>{const source=fs.readFileSync(path.join(root,'TenantStockAgent.tsx'),'utf8');assert.ok(source.includes('const requestId = freshAgentRequestKey();'));assert.ok(source.includes('pendingRequest.current = requestId;'));assert.ok(source.indexOf('rememberPending(scope, requestId)')<source.indexOf('idempotencyKey: requestId')); assert.ok(source.includes('idempotencyKey: requestId'));}],
   ['recovery uses read-only endpoint and blocks unconfirmed resend',()=>{const source=fs.readFileSync(path.join(root,'TenantStockAgent.tsx'),'utf8');assert.ok(source.includes('`${BASE}/request-result/${pointer.id}`'));assert.ok(source.includes("result.status === 'saved'"));assert.ok(source.includes('no request will be resent automatically'));assert.ok(source.includes('|| uncertain) return;'));}],
   ['assistant TSX transpile diagnostics clear' ,()=>compile('TenantStockAgent.tsx')]
 ];
+const suggest=mod.exports.suggestStockAgentRead;
+const all=mod.exports.stockAgentReadSuggestions.map(x=>x.id);
+for (const [en,hr,id] of [
+  ['Current stock for towels','Trenutna zaliha ručnika','read_stock_position'],
+  ['Stock movement history','Povijest kretanja zaliha','read_stock_movements'],
+  ['Which deliveries are late?','Koje isporuke kasne?','read_shipment_lines'],
+  ['Open purchase orders','Otvorene narudžbenice','read_purchase_order_lines'],
+  ['What should we order?','Što trebamo naručiti?','read_replenishment_need'],
+  ['Warehouse shortages','Manjak cijelog skladišta','read_warehouse_replenishment'],
+  ['Recorded stock transfers','Evidentirani transferi zaliha','read_stock_transfers'],
+  ['Which supplier has this product?','Koji dobavljač ima ovaj proizvod?','read_product_procurement_context']
+]) {
+  cases.push([`local EN suggestion ${id}`,()=>assert.equal(JSON.stringify(suggest(en,all).options.map(x=>x.id)),JSON.stringify([id]))]);
+  cases.push([`local HR suggestion ${id}`,()=>assert.equal(JSON.stringify(suggest(hr,all).options.map(x=>x.id)),JSON.stringify([id]))]);
+}
+cases.push(
+ ['ambiguous across topics remains ambiguous even with restricted permissions',()=>{const r=suggest('Purchase orders and shipments',['read_shipment_lines']);assert.equal(r.ambiguous,true);assert.equal(r.options.length,1);assert.equal(r.options[0].id,'read_shipment_lines');}],
+ ['restricted catalog operation not suggested',()=>assert.equal(suggest('Which supplier?', ['read_stock_position']).options.length,0)],
+ ['unrecognized question does not invent an operation',()=>assert.equal(suggest('Hello there',all).options.length,0)],
+ ['write-like commands suppress suggestions in both languages',()=>{for(const q of ['Create purchase order','Odobri narudžbenicu','Pošalji isporuku']){const r=suggest(q,all);assert.equal(r.writeLike,true);assert.equal(r.options.length,0);}}],
+ ['quoted target preserved and not classified as an operation',()=>{const r=suggest('Current stock for "Purchase orders"',all);assert.equal(r.target,'Purchase orders');assert.equal(r.ambiguous,false);assert.equal(r.options[0].id,'read_stock_position');}],
+ ['Croatian quoted target remains intact',()=>assert.equal(suggest('Koji dobavljač za „Ručnik“?',all).target,'Ručnik')],
+ ['multiple quoted names never automatically chosen',()=>assert.equal(suggest('Stock transfers "A product" "B product"',all).target,'')],
+ ['wildcard and overlong target not prefilled',()=>{assert.equal(suggest('Current stock "a%b"',all).target,'');assert.equal(suggest('Current stock "'+'a'.repeat(101)+'"',all).target,'');}]
+);
 for(const [name,fn] of cases) {fn();console.log('PASS '+name);}
 console.log(`${cases.length}/${cases.length} frontend context/transpile checks PASS`);

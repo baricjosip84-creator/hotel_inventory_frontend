@@ -45,6 +45,15 @@ export function privateAgentMutationKey(cryptoApi: Pick<Crypto, 'randomUUID'> | 
   return key;
 }
 
+// Use a time-limited UUIDv7 for agent runs only. Other private mutations
+// retain their existing random UUID keys. No question text is included.
+export function freshAgentRequestKey(cryptoApi: Pick<Crypto, 'randomUUID'> | undefined = globalThis.crypto, now = Date.now()): string {
+  const random = privateAgentMutationKey(cryptoApi).toLowerCase();
+  if (!Number.isSafeInteger(now) || now < 0 || now > 0xffffffffffff) throw new Error('Secure request identity unavailable');
+  const stamp = now.toString(16).padStart(12, '0');
+  return `${stamp.slice(0, 8)}-${stamp.slice(8)}-7${random.slice(15)}`;
+}
+
 // A single complete result can be proposed, but ambiguous or truncated
 // results always require an explicit choice by the employee.
 export function uniquePagePosition<T>(result: { positions: T[]; truncated: boolean }): T | null {
@@ -99,4 +108,37 @@ export function validMovementRange(start: string, end: string): boolean {
   };
   const duration=parse(end)-parse(start);
   return duration>0&&duration<=366*86400000;
+}
+
+// Local, advisory vocabulary only. Never resolves IDs, dates, quantities or
+// permission claims, never calls a provider, and never executes an operation.
+export const stockAgentReadSuggestions = [
+  { id: 'read_stock_position', en: 'Current stock', hr: 'Trenutna zaliha', pattern: /\b(?:current stock|available stock|stock on hand|free stock|how many|trenutna zalih\w*|raspoloziv\w* zalih\w*|slobodn\w* zalih\w*|koliko imamo)\b/u },
+  { id: 'read_stock_movements', en: 'Stock movements', hr: 'Kretanja zaliha', pattern: /\b(?:stock movements?|movement history|kretanj\w* zalih\w*|povijest kretanja|promet zalih\w*)\b/u },
+  { id: 'read_shipment_lines', en: 'Shipment analysis', hr: 'Analiza pošiljki', pattern: /\b(?:shipments?|deliveries|late delivery|posilj\w*|isporuk\w*|dostav\w*)\b/u },
+  { id: 'read_purchase_order_lines', en: 'Purchase order analysis', hr: 'Analiza narudžbenica', pattern: /\b(?:purchase orders?|narudzbenic\w*)\b/u },
+  { id: 'read_replenishment_need', en: 'Replenishment need analysis', hr: 'Analiza potrebe za nabavom', pattern: /\b(?:replenishment need|what should we order|what to order|minimum gap for|potreb\w* za nabav\w*|sto trebamo naruciti|sto naruciti|manjak proizvoda)\b/u },
+  { id: 'read_warehouse_replenishment', en: 'Warehouse minimum-gap analysis', hr: 'Analiza manjka cijelog skladišta', pattern: /\b(?:warehouse shortages?|warehouse minimum gaps?|low stock in warehouse|manjk\w* u skladist\w*|manjak cijelog skladista|manjk\w* cijelog skladista)\b/u },
+  { id: 'read_stock_transfers', en: 'Recorded stock transfers', hr: 'Evidentirani transferi zaliha', pattern: /\b(?:stock transfers?|recorded transfers?|transferi? zalih\w*|transfer\w*|prijenos\w* zalih\w*)\b/u },
+  { id: 'read_product_procurement_context', en: 'Product and supplier catalog', hr: 'Katalog proizvoda i dobavljača', pattern: /\b(?:supplier catalog|product catalog|which supplier|catalog suppliers?|katalog\w*|koji dobavljac|koji dobavljaci|varijant\w* proizvoda)\b/u }
+] as const;
+export type StockAgentReadOperation = typeof stockAgentReadSuggestions[number]['id'];
+export function suggestStockAgentRead(question: string, allowed: readonly StockAgentReadOperation[]) {
+  // Treat quoted names as names, not intent keywords. Only one well-formed
+  // quoted target can be offered as a search term; never as a selected record.
+  const quoted = [...question.matchAll(/"([^"\r\n]+)"|“([^”\r\n]+)”|„([^“”\r\n]+)[“”]/gu)];
+  const target = quoted.length === 1 ? (quoted[0][1] ?? quoted[0][2] ?? quoted[0][3]).trim() : '';
+  const normalized = question.replace(/"[^"\r\n]+"|“[^”\r\n]+”|„[^“”\r\n]+[“”]/gu, ' ').normalize('NFD').replace(/\p{M}/gu,'').replace(/đ/gi,'d').toLowerCase().replace(/\s+/gu,' ').trim();
+  // Suppress suggestions for recognizable commands to change business data.
+  // This is advisory, not a security boundary or general language classifier.
+  const writeLike = /\b(?:create|delete|approve|cancel|execute|update|submit|modify|send|place an order|izradi|kreiraj|napravi|obrisi|odobri|otkazi|izvrsi|azuriraj|promijeni|posalji|naruci)\b/u.test(normalized);
+  const matches = writeLike ? [] : stockAgentReadSuggestions.filter(item => item.pattern.test(normalized));
+  return {
+    writeLike,
+    // Do not turn a mixed authorized/unauthorized question into a single
+    // seemingly complete answer. No forbidden operation label is returned.
+    ambiguous: matches.length > 1,
+    options: matches.filter(item => allowed.includes(item.id)).map(({id,en,hr})=>({id,en,hr})),
+    target: target.length >= 2 && target.length <= 100 && !/[%_\\\p{Cc}]/u.test(target) ? target : ''
+  };
 }

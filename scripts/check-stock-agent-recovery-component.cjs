@@ -9,7 +9,8 @@ const { webcrypto, randomUUID } = require('node:crypto');
 const root = path.join(__dirname,'../src');
 const store = new Map();
 const storage = { get length(){return store.size;}, key(i){return [...store.keys()][i]??null;}, getItem(k){return store.get(k)??null;}, setItem(k,v){store.set(k,String(v));}, removeItem(k){store.delete(k);} };
-const env = { localStorage:storage, crypto:webcrypto, TextEncoder, URLSearchParams, console };
+let exportedBlob=null, downloadedName=null, revokedUrl=null, pauseExport=null;
+const env = { localStorage:storage, crypto:webcrypto, TextEncoder, URLSearchParams, console, Blob, URL:{createObjectURL(blob){exportedBlob=blob;return 'blob:fixture';},revokeObjectURL(url){revokedUrl=url;}}, window:{setTimeout}, document:{body:{appendChild(){}},createElement(tag){assert.equal(tag,'a');return {style:{},setAttribute(){},remove(){},click(){downloadedName=this.download;}};}} };
 function compile(file, dependencies={}, suffix='') {
   const result=ts.transpileModule(fs.readFileSync(path.join(root,file),'utf8')+suffix,{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX},reportDiagnostics:true});
   assert.deepEqual((result.diagnostics||[]).filter(d=>d.category===ts.DiagnosticCategory.Error),[]);
@@ -46,8 +47,9 @@ async function apiRequest(url,opts={}){
   if(url.startsWith('/stock-agent/shipment-positions'))return {positions:[position],truncated:false};
   if(url.startsWith('/stock-agent/historical-positions'))return {positions:[position],truncated:false};
   if(url.startsWith('/stock-agent/page-positions'))return {positions:[position],truncated:false};
+  if(url==='/stock-agent/request-controls-export'){if(pauseExport)await pauseExport;return {scope:'own_request_control_metadata_only',retention_days:30,cleanup_enabled:false,requests:[{status:'failed',started_at:'2026-12-10',session_hash:'MUST_NOT_EXPORT'}],request_hash:'MUST_NOT_EXPORT'};}
   if(url==='/stock-agent/conversations'&&method==='POST'){
-    lastId=opts.idempotencyKey;lastBody=JSON.parse(opts.body);
+    lastId=opts.idempotencyKey;lastBody=JSON.parse(opts.body);assert.match(lastId,/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     assert.ok(H.readRecoveryPointers(scope,storage).some(p=>p.id===lastId&&p.state==='pending'),'pointer persisted before POST');
     if(responseMode==='commit-lost'||responseMode==='success')results.set(lastId,{status:'saved',conversation:responseThread,turn_index:responseThread.turns.length-1});
     if(responseMode==='success')return responseThread;
@@ -256,6 +258,32 @@ async function test(name,fn){await fn();console.log('PASS '+name);count++;}
   });
   await test('independent warehouse search requires explicit exact location and consent, sends null product',async()=>{
     catalogPermission=false;shipmentPermission=true;responseMode='success';const target={product_id:null,storage_location_id:position.storage_location_id};responseThread={...thread,version:1,turns:[{...thread.turns[0],operation:'read_warehouse_replenishment',selection:target,question:'Warehouse only',evidence:{...warehouseEvidence,rows:[],positions_evaluated:0,filter:{page:1,search:'',include_planning:false}}}]};H.clearStockAgentRecovery();remount();let tree=await open();node(tree,n=>n.type==='input'&&n.props.maxLength===100).props.onChange({target:{value:'Fixture store'}});tree=render();button(tree,'Find warehouse without stock').props.onClick();tree=await settle();const key='null:'+position.storage_location_id;node(tree,n=>n.type==='select'&&flatten(n).some(x=>x.type==='option'&&x.props.value===key)).props.onChange({target:{value:key}});tree=render();node(tree,n=>n.type==='textarea').props.onChange({target:{value:'Warehouse only'}});tree=render();assert.ok(button(tree,'Ask assistant').props.disabled);node(tree,n=>n.type==='input'&&n.props.type==='checkbox'&&textOf(n)==='').props.onChange({target:{checked:true}});tree=render();assert.ok(!button(tree,'Ask assistant').props.disabled);const before=sendCount();node(tree,n=>n.type==='form'&&flatten(n).some(x=>x.type==='textarea')).props.onSubmit({preventDefault(){}});tree=await settle();assert.equal(sendCount(),before+1);assert.deepEqual(lastBody.selection,target);assert.equal(lastBody.operation,'read_warehouse_replenishment');assert.deepEqual(lastBody.warehouse_filter,{page:1,search:'',include_planning:false});assert.ok(flatten(tree).some(n=>n.type===WarehouseResult));
+  });
+  await test('explicit metadata export downloads only own allowlisted fields without provider or storage write',async()=>{
+    H.clearStockAgentRecovery();remount();let tree=await open();const before=sendCount();const pointers=JSON.stringify([...store]);button(tree,'Export request metadata').props.onClick();await settle();assert.equal(downloadedName,'agent-request-metadata.json');assert.equal(revokedUrl,'blob:fixture');const body=await exportedBlob.text();assert.ok(!body.includes('MUST_NOT_EXPORT'));assert.equal(JSON.parse(body).requests[0].status,'failed');assert.equal(sendCount(),before);assert.equal(JSON.stringify([...store]),pointers);
+  });
+  await test('session change before metadata export response prevents download',async()=>{
+    H.clearStockAgentRecovery();remount();let tree=await open();downloadedName=null;let release;pauseExport=new Promise(r=>{release=r;});button(tree,'Export request metadata').props.onClick();activeSid='other-session';release();await settle();assert.equal(downloadedName,null);pauseExport=null;activeSid=sid;
+  });
+  await test('local question guidance chooses allowed operation only on explicit click, clears old target and consent, then sends exact catalog product',async()=>{
+    catalogPermission=true;shipmentPermission=false;responseMode='success';H.clearStockAgentRecovery();remount();let tree=await open();
+    button(tree,'Use stock from this page').props.onClick();tree=await settle();
+    const before=sendCount(), requestsBefore=calls.length;
+    node(tree,n=>n.type==='textarea').props.onChange({target:{value:'Which supplier has "Fixture towels"?'}});tree=render();
+    assert.equal(calls.length,requestsBefore);assert.ok(button(tree,'Use: Product and supplier catalog'));assert.equal(node(tree,n=>n.type==='select'&&flatten(n).some(x=>x.type==='option'&&x.props.value==='read_stock_position')).props.value,'read_stock_position');
+    node(tree,n=>n.type==='input'&&n.props.type==='checkbox'&&textOf(n)==='').props.onChange({target:{checked:true}});tree=render();
+    button(tree,'Use: Product and supplier catalog').props.onClick();tree=render();assert.equal(calls.length,requestsBefore);assert.ok(button(tree,'Ask assistant').props.disabled);
+    assert.equal(node(tree,n=>n.type==='input'&&n.props.maxLength===100).props.value,'Fixture towels');
+    button(tree,'Find catalog products without stock').props.onClick();tree=await settle();assert.ok(calls.some(x=>x.url==='/stock-agent/entities?kind=product&q=Fixture%20towels'));
+    const key=position.product_id+':null';node(tree,n=>n.type==='select'&&flatten(n).some(x=>x.type==='option'&&x.props.value===key)).props.onChange({target:{value:key}});tree=render();assert.ok(button(tree,'Ask assistant').props.disabled);
+    node(tree,n=>n.type==='input'&&n.props.type==='checkbox'&&textOf(n)==='').props.onChange({target:{checked:true}});tree=render();assert.ok(!button(tree,'Ask assistant').props.disabled);
+    node(tree,n=>n.type==='form'&&flatten(n).some(x=>x.type==='textarea')).props.onSubmit({preventDefault(){}});await settle();assert.equal(sendCount(),before+1);assert.equal(lastBody.operation,'read_product_procurement_context');assert.deepEqual(lastBody.selection,{product_id:position.product_id,storage_location_id:null});assert.equal(lastBody.external_processing_confirmed,true);
+  });
+  await test('mixed read topics are explicit choices; write-like question and permission revocation suppress hints',async()=>{
+    catalogPermission=true;shipmentPermission=true;purchasePermission=true;H.clearStockAgentRecovery();remount();let tree=await open();const before=calls.length;
+    node(tree,n=>n.type==='textarea').props.onChange({target:{value:'Purchase orders and shipments'}});tree=render();assert.ok(textOf(tree).includes('Several topics detected'));assert.ok(button(tree,'Use: Purchase order analysis'));assert.ok(button(tree,'Use: Shipment analysis'));
+    node(tree,n=>n.type==='textarea').props.onChange({target:{value:'Create purchase order'}});tree=render();assert.ok(textOf(tree).includes('cannot create or change business records'));assert.ok(!flatten(tree).some(n=>n.type==='button'&&textOf(n).startsWith('Use: ')));
+    node(tree,n=>n.type==='textarea').props.onChange({target:{value:'Which supplier has towels?'}});tree=render();const staleClick=button(tree,'Use: Product and supplier catalog').props.onClick;catalogPermission=false;staleClick();tree=render();assert.ok(!flatten(tree).some(n=>n.type==='button'&&textOf(n)==='Use: Product and supplier catalog'));assert.equal(calls.length,before);
   });
   console.log(`${count}/${count} actual component-handler checks PASS (hook and HTTP doubles)`);
 })().catch(err=>{console.error(err);process.exitCode=1;});
