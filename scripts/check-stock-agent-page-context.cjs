@@ -205,5 +205,36 @@ for(const [q,op,expected] of [
  ['Shipments and purchase orders for same product last month',sh,null]
 ])cases.push(['relative/supplier follow-up '+q,()=>assert.deepEqual(plain(followClarify(q,op)),expected)]);
 for(const [q,op] of [['Late shipments last month',sh],['Open purchase orders last 30 days',po],['Stock transfers zadnjih 30 dana',tx]])cases.push(['relative without exact clarification stays manual '+q,()=>assert.equal(filter(q,op).kind,'manual')]);
+const compound=mod.exports.stockAgentCompoundCommercial;
+for(const [q,op,term,supplier,expected] of [
+ ['Shipments for Fixture towels; supplier: Metro; status: partial; as of: 2026-12-10; from: 2026-12-01; through: 2026-12-10',sh,'Fixture towels','Metro',{status:'partial',asOf:'2026-12-10',from:'2026-12-01',through:'2026-12-10'}],
+ ['Pošiljke; proizvod: "Ručnici"; dobavljač: "Metro"; status: djelomične; referentni datum: 2026-12-10; od: 2026-12-01; do: 2026-12-10',sh,'Ručnici','Metro',{status:'partial',asOf:'2026-12-10',from:'2026-12-01',through:'2026-12-10'}],
+ ['Approved purchase orders; product: "Fixture towels"; supplier: "A; B"; as of: 2026-12-10',po,'Fixture towels','A; B',{status:'approved',asOf:'2026-12-10'}],
+ ['Purchase orders product: "Fixture towels"; supplier: Metro; status: overdue',po,'Fixture towels','Metro',{status:'overdue'}],
+ ['Late shipments for "Fixture towels"; supplier: Metro; as of: 2026-12-10',sh,'Fixture towels','Metro',{status:'overdue',asOf:'2026-12-10'}],
+ ['Shipments for "Late; pending"; supplier: "Metro"; status: received',sh,'Late; pending','Metro',{status:'received'}]
+]){
+ cases.push(['compound exact product lookup '+q,()=>{assert.equal(compound(q,op).supplier,supplier);const out=guide(q,op);assert.equal(out.term,term);assert.equal(out.supplierFilter,true);assert.equal(out.route,op===po?'purchase-order-products?q=':'shipment-positions?q=');}]);
+ cases.push(['compound exact filters '+q,()=>{const out=filter(q,op);assert.equal(out.kind,'suggested');assert.deepEqual(plain(out.filters),expected);}]);
+}
+for(const [q,op] of [
+ ['Shipments for Fixture towels; supplier: Metro; supplier: Other',sh],['Shipments; product: Fixture towels; product: Other towels; supplier: Metro',sh],['Shipments for Fixture towels; product: Other towels; supplier: Metro',sh],['Shipments for Fixture towels; supplier: Metro or Other',sh],['Shipments for Fixture towels; supplier: %Metro',sh],['Shipments for Fixture towels; supplier: "Metro',sh],['Shipments for Fixture towels; supplier: Metro; status: partial; status: received',sh],['Late shipments for Fixture towels; supplier: Metro; status: received',sh],['Shipments for Fixture towels; supplier: Metro; from: 2026-12-10; through: 2026-12-01',sh],['Purchase orders for Fixture towels; supplier: Metro; status: received',po],['Shipments for Fixture towels; supplier: Metro; as of: today',sh],['Shipments for Fixture towels; supplier: Metro; direction: outgoing',sh],['Shipments for Fixture towels; supplier: Metro; unknown: something',sh],['Shipments for Fixture towels; supplier: Metro; product: Other towels',sh]
+])cases.push(['compound conflict remains manual '+q,()=>{assert.equal(filter(q,op).kind,'manual');assert.equal(guide(q,op),null);assert.equal(supplierConstraint(q,op),true);}]);
+for(const [q,op,expected] of [
+ ['Late shipments for the same product last month; supplier: Metro',sh,{supplier:'Metro',period:'previous_month',filters:{status:'overdue'}}],
+ ['Pošiljke za isti proizvod zadnjih 7 dana; status: djelomične; dobavljač: Metro',sh,{supplier:'Metro',period:'last_7_days',filters:{status:'partial'}}],
+ ['Purchase orders for same product last 30 days; supplier: Metro; status: approved',po,{supplier:'Metro',period:'last_30_days',filters:{status:'approved'}}],
+ ['Stock transfers for the same product last week; direction: incoming; status: executed',tx,{period:'previous_week',filters:{status:'executed',direction:'incoming'}}],
+ ['Shipments for the same product; supplier: Metro; status: received; as of: 2026-12-10',sh,{supplier:'Metro',filters:{status:'received',asOf:'2026-12-10'}}],
+ ['Shipments for the same product last month; supplier: Metro; as of: 2026-12-10',sh,null],
+ ['Late shipments for the same product last month; status: received; supplier: Metro',sh,null],
+ ['Shipments for the same product last month; supplier: Metro; from: 2026-12-01',sh,null],
+ ['Stock transfers for the same product last week; direction: incoming; direction: outgoing',tx,null],
+ ['Stock transfers for the same product last week; supplier: Metro; direction: incoming',tx,null],
+ ['Shipments for another product last month; supplier: Metro; status: pending',sh,null],
+ ['Shipments for the same product last month; supplier: Metro; supplier: Other',sh,null]
+])cases.push(['compound follow-up '+q,()=>assert.deepEqual(plain(followClarify(q,op)),expected)]);
+cases.push(['compound two names without filters keeps exact product hint',()=>{const q='Shipments for Fixture towels; supplier: Metro';assert.equal(guide(q,sh).term,'Fixture towels');assert.equal(guide(q,sh).supplierFilter,true);assert.equal(filter(q,sh).kind,'none');}]);
+cases.push(['compound unauthorized or mixed intent does not offer a target',()=>{for(const q of ['Create shipments for Fixture towels; supplier: Metro; status: partial','Shipments and purchase orders for Fixture towels; supplier: Metro; status: partial']){assert.equal(guide(q,sh),null);assert.equal(compound(q,sh),null);}}]);
 for(const [name,fn] of cases) {fn();console.log('PASS '+name);}
 console.log(`${cases.length}/${cases.length} frontend context/transpile checks PASS`);

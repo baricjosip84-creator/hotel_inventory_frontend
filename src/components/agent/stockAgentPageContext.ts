@@ -152,9 +152,10 @@ export function validGuidedLookupTerm(term: string): boolean {
   return trimmed.length>=2 && term.length<=100 && !/[%_\\\p{Cc}]/u.test(term);
 }
 export function guidedStockAgentLookup(question: string, operation: StockAgentReadOperation): GuidedAgentLookup | null {
+  const compound=stockAgentCompoundCommercial(question,operation);
   const filters = suggestStockAgentFilters(question, operation);
   if (filters.kind === 'manual') return null;
-  question = filters.kind === 'suggested' ? filters.targetQuestion : question;
+  question = filters.kind === 'suggested' ? filters.targetQuestion : compound?.question??question;
   const hint = suggestStockAgentRead(question, [operation]);
   if (hint.writeLike || hint.ambiguous || hint.options.length !== 1) return null;
   const quoted = [...question.matchAll(/"([^"\r\n]+)"|“([^”\r\n]+)”|„([^“”\r\n]+)[“”]/gu)];
@@ -196,8 +197,8 @@ export function guidedStockAgentLookup(question: string, operation: StockAgentRe
   const product = ['product','proizvod'].includes(kind);
   if (operation==='read_warehouse_replenishment') return supplier||product ? null : {term,route:'entities?kind=warehouse&q=',kind:'warehouse',supplierFilter:false};
   if (operation==='read_product_procurement_context') return location ? null : {term,route:supplier?'entities?kind=supplier&q=':'entities?kind=product&q=',kind:supplier?'supplier':'product',supplierFilter:false};
-  if (operation==='read_purchase_order_lines') return location ? null : {term,route:'purchase-order-products?q=',kind:'position',supplierFilter:supplier};
-  if (operation==='read_shipment_lines') return {term,route:'shipment-positions?q=',kind:'position',supplierFilter:supplier};
+  if (operation==='read_purchase_order_lines') return location ? null : {term,route:'purchase-order-products?q=',kind:'position',supplierFilter:supplier||!!compound};
+  if (operation==='read_shipment_lines') return {term,route:'shipment-positions?q=',kind:'position',supplierFilter:supplier||!!compound};
   if (supplier) return null;
   return {term,route:operation==='read_stock_movements'?'historical-positions?q=':'positions?q=',kind:'position',supplierFilter:false};
 }
@@ -230,7 +231,52 @@ const filterDirections: Record<string,readonly string[]> = { all:['all','svi','s
 function matchFilterValue(map:Record<string,readonly string[]>|undefined, value:string):string|undefined {
   return Object.keys(map??{}).find(key=>map![key].includes(foldFilter(value)));
 }
+// Preserve quoted separators, reject unmatched quotes and empty clauses.
+function splitAgentClauses(question:string):string[]|null {
+  const pieces:string[]=[];let offset=0;
+  for(const token of question.matchAll(/"[^"\r\n]+"|“[^”\r\n]+”|„[^“”\r\n]+[“”]|;/gu)) {
+    if(token[0]===';'){pieces.push(question.slice(offset,token.index).trim());offset=token.index!+1;}
+  }
+  pieces.push(question.slice(offset).trim().replace(/\?$/u,'').trim());
+  return pieces.some(p=>!p||/["“”„]/u.test(p.replace(/"[^"\r\n]+"|“[^”\r\n]+”|„[^“”\r\n]+[“”]/gu,'')))?null:pieces;
+}
+function explicitAgentName(raw:string):string|null {
+  const v=raw.trim();const quoted=v.match(/^(?:"([^"\r\n]+)"|“([^”\r\n]+)”|„([^“”\r\n]+)[“”])$/u);
+  const term=quoted?(quoted[1]??quoted[2]??quoted[3]).trim():v;
+  if(!validGuidedLookupTerm(term)||(!quoted&&(!/^[\p{L}\p{N}][\p{L}\p{N} .'-]*$/u.test(term)||/\b(?:and|or|from|to|last|previous|with|i|ili|od|do|zadnjih|prosli)\b/u.test(foldFilter(term)))))return null;
+  return term;
+}
+// Commercial requests may name a product and a separate supplier. Strip only
+// the validated supplier clause for existing target/filter parsing. No ID is
+// synthesized; the original question still controls permission and review.
+export function stockAgentCompoundCommercial(question:string,operation:StockAgentReadOperation):{question:string;supplier:string}|null {
+  if(operation!=='read_shipment_lines'&&operation!=='read_purchase_order_lines')return null;
+  const intent=suggestStockAgentRead(question,[operation]);
+  if(intent.writeLike||intent.ambiguous||intent.options.length!==1)return null;
+  const clauses=splitAgentClauses(question);if(!clauses||clauses.length<2)return null;
+  let base=clauses[0],supplier:string|undefined,product:string|undefined;const filters:string[]=[];
+  for(const clause of clauses.slice(1)){
+    const m=clause.match(/^([^:]+):\s*(.+)$/u);if(!m)return null;
+    const label=foldFilter(m[1]);
+    if(label==='supplier'||label==='dobavljac') {if(supplier!==undefined)return null;const name=explicitAgentName(m[2]);if(!name)return null;supplier=name;}
+    else if(label==='product'||label==='proizvod'){if(product!==undefined)return null;const name=explicitAgentName(m[2]);if(!name)return null;product=m[2];}
+    else filters.push(clause);
+  }
+  if(!supplier)return null;
+  if(product!==undefined){
+    if(!/^(?:[\p{L}]+ )?(?:shipments?|deliveries|purchase orders?|posiljke|isporuke|narudzbenice)$/u.test(foldFilter(base)))return null;
+    base+=' product: '+product;
+  } else if(!/(?:\b(?:product|proizvod)\s*:|\b(?:for|of|za)\s+.+)/iu.test(base))return null;
+  // Refuse another entity label in the base, even if a clause parsed correctly.
+  const bare=base.replace(/"[^"\r\n]+"|“[^”\r\n]+”|„[^“”\r\n]+[“”]/gu,' ');
+  if(/\b(?:supplier|dobavljac|warehouse|skladiste|location|lokacija)\s*:/u.test(foldFilter(bare)))return null;
+  return {question:[base,...filters].join('; '),supplier};
+}
 export function suggestStockAgentFilters(question:string, operation:StockAgentReadOperation):FilterHint {
+  const compound=stockAgentCompoundCommercial(question,operation);
+  return parseStockAgentFilters(compound?.question??question,operation);
+}
+function parseStockAgentFilters(question:string, operation:StockAgentReadOperation):FilterHint {
   const intent=suggestStockAgentRead(question,[operation]);
   if (intent.writeLike || intent.ambiguous || intent.options.length!==1) return {kind:'none'};
   const commercial=operation==='read_shipment_lines'||operation==='read_purchase_order_lines';
@@ -384,29 +430,33 @@ export function stockAgentFollowUpTarget(operation:StockAgentReadOperation, targ
 export type FollowUpPeriod = 'previous_month'|'previous_week'|'last_30_days'|'last_7_days';
 const followPeriodSuffix = /\s+(last month|previous month|last week|previous week|last 30 days|last 7 days|prosli mjesec|proslog mjeseca|prosli tjedan|proslog tjedna|zadnjih 30 dana|posljednjih 30 dana|zadnjih 7 dana|posljednjih 7 dana)$/u;
 const periodKeys:Record<string,FollowUpPeriod> = {'last month':'previous_month','previous month':'previous_month','prosli mjesec':'previous_month','proslog mjeseca':'previous_month','last week':'previous_week','previous week':'previous_week','prosli tjedan':'previous_week','proslog tjedna':'previous_week','last 30 days':'last_30_days','zadnjih 30 dana':'last_30_days','posljednjih 30 dana':'last_30_days','last 7 days':'last_7_days','zadnjih 7 dana':'last_7_days','posljednjih 7 dana':'last_7_days'};
-export function stockAgentFollowUpClarification(question:string, operation:StockAgentReadOperation):{supplier?:string;period?:FollowUpPeriod}|null {
+export function stockAgentFollowUpClarification(question:string, operation:StockAgentReadOperation):{supplier?:string;period?:FollowUpPeriod;filters?:GuidedAgentFilters}|null {
   const commercial=operation==='read_shipment_lines'||operation==='read_purchase_order_lines';
   if(!commercial&&operation!=='read_stock_movements'&&operation!=='read_stock_transfers')return null;
   const intent=suggestStockAgentRead(question,[operation]);
   if(intent.writeLike||intent.ambiguous||intent.options.length!==1)return null;
-  const raw=question.trim().replace(/\?$/u,'').trim();
-  // One explicit labelled supplier at the end; quoted names may contain spaces.
-  const clauses=raw.split(';'); if(clauses.length>2)return null;
-  let supplier:string|undefined;
-  if(clauses.length===2){
-    const m=clauses[1].trim().match(/^(?:supplier|dobavljač|dobavljac)\s*:\s*(.+)$/iu);
-    if(!commercial||!m)return null;
-    const v=m[1].trim();const quoted=v.match(/^"([^"\r\n]+)"$/u);
-    supplier=quoted?quoted[1].trim():v;
-    if(!validGuidedLookupTerm(supplier)||(!quoted&&(!/^[\p{L}\p{N}][\p{L}\p{N} .'-]*$/u.test(supplier)||/\b(?:and|or|from|to|last|previous|with|i|ili|od|do|zadnjih|prosli)\b/u.test(foldFilter(supplier)))))return null;
+  const clauses=splitAgentClauses(question);if(!clauses)return null;
+  let supplier:string|undefined;const rest:string[]=[];
+  for(const clause of clauses.slice(1)){
+    const m=clause.match(/^([^:]+):\s*(.+)$/u);if(!m)return null;
+    if(['supplier','dobavljac'].includes(foldFilter(m[1]))){
+      if(!commercial||supplier!==undefined)return null;
+      const name=explicitAgentName(m[2]);if(!name||name.includes(';'))return null;supplier=name;
+    }else rest.push(clause);
   }
   let base=foldFilter(clauses[0]);
   const periodMatch=base.match(followPeriodSuffix);
   const period=periodMatch?periodKeys[periodMatch[1]]:undefined;
   if(periodMatch)base=base.slice(0,periodMatch.index).trim();
   if(!supplier&&!period)return null;
-  if(!/(?: for the same product and location| for the same product| for same product| za isti proizvod i lokaciju| za isti proizvod)$/u.test(base)||!ordinaryFollowUpHint(base,operation))return null;
-  return {...(supplier?{supplier}:{}),...(period?{period}:{})};
+  // Relative periods cannot coexist with absolute dates or reference anchors.
+  if(period&&rest.some(c=>! /^(?:status|direction|smjer)\s*:/u.test(foldFilter(c))))return null;
+  const hint=parseStockAgentFilters([base,...rest].join('; '),operation);
+  if(hint.kind==='manual')return null;
+  const target=hint.kind==='suggested'?hint.targetQuestion:base;
+  if(!/(?: for the same product and location| for the same product| for same product| za isti proizvod i lokaciju| za isti proizvod)$/u.test(target)||!ordinaryFollowUpHint(target,operation))return null;
+  if(period&&hint.kind==='suggested'&&Object.keys(hint.filters).some(k=>k!=='status'&&k!=='direction'))return null;
+  return {...(supplier?{supplier}:{}),...(period?{period}:{}),...(hint.kind==='suggested'?{filters:hint.filters}:{})};
 }
 export function stockAgentFollowUpHint(question:string,operation:StockAgentReadOperation):boolean {
   return ordinaryFollowUpHint(question,operation)||!!stockAgentFollowUpClarification(question,operation);

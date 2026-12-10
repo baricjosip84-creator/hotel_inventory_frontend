@@ -7,7 +7,7 @@ import { hasPermission, TENANT_PERMISSIONS, TENANT_PERMISSION_SNAPSHOT_EVENT } f
 import { useAppTranslation } from '../../i18n/I18nContext';
 import './TenantStockAgent.css';
 import { recoveryScope, readRecoveryPointers, rememberPending, markRecoverySaved, forgetRecovery, forgetSavedRecovery, clearStockAgentRecovery } from '../../lib/stockAgentRecovery';
-import { stockAgentPageContext, uniquePagePosition, stockAgentProductLink, questionPositionIsStale, stockAgentContextKey, privateAgentMutationKey, freshAgentRequestKey, stockEvidenceMetrics, stockAgentMovementLink, validMovementRange, suggestStockAgentRead, guidedStockAgentLookup, validGuidedLookupTerm, suggestStockAgentFilters, explicitCommercialSupplier, stockAgentClarification, stockAgentFollowUpHint, stockAgentFollowUpTarget, stockAgentFollowUpClarification, stockAgentRelativeRange } from './stockAgentPageContext';
+import { stockAgentPageContext, uniquePagePosition, stockAgentProductLink, questionPositionIsStale, stockAgentContextKey, privateAgentMutationKey, freshAgentRequestKey, stockEvidenceMetrics, stockAgentMovementLink, validMovementRange, suggestStockAgentRead, guidedStockAgentLookup, validGuidedLookupTerm, suggestStockAgentFilters, explicitCommercialSupplier, stockAgentClarification, stockAgentFollowUpHint, stockAgentFollowUpTarget, stockAgentFollowUpClarification, stockAgentRelativeRange, stockAgentCompoundCommercial } from './stockAgentPageContext';
 
 type Selection = { product_id: string | null; storage_location_id: string | null };
 type Position = Selection & { product_name: string; storage_location_name: string; sku?:string|null };
@@ -195,7 +195,8 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
   const readSuggestion = suggestStockAgentRead(question, permittedReadOperations);
   const guidedLookup = guidedStockAgentLookup(question, operation);
   const followClarification=permittedReadOperations.includes(operation)?stockAgentFollowUpClarification(question,operation):null;
-  const filterHint=followClarification?{kind:'manual' as const}:permittedReadOperations.includes(operation)?suggestStockAgentFilters(question,operation):{kind:'none' as const};
+  const compoundCommercial=permittedReadOperations.includes(operation)?stockAgentCompoundCommercial(question,operation):null;
+  const filterHint=followClarification?.period?{kind:'manual' as const}:followClarification?.filters?{kind:'suggested' as const,filters:followClarification.filters,targetQuestion:question}:followClarification?{kind:'manual' as const}:permittedReadOperations.includes(operation)?suggestStockAgentFilters(question,operation):{kind:'none' as const};
   const filterStale=!!filterSource&&(filterSource.question!==question.trim()||filterSource.operation!==operation);
   const filterReviewRequired=filterHint.kind!=='none'&&(!filterSource||filterStale);
   const guidedSupplierRequired = explicitCommercialSupplier(question,operation) || (questionSource === question.trim() && !!guidedLookup?.supplierFilter);
@@ -229,7 +230,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
   useEffect(()=>{clearFollowUpFilters();setReuse(false);setReuseReview(null);},[thread?.id,thread?.version]);
 
   const operationChoice=readSuggestion.options.length>0&&!readSuggestion.options.some(item=>item.id===operation);
-  const scopeNeeded=filterHint.kind==='manual'||readSuggestion.ambiguous||reuseActive;
+  const scopeNeeded=filterHint.kind==='manual'||readSuggestion.ambiguous||reuseActive||!!compoundCommercial;
   // Bind the additional scope acknowledgement to the complete current draft.
   // Any subsequent change requires a new review, not reuse of an old consent.
   const scopeKey=JSON.stringify([thread?.id,thread?.version,contextKey,question.trim(),operation,shipmentKey,reuseActive,shipmentMode,shipmentStatus,shipmentAsOf,shipmentFrom,shipmentThrough,shipmentSupplier,rangeStart,rangeEnd,transferDirection,transferStatus,warehouseSearch,warehousePage,warehousePlanning,warehousePriority,catalogSupplier,positionContext,filterSource,anchor]);
@@ -336,6 +337,9 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
     setScopeReview(null);setConfirmed(false);setFilterSource({question:question.trim(),operation});
     if(purchase||operation==='read_shipment_lines'){if(!purchase)setShipmentMode('filtered');setShipmentAsOf(anchor);setShipmentFrom(proposedPeriod.from);setShipmentThrough(proposedPeriod.through);}
     else{setRangeStart(proposedPeriod.from);setRangeEnd(proposedPeriod.endExclusive);}
+    const f=followClarification.filters;
+    if(f?.status){if(transfer)setTransferStatus(f.status);else if(purchase||operation==='read_shipment_lines')setShipmentStatus(f.status);}
+    if(transfer&&f?.direction)setTransferDirection(f.direction);
     setNotice(tr('Review the calculated dates and confirm the exact scope.','Provjeri izračunate datume i potvrdi točan opseg.'));
   }
   function reviewManualFilters(){
@@ -345,7 +349,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
     setNotice(tr('Set the exact filters yourself, review the fields and confirm again before sending.','Samostalno postavi točne filtre, provjeri polja i ponovno potvrdi prije slanja.'));
   }
   function applySuggestedFilters(){
-    if(filterHint.kind!=='suggested'||!valid()||busyRef.current||uncertain||currentQuestion.current.trim()!==question.trim()||currentOperation.current!==operation||!permittedReadOperations.includes(operation))return;
+    if(filterHint.kind!=='suggested'||latestScopeKey.current!==scopeKey||!valid()||busyRef.current||uncertain||currentQuestion.current.trim()!==question.trim()||currentOperation.current!==operation||!permittedReadOperations.includes(operation))return;
     const f=filterHint.filters;
     setScopeReview(null);setFilterSource({question:question.trim(),operation});setConfirmed(false);
     if(operation==='read_shipment_lines')setShipmentMode('filtered');
@@ -706,6 +710,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
   function changeQuestion(value: string) {
     currentQuestion.current=value;
     setQuestion(value); setConfirmed(false);setScopeReview(null);
+    if(question.trim()!==value.trim()&&(explicitCommercialSupplier(question,operation)||explicitCommercialSupplier(value,operation))){setShipmentSupplier('');setSupplierOptions(null);setFilterSource(null);}
     if(reuse&&question.trim()!==value.trim()){setReuse(false);setReuseReview(null);clearFollowUpFilters();}
     if(filterSource&&filterSource.question!==value.trim())resetSuggestedFilters();
     if (questionPositionIsStale(questionSource, value)) {
@@ -917,7 +922,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
             <small>{readSuggestion.ambiguous ? tr('Several topics detected. Choose one read operation and ask separate questions for other topics.', 'Prepoznato je više tema. Odaberi jednu operaciju čitanja, a za ostale teme postavi zasebna pitanja.') : tr('Suggested read operation (local hint, not an automatic selection).', 'Predložena operacija čitanja (lokalna pomoć, nije automatski odabir).')}</small>
             {readSuggestion.options.map(item => <button key={item.id} type="button" disabled={busy||uncertain} onClick={()=>applyReadSuggestion(item.id)}>{tr('Use: ', 'Koristi: ')}{tr(item.en,item.hr)}</button>)}
           </div>}
-          {reuseActive&&followClarification?.supplier&&<small>{tr('Requested supplier (name hint, not an ID):','Traženi dobavljač (naziv, ne ID):')} {followClarification.supplier}. {tr('Load suppliers for this target and choose the exact record.','Učitaj dobavljače za ovaj zapis i odaberi točnog.')}</small>}
+          {(compoundCommercial?.supplier||(reuseActive&&followClarification?.supplier))&&<small>{tr('Requested supplier (name hint, not an ID):','Traženi dobavljač (naziv, ne ID):')} {compoundCommercial?.supplier??followClarification?.supplier}. {tr('Load suppliers for this target and choose the exact record.','Učitaj dobavljače za ovaj zapis i odaberi točnog.')}</small>}
           {reuseActive&&followClarification?.period&&<div>
             <label>{tr('Calendar anchor for requested period','Polazišni datum traženog razdoblja')}<input type="date" aria-label={tr('Calendar anchor for requested period','Polazišni datum traženog razdoblja')} value={anchor} disabled={busy||uncertain} onChange={event=>{if(latestReuseKey.current!==reuseKey||latestScopeKey.current!==scopeKey||!valid()||busyRef.current||uncertain)return;setPeriodAnchor({key:reuseKey,value:event.target.value});setFilterSource(null);setScopeReview(null);setConfirmed(false);}} /></label>
             <small>{tr('Previous month/week means the completed calendar period; last 7/30 days includes the selected anchor day. No device date is assumed.','Prošli mjesec/tjedan znači završeno kalendarsko razdoblje; zadnjih 7/30 dana uključuje odabrani polazišni datum. Datum uređaja se ne pretpostavlja.')}</small>
