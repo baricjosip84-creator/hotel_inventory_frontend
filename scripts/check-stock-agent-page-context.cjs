@@ -252,5 +252,32 @@ for(const [changes,expected] of [
  [{writeLike:true,unavailableTopic:true,singleTopicChosen:false,targetReady:false,explicitScopeNeeded:true},['readOnly','permission','singleTopic','target','scope']],
  [{singleTopicChosen:true},[]]
 ])cases.push(['workflow gates '+JSON.stringify(changes),()=>assert.deepEqual(plain(clarify({...clean,...changes})),expected)]);
+const newPeriod=mod.exports.stockAgentNewTargetPeriod;
+const exactTarget=mod.exports.stockAgentExactReadTarget;
+for(const [q,op,term,period] of [
+ ['Stock movements for Fixture towels last month',mv,'Fixture towels','previous_month'],
+ ['Stock transfers for Fixture towels last 7 days; direction: incoming; status: executed',tx,'Fixture towels','last_7_days'],
+ ['Shipments; product: "Fixture towels"; supplier: Metro; period: last 30 days; status: partial',sh,'Fixture towels','last_30_days'],
+ ['Purchase orders for Fixture towels last week; status: approved',po,'Fixture towels','previous_week'],
+ ['Povijest kretanja zaliha ručnika prošli mjesec',mv,'ručnika','previous_month'],
+])cases.push(['fresh relative '+q,()=>{const r=newPeriod(q,op);assert.equal(r?.lookup.term,term);assert.equal(r?.period,period);}]);
+for(const [q,op] of [
+ ['Stock movements last month',mv],['Stock movements for the same product last month',mv],
+ ['Stock movements for "Last month"',mv],['Stock movements for Fixture towels last month; from: 2026-01-01',mv],
+ ['Stock transfers for Fixture towels last week; period: last month',tx],
+ ['Shipments; product: Towels; supplier: Metro; period: last 30 days; status: pending; status: received',sh],
+ ['Purchase orders and shipments for Fixture towels last month',po],
+ ['Create purchase order for Fixture towels last month',po],
+ ['Stock movements for Fixture towels last 90 days',mv]
+])cases.push(['fresh relative rejects '+q,()=>assert.equal(newPeriod(q,op),null)]);
+for(const op of all)cases.push(['fresh target shapes '+op,()=>{
+ const po=op==='read_purchase_order_lines',wh=op==='read_warehouse_replenishment',cat=op==='read_product_procurement_context';
+ assert.equal(exactTarget(op,{product_id:id,storage_location_id:other}),!po);
+ assert.equal(exactTarget(op,{product_id:id,storage_location_id:null}),po||cat);
+ assert.equal(exactTarget(op,{product_id:null,storage_location_id:other}),wh);
+ assert.equal(exactTarget(op,{product_id:'invalid',storage_location_id:other}),false);
+ assert.equal(exactTarget(op,{product_id:id,storage_location_id:'invalid'}),false);
+ assert.equal(exactTarget(op,undefined),false);
+}]);
 for(const [name,fn] of cases) {fn();console.log('PASS '+name);}
 console.log(`${cases.length}/${cases.length} frontend context/transpile checks PASS`);

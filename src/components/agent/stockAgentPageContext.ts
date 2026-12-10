@@ -479,3 +479,39 @@ export function stockAgentRelativeRange(period:FollowUpPeriod,anchor:string):{fr
   const through=new Date(end.getTime()-86400000).toISOString().slice(0,10);
   return explicitFilterDate(from)&&explicitFilterDate(through)&&explicitFilterDate(endExclusive)&&validMovementRange(from,endExclusive)?{from,through,endExclusive}:null;
 }
+
+// 02AI: a fresh exact named target may carry a single explicitly requested
+// relative period. Reuse existing guided lookup and filter grammar; never infer
+// IDs, parse a quoted name as a date, or carry old scope into the fresh draft.
+export function stockAgentNewTargetPeriod(question:string,operation:StockAgentReadOperation):{period:FollowUpPeriod;lookup:GuidedAgentLookup;filters?:GuidedAgentFilters}|null {
+  if(!['read_stock_movements','read_stock_transfers','read_shipment_lines','read_purchase_order_lines'].includes(operation))return null;
+  const intent=suggestStockAgentRead(question,[operation]);
+  if(intent.writeLike||intent.ambiguous||intent.options.length!==1)return null;
+  const clauses=splitAgentClauses(question);if(!clauses)return null;
+  let base=clauses[0],period:FollowUpPeriod|undefined;const rest:string[]=[];
+  // Match a suffix outside quoted names, preserving original case and accents.
+  const suffix=base.match(/\s+(last month|previous month|last week|previous week|last 30 days|last 7 days|pro[sš]li mjesec|pro[sš]log mjeseca|pro[sš]li tjedan|pro[sš]log tjedna|zadnjih 30 dana|posljednjih 30 dana|zadnjih 7 dana|posljednjih 7 dana)$/iu);
+  if(suffix){period=periodKeys[foldFilter(suffix[1])];base=base.slice(0,suffix.index).trim();}
+  for(const clause of clauses.slice(1)){
+    const m=clause.match(/^([^:]+):\s*(.+)$/u);if(!m)return null;
+    const label=foldFilter(m[1]);
+    if(label==='period'||label==='razdoblje'){if(period)return null;period=periodKeys[foldFilter(m[2])];if(!period)return null;}
+    else if(['product','proizvod','supplier','dobavljac','status','direction','smjer'].includes(label))rest.push(clause);
+    else return null;
+  }
+  if(!period||/(?: for (?:the )?same product(?: and location)?| za isti proizvod(?: i lokaciju)?)$/u.test(foldFilter(base)))return null;
+  const stripped=[base,...rest].join('; ');
+  const lookup=guidedStockAgentLookup(stripped,operation);
+  if(!lookup)return null;
+  const hint=suggestStockAgentFilters(stripped,operation);
+  if(hint.kind==='manual'||(hint.kind==='suggested'&&Object.keys(hint.filters).some(k=>k!=='status'&&k!=='direction')))return null;
+  return {period,lookup,...(hint.kind==='suggested'?{filters:hint.filters}:{})};
+}
+
+// Fresh warehouse reads deliberately allow an existing stock-position anchor;
+// unlike historical reuse, this is an explicit current selection.
+export function stockAgentExactReadTarget(operation:StockAgentReadOperation,target:{product_id:string|null;storage_location_id:string|null}|undefined):boolean {
+  if(operation==='read_warehouse_replenishment'&&target?.product_id!==null)
+    return stockAgentFollowUpTarget('read_stock_position',target);
+  return stockAgentFollowUpTarget(operation,target);
+}
