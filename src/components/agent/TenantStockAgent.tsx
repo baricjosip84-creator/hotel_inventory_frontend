@@ -103,6 +103,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable }: {
   const [notice, setNotice] = useState('');
   const [deletePending, setDeletePending] = useState(false);
   const [uncertain, setUncertain] = useState(false);
+  const pendingRequest = useRef<string | null>(null);
   const active = useRef(true);
   const launcher = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -159,13 +160,25 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable }: {
   }
   function close() {
     if (busyRef.current) return;
-    resetThread(); setList([]); setUncertain(false);
+    resetThread(); setList([]); setUncertain(false); pendingRequest.current = null;
     focusLauncher.current = true;
     setOpened(false); setDeletePending(false);
   }
   function reload() {
     void perform(async () => {
       await refreshList();
+      if (pendingRequest.current) {
+        const result = await apiRequest<{ status: 'saved'; conversation: Thread; turn_index: number } | { status: 'not_confirmed' }>(`${BASE}/request-result/${pendingRequest.current}`);
+        if (!valid()) return;
+        if (result.status === 'saved') {
+          resetThread(); setThread(result.conversation); pendingRequest.current = null;
+          setUncertain(false);
+          setNotice(tr('Saved answer recovered from your private history. No new AI request was made.', 'Spremljeni odgovor pronađen je u tvojoj privatnoj povijesti. Nije poslan novi AI zahtjev.'));
+        } else {
+          setNotice(tr('No saved answer confirmed yet. The earlier request may still complete. Check again, or close and reopen the assistant to start over; no request will be resent automatically.', 'Spremljeni odgovor još nije potvrđen. Prethodni zahtjev još može završiti. Provjeri ponovno ili zatvori pa otvori asistenta za novi početak; zahtjev se neće automatski ponoviti.'));
+        }
+        return;
+      }
       if (thread) {
         try {
           const result = await apiRequest<Thread>(`${BASE}/conversations/${thread.id}`);
@@ -244,10 +257,21 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable }: {
     };
     setConfirmed(false);
     void perform(async () => {
-      const result = await apiRequest<Thread>(`${BASE}/conversations`, {
-        method: 'POST', idempotencyKey: privateAgentMutationKey(), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-        skipMutationFeedback: true
-      });
+      const requestId = privateAgentMutationKey();
+      pendingRequest.current = requestId;
+      let result: Thread;
+      try {
+        result = await apiRequest<Thread>(`${BASE}/conversations`, {
+          method: 'POST', idempotencyKey: requestId, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+          skipMutationFeedback: true
+        });
+      } catch (reason) {
+        // A definite client error does not require reconciliation. A conflict,
+        // network failure or server error may hide a committed answer.
+        if (reason instanceof ApiError && reason.status > 0 && reason.status < 500 && reason.status !== 409) pendingRequest.current = null;
+        throw reason;
+      }
+      pendingRequest.current = null;
       if (!valid()) return;
       setThread(result); setQuestion(''); setQuestionSource(null); setSelection(null); setReuse(false); setPositions([]); setPositionContext(null); setQuery('');
       await refreshList();
