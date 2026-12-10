@@ -33,9 +33,11 @@ const position={product_id:randomUUID(),storage_location_id:randomUUID(),product
 const threadId=randomUUID();
 const thread={id:threadId,version:2,created_at:'2026-12-10T00:00:00Z',updated_at:'2026-12-10T00:00:00Z',turns:[{created_at:'2026-12-10T00:00:00Z',question:'First fixture answer',historical:true,selection:position,evidence:{found:false,position:null}},{created_at:'2026-12-10T00:00:01Z',question:'Exact recovered fixture answer',historical:true,selection:position,evidence:{found:false,position:null}}]};
 class ApiError extends Error{constructor(message,status,code){super(message);this.status=status;this.code=code;}}
+const supplierId=randomUUID(),supplierId2=randomUUID();
 const calls=[], results=new Map();let lastBody, responseThread=thread;let responseMode='commit-lost', lastId, scope, recoveryDenied=false, heldSend=null, cancelResult='not_confirmed', cancelCalls=[];
 async function apiRequest(url,opts={}){
   const method=opts.method||'GET';calls.push({url,method});
+  if(url.startsWith('/stock-agent/shipment-suppliers'))return {suppliers:[{supplier_id:supplierId,supplier_name:'Fixture supplier'},{supplier_id:supplierId2,supplier_name:'Fixture supplier'}],truncated:false};
   if(url.startsWith('/stock-agent/shipment-positions'))return {positions:[position],truncated:false};
   if(url.startsWith('/stock-agent/historical-positions'))return {positions:[position],truncated:false};
   if(url.startsWith('/stock-agent/page-positions'))return {positions:[position],truncated:false};
@@ -188,5 +190,26 @@ async function test(name,fn){await fn();console.log('PASS '+name);count++;}
     const result=ShipmentResult({evidence:shipmentEvidence,hr:false});const txt=textOf(result);assert.ok(txt.includes('all suppliers'));assert.ok(txt.includes('not unique shipments'));assert.ok(txt.includes('Unreceived difference: 1.875 pcs'));assert.ok(txt.includes('Open quantity: 0 pcs'));assert.ok(txt.includes('Older lines omitted'));assert.equal(node(result,n=>n.type==='Link').props.to,`/shipments?shipmentId=${shipmentEvidence.rows[0].shipment_id}`);
   });
   await test('shipment permission revoked hides stale shipment turn and operation',()=>{shipmentPermission=false;const tree=render();assert.ok(!textOf(tree).includes('Shipment question'));assert.ok(!flatten(tree).some(n=>n.type===ShipmentResult));assert.ok(!textOf(tree).includes('Latest shipment lines (all suppliers, up to 20)'));});
+  const filteredEvidence={...shipmentEvidence,scope:'filtered_shipment_lines',limit:50,truncated:false,filter:{status:'overdue',as_of:'2026-12-31',supplier_id:supplierId,from_date:'2026-12-01',through_date:'2026-12-30'},summary:{matched_rows:1,open_rows:1,overdue_rows:1,undated_open_rows:0,unknown_unit_rows:0,by_unit:[{unit:'pcs',ordered:'10.125',received:'3.25',open_quantity:'6.875',overdue_quantity:'6.875'}]},counts:{pending:0,partial:1,received:0},rows:[{...shipmentEvidence.rows[0],supplier_id:supplierId,status:'partial',received:'3.25',open_quantity:'6.875',unreceived:'6.875',overdue:true}]};
+  await test('filtered shipment controls bind exact supplier, reference date and date bounds; consent invalidated on change',async()=>{
+    shipmentPermission=true;responseMode='success';responseThread={...thread,version:1,turns:[{...thread.turns[0],operation:'read_shipment_lines',question:'Filtered question',evidence:filteredEvidence}]};
+    H.clearStockAgentRecovery();remount();let tree=await open();node(tree,n=>n.type==='input'&&n.props.maxLength===100).props.onChange({target:{value:'Fixture supplier'}});tree=render();button(tree,'Search shipment positions by product, location or supplier').props.onClick();tree=await settle();
+    const choose=(val)=>{node(tree,n=>n.type==='select'&&flatten(n).some(x=>x.type==='option'&&x.props.value===val)).props.onChange({target:{value:val}});tree=render();};
+    choose(`${position.product_id}:${position.storage_location_id}`);choose('filtered');choose('overdue');
+    node(tree,n=>n.type==='textarea').props.onChange({target:{value:'Filtered question'}});tree=render();
+    button(tree,'Load suppliers for selected position').props.onClick();tree=await settle();assert.ok(calls.some(x=>x.url===`/stock-agent/shipment-suppliers?product_id=${position.product_id}&storage_location_id=${position.storage_location_id}`));
+    choose(supplierId);const confirm=()=>{node(tree,n=>n.type==='input'&&n.props.type==='checkbox').props.onChange({target:{checked:true}});tree=render();};
+    confirm();assert.ok(button(tree,'Ask assistant').props.disabled);
+    const setDate=(i,value)=>{flatten(tree).filter(x=>x.type==='input'&&x.props.type==='date')[i].props.onChange({target:{value}});tree=render();};
+    setDate(0,'2026-12-31');setDate(1,'2026-12-01');setDate(2,'2026-11-30');confirm();assert.ok(button(tree,'Ask assistant').props.disabled);
+    setDate(2,'2026-12-30');confirm();assert.ok(!button(tree,'Ask assistant').props.disabled);
+    choose(supplierId2);assert.ok(button(tree,'Ask assistant').props.disabled);choose(supplierId);confirm();assert.ok(!button(tree,'Ask assistant').props.disabled);assert.ok(textOf(tree).includes('up to 50 matching shipment lines'));
+    const before=sendCount();node(tree,n=>n.type==='form'&&flatten(n).some(x=>x.type==='textarea')).props.onSubmit({preventDefault(){}});tree=await settle();assert.equal(sendCount(),before+1);assert.deepEqual(lastBody.shipment_filter,filteredEvidence.filter);assert.ok(!('movement_range' in lastBody));assert.ok(flatten(tree).some(n=>n.type===ShipmentResult));
+  });
+  await test('filtered shipment rendering labels current state, units, overdue, exact supplier and dates',()=>{
+    const txt=textOf(ShipmentResult({evidence:filteredEvidence,hr:false}));assert.ok(txt.includes('Filtered shipment lines'));assert.ok(txt.includes('2026-12-31'));assert.ok(txt.includes('Exact supplier: Fixture supplier'));assert.ok(txt.includes('Totals by recorded unit'));assert.ok(txt.includes('Current recorded state, not a historical snapshot'));assert.ok(txt.includes('Open 6.875'));assert.ok(txt.includes('Overdue 6.875'));
+    const unknown={...filteredEvidence,summary:{...filteredEvidence.summary,unknown_unit_rows:1,by_unit:[]},rows:[{...filteredEvidence.rows[0],unit:null}]};assert.ok(textOf(ShipmentResult({evidence:unknown,hr:false})).includes('Unknown original unit'));
+  });
+  await test('revocation hides filtered prompt and result as well as supplier filters',()=>{shipmentPermission=false;const tree=render();assert.ok(!textOf(tree).includes('Filtered question'));assert.ok(!flatten(tree).some(n=>n.type===ShipmentResult));});
   console.log(`${count}/${count} actual component-handler checks PASS (hook and HTTP doubles)`);
 })().catch(err=>{console.error(err);process.exitCode=1;});
