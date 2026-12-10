@@ -36,7 +36,7 @@ const thread={id:threadId,version:2,created_at:'2026-12-10T00:00:00Z',updated_at
 class ApiError extends Error{constructor(message,status,code){super(message);this.status=status;this.code=code;}}
 const supplierId=randomUUID(),supplierId2=randomUUID();
 const calls=[], results=new Map();let lastBody, responseThread=thread;let responseMode='commit-lost', lastId, scope, recoveryDenied=false, heldSend=null, cancelResult='not_confirmed', cancelCalls=[];
-let guidedLookupFixture=null;
+let guidedLookupFixture=null, followHistoryFixture=null;
 async function apiRequest(url,opts={}){
   const method=opts.method||'GET';calls.push({url,method});
   if(guidedLookupFixture && url.startsWith(guidedLookupFixture.prefix))return guidedLookupFixture.result;
@@ -70,7 +70,7 @@ async function apiRequest(url,opts={}){
     return results.get(url.split('/').at(-1))||{status:'not_confirmed'};
   }
   if(url==='/stock-agent/conversations')return {conversations:[thread]};
-  if(url===`/stock-agent/conversations/${threadId}`)return thread;
+  if(url===`/stock-agent/conversations/${threadId}`)return followHistoryFixture??thread;
   throw Error('Unexpected request '+method+' '+url);
 }
 const {StockAgentSession,MovementResult,ShipmentResult,PurchaseOrderResult,ReplenishmentResult,WarehouseResult,TransferResult,CatalogResult}=compile('components/agent/TenantStockAgent.tsx',{
@@ -400,9 +400,9 @@ async function test(name,fn){await fn();console.log('PASS '+name);count++;}
   const followButton='Use previous exact target';
   const hasButton=(tree,label)=>flatten(tree).some(n=>n.type==='button'&&textOf(n)===label);
   function writeQuestion(tree,q){node(tree,n=>n.type==='textarea').props.onChange({target:{value:q}});return render();}
-  async function followStart(q,operation='read_stock_position'){
-    movementPermission=true;shipmentPermission=true;purchasePermission=true;transferPermission=true;catalogPermission=true;insightsPermission=true;responseMode='success';responseThread=thread;
-    H.clearStockAgentRecovery();remount();let tree=await open();tree=pick(tree,threadId);tree=await settle();tree=writeQuestion(tree,q);
+  async function followStart(q,operation='read_stock_position',previousThread=thread){
+    movementPermission=true;shipmentPermission=true;purchasePermission=true;transferPermission=true;catalogPermission=true;insightsPermission=true;responseMode='success';responseThread=previousThread;
+    H.clearStockAgentRecovery();remount();let tree=await open();followHistoryFixture=previousThread;try{tree=pick(tree,threadId);tree=await settle();}finally{followHistoryFixture=null;}tree=writeQuestion(tree,q);
     if(operation!=='read_stock_position')tree=pick(tree,operation);return tree;
   }
   await test('follow-up reuses only exact target with current conversation version and double review',async()=>{
@@ -441,6 +441,42 @@ async function test(name,fn){await fn();console.log('PASS '+name);count++;}
   });
   await test('manually entered follow-up filters are cleared if question changes without filter source',async()=>{
     let tree=await followStart('Stock transfers','read_stock_transfers');button(tree,followButton).props.onClick();tree=render();tree=pick(tree,'outgoing');tree=dateAt(tree,0,'2026-12-01');tree=dateAt(tree,1,'2026-12-10');tree=writeQuestion(tree,'And stock transfers?');assert.deepEqual(dates(tree),['','']);assert.ok(flatten(tree).some(n=>n.type==='select'&&n.props.value==='all'&&flatten(n).some(x=>x.type==='option'&&x.props.value==='incoming')));assert.ok(button(tree,'Ask assistant').props.disabled);
+  });
+  const scopePreview=tree=>textOf(node(tree,n=>n.props?.['aria-label']==='Current analysis scope'));
+  const reuseDraft=async(q,op)=>{let tree=await followStart(q,op);button(tree,followButton).props.onClick();return render();};
+  const reviewDraft=tree=>{button(tree,'Confirm clarified scope').props.onClick();return agree(render());};
+  await test('follow-up scope review reflects actual movement bounds and exact reused target',async()=>{
+    let tree=await reuseDraft('Stock movements','read_stock_movements');assert.ok(scopePreview(tree).includes('Latest 20 recorded movements'));assert.ok(scopePreview(tree).includes(position.product_id));assert.ok(scopePreview(tree).includes(position.storage_location_id));
+    tree=dateAt(tree,0,'2026-12-01');tree=dateAt(tree,1,'2026-12-11');assert.ok(scopePreview(tree).includes('From (inclusive): 2026-12-01'));assert.ok(scopePreview(tree).includes('Until (exclusive): 2026-12-11'));tree=reviewDraft(tree);await filterSend(tree);assert.deepEqual(lastBody.movement_range,{start_date:'2026-12-01',end_date_exclusive:'2026-12-11'});assert.equal(lastBody.reuse_last_position,true);
+  });
+  await test('revising a reviewed transfer filter invalidates review and consent and uses the new preview',async()=>{
+    let tree=await reuseDraft('Stock transfers','read_stock_transfers');tree=pick(tree,'incoming');tree=pick(tree,'executed');tree=reviewDraft(tree);const oldSubmit=node(tree,n=>n.type==='form'&&flatten(n).some(x=>x.type==='textarea')).props.onSubmit;assert.ok(!button(tree,'Ask assistant').props.disabled);
+    tree=pick(tree,'outgoing');assert.ok(scopePreview(tree).includes('Direction: Outgoing'));assert.ok(scopePreview(tree).includes('Status: Executed'));assert.ok(button(tree,'Ask assistant').props.disabled);const before=sendCount();oldSubmit({preventDefault(){}});await settle();assert.equal(sendCount(),before);tree=reviewDraft(render());await filterSend(tree);assert.deepEqual(lastBody.transfer_filter,{direction:'outgoing',status:'executed'});
+  });
+  await test('follow-up shipment can change exact supplier without replacing the target and must reconfirm',async()=>{
+    let tree=await reuseDraft('Shipments','read_shipment_lines');assert.ok(scopePreview(tree).includes('Latest 20 shipment lines, all suppliers'));tree=pick(tree,'filtered');assert.ok(scopePreview(tree).includes('Required — missing'));tree=dateAt(tree,0,'2026-12-10');tree=pick(tree,'partial');button(tree,'Load suppliers for selected position').props.onClick();tree=await settle();tree=pick(tree,supplierId);tree=reviewDraft(tree);assert.ok(scopePreview(tree).includes(supplierId));tree=pick(tree,supplierId2);assert.ok(scopePreview(tree).includes(supplierId2));assert.ok(button(tree,'Ask assistant').props.disabled);tree=reviewDraft(tree);await filterSend(tree);assert.equal(lastBody.reuse_last_position,true);assert.deepEqual(lastBody.shipment_filter,{status:'partial',as_of:'2026-12-10',supplier_id:supplierId2});
+  });
+  await test('reset current follow-up filters preserves target, clears supplier, dates and prior review',async()=>{
+    let tree=await reuseDraft('Shipments','read_shipment_lines');tree=pick(tree,'filtered');tree=dateAt(tree,0,'2026-12-10');button(tree,'Load suppliers for selected position').props.onClick();tree=await settle();tree=pick(tree,supplierId);tree=reviewDraft(tree);button(tree,'Reset current filters, keep target').props.onClick();tree=render();assert.ok(hasButton(tree,'Stop using previous target'));assert.ok(scopePreview(tree).includes(position.product_id));assert.ok(scopePreview(tree).includes('Latest 20 shipment lines, all suppliers'));assert.ok(!scopePreview(tree).includes(supplierId));assert.ok(button(tree,'Ask assistant').props.disabled);tree=reviewDraft(tree);await filterSend(tree);assert.equal(lastBody.reuse_last_position,true);assert.equal(lastBody.shipment_filter,undefined);
+  });
+  await test('follow-up shipment mode switch does not resurrect hidden supplier or dates',async()=>{
+    let tree=await reuseDraft('Shipments','read_shipment_lines');tree=pick(tree,'filtered');tree=dateAt(tree,0,'2026-12-10');button(tree,'Load suppliers for selected position').props.onClick();tree=await settle();tree=pick(tree,supplierId2);tree=pick(tree,'latest');tree=pick(tree,'filtered');assert.ok(scopePreview(tree).includes('All suppliers'));assert.ok(scopePreview(tree).includes('Required — missing'));assert.ok(!scopePreview(tree).includes(supplierId2));assert.ok(button(tree,'Confirm clarified scope').props.disabled);
+  });
+  await test('stale follow-up supplier-load and reset callbacks do not operate on a different question',async()=>{
+    let tree=await reuseDraft('Shipments','read_shipment_lines');tree=pick(tree,'filtered');const load=button(tree,'Load suppliers for selected position').props.onClick;const reset=button(tree,'Reset current filters, keep target').props.onClick;tree=writeQuestion(tree,'Stock transfers');tree=pick(tree,'read_stock_transfers');button(tree,followButton).props.onClick();tree=render();tree=pick(tree,'incoming');const before=calls.length;load();reset();tree=render();assert.equal(calls.length,before);assert.ok(scopePreview(tree).includes('Direction: Incoming'));assert.ok(hasButton(tree,'Stop using previous target'));
+  });
+  await test('resetting explicit suggested range cannot bypass required filter review',async()=>{
+    let tree=await reuseDraft('Stock movements from 2026-12-01 to 2026-12-10','read_stock_movements');button(tree,'Apply suggested filters').props.onClick();tree=render();assert.ok(scopePreview(tree).includes('Until (exclusive): 2026-12-11'));tree=reviewDraft(tree);button(tree,'Reset current filters, keep target').props.onClick();tree=render();assert.ok(scopePreview(tree).includes('Latest 20 recorded movements'));assert.ok(button(tree,'Confirm clarified scope').props.disabled);assert.ok(button(tree,'Ask assistant').props.disabled);button(tree,'Apply suggested filters').props.onClick();tree=reviewDraft(render());await filterSend(tree);assert.deepEqual(lastBody.movement_range,{start_date:'2026-12-01',end_date_exclusive:'2026-12-11'});
+  });
+  function exactHistory(operation,selection){return {...thread,turns:[thread.turns[0],{...thread.turns[1],operation,selection}]};}
+  await test('purchase-order follow-up review is organization-wide and uses fresh exact supplier and dates',async()=>{
+    const op='read_purchase_order_lines';let tree=await followStart('Purchase orders',op,exactHistory(op,{product_id:position.product_id,storage_location_id:null}));button(tree,followButton).props.onClick();tree=render();assert.ok(scopePreview(tree).includes('Organization-wide orders, not a warehouse'));assert.ok(!scopePreview(tree).includes(position.storage_location_id));tree=dateAt(tree,0,'2026-12-10');tree=pick(tree,'approved');button(tree,'Load purchase order suppliers').props.onClick();tree=await settle();tree=pick(tree,supplierId);tree=dateAt(tree,1,'2026-12-01');tree=dateAt(tree,2,'2026-12-10');assert.ok(scopePreview(tree).includes('Expected date through (inclusive): 2026-12-10'));tree=reviewDraft(tree);await filterSend(tree);assert.deepEqual(lastBody.purchase_order_filter,{status:'approved',as_of:'2026-12-10',supplier_id:supplierId,from_date:'2026-12-01',through_date:'2026-12-10'});assert.equal(lastBody.reuse_last_position,true);
+  });
+  await test('warehouse follow-up review keeps warehouse only and shows page and priority actually submitted',async()=>{
+    const op='read_warehouse_replenishment';let tree=await followStart('Warehouse shortages',op,exactHistory(op,{product_id:null,storage_location_id:position.storage_location_id}));button(tree,followButton).props.onClick();tree=render();assert.ok(scopePreview(tree).includes(position.storage_location_id));assert.ok(!scopePreview(tree).includes(position.product_id));node(tree,n=>n.type==='input'&&n.props.type==='number').props.onChange({target:{value:'2'}});tree=render();tree=pick(tree,'remaining_gap');assert.ok(scopePreview(tree).includes('Page: 2'));assert.ok(scopePreview(tree).includes('Priority: Gap remains'));button(tree,'Confirm clarified scope').props.onClick();tree=render();const checks=flatten(tree).filter(n=>n.type==='input'&&n.props.type==='checkbox');checks.at(-1).props.onChange({target:{checked:true}});tree=render();await filterSend(tree);assert.deepEqual(lastBody.warehouse_filter,{page:2,search:'',include_planning:false,priority:'remaining_gap'});
+  });
+  await test('current stock, catalog and replenishment show distinct scopes without hidden historical filters',async()=>{
+    for(const [q,op,expected] of [['Current stock','read_stock_position','Current exact stock position'],['Supplier catalog','read_product_procurement_context','all supplier relationships for that product'],['Replenishment need','read_replenishment_need','separate organization-wide approved commitments']]){let tree=await reuseDraft(q,op);assert.ok(scopePreview(tree).includes(expected));assert.ok(scopePreview(tree).includes(position.product_id));tree=reviewDraft(tree);await filterSend(tree);assert.equal(lastBody.reuse_last_position,true);assert.ok(!lastBody.shipment_filter&&!lastBody.purchase_order_filter&&!lastBody.warehouse_filter&&!lastBody.movement_range&&!lastBody.transfer_filter);}
   });
   console.log(`${count}/${count} actual component-handler checks PASS (hook and HTTP doubles)`);
 })().catch(err=>{console.error(err);process.exitCode=1;});
