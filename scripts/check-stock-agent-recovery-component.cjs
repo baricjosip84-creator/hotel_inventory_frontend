@@ -28,7 +28,7 @@ const react={
 const jsx=(type,props,key)=>({type,props,key});
 const jsxRuntime={jsx,jsxs:jsx,Fragment:Symbol('Fragment')};
 const user='fixture-user', tenant='fixture-tenant', sid='fixture-session', identity=`${tenant}:${user}:${sid}`;
-let permission=true, movementPermission=false, activeIdentity={userId:user,tenantId:tenant}, activeSid=sid, unavailable=0;
+let permission=true, movementPermission=false, shipmentPermission=false, activeIdentity={userId:user,tenantId:tenant}, activeSid=sid, unavailable=0;
 const position={product_id:randomUUID(),storage_location_id:randomUUID(),product_name:'Fixture towels',storage_location_name:'Fixture store'};
 const threadId=randomUUID();
 const thread={id:threadId,version:2,created_at:'2026-12-10T00:00:00Z',updated_at:'2026-12-10T00:00:00Z',turns:[{created_at:'2026-12-10T00:00:00Z',question:'First fixture answer',historical:true,selection:position,evidence:{found:false,position:null}},{created_at:'2026-12-10T00:00:01Z',question:'Exact recovered fixture answer',historical:true,selection:position,evidence:{found:false,position:null}}]};
@@ -36,6 +36,7 @@ class ApiError extends Error{constructor(message,status,code){super(message);thi
 const calls=[], results=new Map();let lastBody, responseThread=thread;let responseMode='commit-lost', lastId, scope, recoveryDenied=false, heldSend=null, cancelResult='not_confirmed', cancelCalls=[];
 async function apiRequest(url,opts={}){
   const method=opts.method||'GET';calls.push({url,method});
+  if(url.startsWith('/stock-agent/shipment-positions'))return {positions:[position],truncated:false};
   if(url.startsWith('/stock-agent/historical-positions'))return {positions:[position],truncated:false};
   if(url.startsWith('/stock-agent/page-positions'))return {positions:[position],truncated:false};
   if(url==='/stock-agent/conversations'&&method==='POST'){
@@ -60,13 +61,13 @@ async function apiRequest(url,opts={}){
   if(url===`/stock-agent/conversations/${threadId}`)return thread;
   throw Error('Unexpected request '+method+' '+url);
 }
-const {StockAgentSession,MovementResult}=compile('components/agent/TenantStockAgent.tsx',{
+const {StockAgentSession,MovementResult,ShipmentResult}=compile('components/agent/TenantStockAgent.tsx',{
   react,'react/jsx-runtime':jsxRuntime,'react-router':{Link:'Link',useLocation:()=>({pathname:'/stock',search:''})},
   '../../lib/api':{apiRequest,ApiError},'../../lib/auth':{getAccessToken:()=> 'fixture-token',getCurrentTenantSessionId:()=>activeSid,getTenantObservabilityIdentity:()=>activeIdentity},
-  '../../lib/permissions':{hasPermission:p=>p==='stock_movements.read'?movementPermission:permission,TENANT_PERMISSIONS:{STOCK_READ:'stock.read',STOCK_MOVEMENTS_READ:'stock_movements.read'},TENANT_PERMISSION_SNAPSHOT_EVENT:'fixture'},
+  '../../lib/permissions':{hasPermission:p=>p==='stock_movements.read'?movementPermission:p==='shipments.read'||p==='shipment_items.read'?shipmentPermission:permission,TENANT_PERMISSIONS:{STOCK_READ:'stock.read',STOCK_MOVEMENTS_READ:'stock_movements.read',SHIPMENTS_READ:'shipments.read',SHIPMENT_ITEMS_READ:'shipment_items.read'},TENANT_PERMISSION_SNAPSHOT_EVENT:'fixture'},
   '../../i18n/I18nContext':{useAppTranslation:()=>({locale:'en-US'})},'./TenantStockAgent.css':{},'../../lib/stockAgentRecovery':H,'./stockAgentPageContext':C
-},'\nexport { StockAgentSession, MovementResult };');
-function render(){cursor=0;effects=[];const tree=StockAgentSession({identity,movementAllowed:movementPermission,pathname:'/stock',pageContext:`product_id=${position.product_id}`,onUnavailable:()=>{unavailable++;}});effects.forEach(f=>f());return tree;}
+},'\nexport { StockAgentSession, MovementResult, ShipmentResult };');
+function render(){cursor=0;effects=[];const tree=StockAgentSession({identity,movementAllowed:movementPermission,shipmentAllowed:shipmentPermission,pathname:'/stock',pageContext:`product_id=${position.product_id}`,onUnavailable:()=>{unavailable++;}});effects.forEach(f=>f());return tree;}
 function flatten(tree){if(!tree||typeof tree!=='object')return [];if(Array.isArray(tree))return tree.flatMap(flatten);return [tree,...flatten(tree.props?.children)];}
 function textOf(x){if(typeof x==='string'||typeof x==='number')return String(x);if(Array.isArray(x))return x.map(textOf).join('');return x&&typeof x==='object'?textOf(x.props?.children):'';}
 function button(tree,label){const found=flatten(tree).find(n=>n.type==='button'&&textOf(n)===label);assert.ok(found,'Missing button '+label);return found;}
@@ -174,5 +175,18 @@ async function test(name,fn){await fn();console.log('PASS '+name);count++;}
     assert.equal(node(result,n=>n.type==='Link').props.to,`/stock-movements?product_id=${position.product_id}&storage_location_id=${position.storage_location_id}`);
     assert.equal(C.validMovementRange('2024-02-29','2024-03-01'),true);assert.equal(C.validMovementRange('2026-02-29','2026-03-01'),false);assert.equal(C.validMovementRange('2025-01-01','2026-01-03'),false);
   });
+  const shipmentEvidence={scope:'latest_shipment_lines',limit:20,truncated:true,counts:{pending:0,partial:0,received:1},rows:[{id:randomUUID(),shipment_id:randomUUID(),status:'received',delivery_date:'2026-12-30',supplier_name:'Fixture supplier',unit:'pcs',ordered:'10.125',received:'8.25',unreceived:'1.875',open_quantity:'0'}]};
+  await test('shipment search and explicit consent bind operation; no movement date leaked into shipment POST',async()=>{
+    shipmentPermission=true;responseMode='success';responseThread={...thread,version:1,turns:[{...thread.turns[0],operation:'read_shipment_lines',question:'Shipment question',evidence:shipmentEvidence}]};
+    H.clearStockAgentRecovery();remount();let tree=await open();node(tree,n=>n.type==='input'&&n.props.maxLength===100).props.onChange({target:{value:'Fixture supplier'}});tree=render();
+    button(tree,'Search shipment positions by product, location or supplier').props.onClick();tree=await settle();assert.ok(calls.some(x=>x.url==='/stock-agent/shipment-positions?q=Fixture%20supplier'));
+    node(tree,n=>n.type==='select'&&flatten(n).some(x=>x.type==='option'&&x.props.value===`${position.product_id}:${position.storage_location_id}`)).props.onChange({target:{value:`${position.product_id}:${position.storage_location_id}`}});tree=render();
+    node(tree,n=>n.type==='textarea').props.onChange({target:{value:'Shipment question'}});tree=render();assert.ok(button(tree,'Ask assistant').props.disabled);assert.ok(textOf(tree).includes('All suppliers for the selected position'));
+    node(tree,n=>n.type==='input'&&n.props.type==='checkbox').props.onChange({target:{checked:true}});tree=render();const before=sendCount();node(tree,n=>n.type==='form'&&flatten(n).some(x=>x.type==='textarea')).props.onSubmit({preventDefault(){}});tree=await settle();assert.equal(sendCount(),before+1);assert.equal(lastBody.operation,'read_shipment_lines');assert.equal(lastBody.selection.product_id,position.product_id);assert.ok(!('movement_range' in lastBody));assert.ok(flatten(tree).some(n=>n.type===ShipmentResult));
+  });
+  await test('shipment renderer distinguishes received difference and open quantity, links actual shipment and labels line cap',()=>{
+    const result=ShipmentResult({evidence:shipmentEvidence,hr:false});const txt=textOf(result);assert.ok(txt.includes('all suppliers'));assert.ok(txt.includes('not unique shipments'));assert.ok(txt.includes('Unreceived difference: 1.875 pcs'));assert.ok(txt.includes('Open quantity: 0 pcs'));assert.ok(txt.includes('Older lines omitted'));assert.equal(node(result,n=>n.type==='Link').props.to,`/shipments?shipmentId=${shipmentEvidence.rows[0].shipment_id}`);
+  });
+  await test('shipment permission revoked hides stale shipment turn and operation',()=>{shipmentPermission=false;const tree=render();assert.ok(!textOf(tree).includes('Shipment question'));assert.ok(!flatten(tree).some(n=>n.type===ShipmentResult));assert.ok(!textOf(tree).includes('Latest shipment lines (all suppliers, up to 20)'));});
   console.log(`${count}/${count} actual component-handler checks PASS (hook and HTTP doubles)`);
 })().catch(err=>{console.error(err);process.exitCode=1;});
