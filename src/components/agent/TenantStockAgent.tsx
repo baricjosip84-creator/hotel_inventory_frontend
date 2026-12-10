@@ -9,15 +9,16 @@ import './TenantStockAgent.css';
 import { recoveryScope, readRecoveryPointers, rememberPending, markRecoverySaved, forgetRecovery, forgetSavedRecovery, clearStockAgentRecovery } from '../../lib/stockAgentRecovery';
 import { stockAgentPageContext, uniquePagePosition, stockAgentProductLink, questionPositionIsStale, stockAgentContextKey, privateAgentMutationKey, stockEvidenceMetrics, stockAgentMovementLink, validMovementRange } from './stockAgentPageContext';
 
-type Selection = { product_id: string; storage_location_id: string };
+type Selection = { product_id: string; storage_location_id: string | null };
 type Position = Selection & { product_name: string; storage_location_name: string };
 type Evidence = { found: boolean; position: (Position & { quantity_on_hand: string; unit: string; reserved_quantity?: string; projected_free_quantity?: string; usable_lot_quantity?: string; usable_free_quantity?: string; effective_min_quantity?: string }) | null };
 type MovementEvidence = { target_labels?: {product_name:string;storage_location_name:string}; scope: 'latest_movements' | 'movement_range'; range?: {start_date:string;end_date_exclusive:string}; matched_rows?:number; limit: number; truncated: boolean; rows: {id:string;created_at:string;change:string;movement_kind:string;unit:string;unit_source:string}[]; summary:{inbound_rows:number;outbound_rows:number;no_change_rows:number;by_unit:{unit:string;unit_source:string;inbound:string;outbound:string;net:string}[]} };
 type ShipmentFilter = {status:string;as_of:string;supplier_id?:string;from_date?:string;through_date?:string};
 type SupplierOption = {supplier_id:string;supplier_name:string};
 type ShipmentEvidence = {scope:'latest_shipment_lines'|'filtered_shipment_lines';filter?:ShipmentFilter;summary?:{matched_rows:number;open_rows:number;overdue_rows:number;undated_open_rows:number;unknown_unit_rows:number;by_unit:{unit:string;ordered:string;received:string;open_quantity:string;overdue_quantity:string}[]};limit:number;truncated:boolean;target_labels?:{product_name:string;storage_location_name:string};counts:{pending:number;partial:number;received:number};rows:{id:string;shipment_id:string;status:'pending'|'partial'|'received';delivery_date:string|null;supplier_name:string;supplier_id?:string;unit:string|null;overdue?:boolean;ordered:string;received:string;unreceived:string;open_quantity:string}[]};
-type Operation = 'read_stock_position' | 'read_stock_movements' | 'read_shipment_lines';
-type Turn = { operation?: Operation; created_at: string; historical: true; unavailable?: boolean; question?: string; selection?: Selection; evidence?: Evidence | MovementEvidence | ShipmentEvidence };
+type PurchaseOrderEvidence={scope:'purchase_order_lines';filter:ShipmentFilter;limit:number;product_name?:string;summary:{matched_rows:number;unknown_balance_rows:number;overdue_unknown_rows:number;by_unit:{unit:string;ordered:string;known_received:string;known_remaining:string;known_open_commitment:string;unknown_balance_rows:number}[]};rows:{id:string;purchase_order_id:string;po_number:string;status:string;expected_date:string|null;supplier_id:string;supplier_name:string;unit:string|null;ordered:string;received:string|null;remaining:string|null;open_commitment:string|null;overdue:boolean|null;links:{id:string;shipment_id:string;storage_location_id:string|null;storage_location_name:string|null;unit:string|null;received:string}[]}[]};
+type Operation = 'read_stock_position' | 'read_stock_movements' | 'read_shipment_lines' | 'read_purchase_order_lines';
+type Turn = { operation?: Operation; created_at: string; historical: true; unavailable?: boolean; question?: string; selection?: Selection; evidence?: Evidence | MovementEvidence | ShipmentEvidence | PurchaseOrderEvidence };
 type Summary = { id: string; version: number; created_at: string; updated_at: string };
 type Thread = Summary & { turns: Turn[] };
 type RequestStatus = 'in_progress' | 'cancelling' | 'committing' | 'cancelled' | 'failed' | 'not_confirmed';
@@ -30,6 +31,7 @@ function actorKey(): string {
 }
 function shipmentDateValid(v:string){return /^\d{4}-\d{2}-\d{2}$/.test(v)&&v.slice(0,4)!=='0000'&&Number.isFinite(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;}
 function shipmentPermission(){return hasPermission(TENANT_PERMISSIONS.SHIPMENTS_READ)&&hasPermission(TENANT_PERMISSIONS.SHIPMENT_ITEMS_READ);}
+function purchaseOrderPermission(){return shipmentPermission()&&hasPermission(TENANT_PERMISSIONS.PURCHASE_ORDERS_READ);}
 function selectionKey(p: Selection) { return `${p.product_id}:${p.storage_location_id}`; }
 function selectedIds(p: Selection): Selection { return { product_id: p.product_id, storage_location_id: p.storage_location_id }; }
 
@@ -54,10 +56,10 @@ export function TenantStockAgent() {
   const identity = actorKey();
   if (!identity) return null;
   const movementAllowed = hasPermission(TENANT_PERMISSIONS.STOCK_MOVEMENTS_READ);
-  return <StockAgentAvailability key={`${identity}:${movementAllowed}:${shipmentPermission()}`} shipmentAllowed={shipmentPermission()} movementAllowed={movementAllowed} identity={identity} pathname={pathname} pageContext={stockAgentPageContext(pathname, search)} />;
+  return <StockAgentAvailability key={`${identity}:${movementAllowed}:${shipmentPermission()}:${purchaseOrderPermission()}`} purchaseAllowed={purchaseOrderPermission()} shipmentAllowed={shipmentPermission()} movementAllowed={movementAllowed} identity={identity} pathname={pathname} pageContext={stockAgentPageContext(pathname, search)} />;
 }
 
-function StockAgentAvailability({ identity, pathname, pageContext, movementAllowed, shipmentAllowed }: { identity: string; pathname: string; pageContext: string; movementAllowed: boolean; shipmentAllowed: boolean }) {
+function StockAgentAvailability({ identity, pathname, pageContext, movementAllowed, shipmentAllowed, purchaseAllowed }: { identity: string; pathname: string; pageContext: string; movementAllowed: boolean; shipmentAllowed: boolean; purchaseAllowed?: boolean }) {
   const [enabled, setEnabled] = useState(false);
   useEffect(() => {
     let cancelled = false;
@@ -88,10 +90,10 @@ function StockAgentAvailability({ identity, pathname, pageContext, movementAllow
     };
   }, [identity, pathname]);
   // Unmounting the session discards private data and ignores outstanding results.
-  return enabled ? <StockAgentSession shipmentAllowed={shipmentAllowed} movementAllowed={movementAllowed} identity={identity} pathname={pathname} pageContext={pageContext} onUnavailable={() => setEnabled(false)} /> : null;
+  return enabled ? <StockAgentSession purchaseAllowed={purchaseAllowed} shipmentAllowed={shipmentAllowed} movementAllowed={movementAllowed} identity={identity} pathname={pathname} pageContext={pageContext} onUnavailable={() => setEnabled(false)} /> : null;
 }
 
-function StockAgentSession({ identity, pathname, pageContext, onUnavailable, movementAllowed, shipmentAllowed }: { identity: string; pathname: string; pageContext: string; onUnavailable: () => void; movementAllowed: boolean; shipmentAllowed: boolean }) {
+function StockAgentSession({ identity, pathname, pageContext, onUnavailable, movementAllowed, shipmentAllowed, purchaseAllowed }: { identity: string; pathname: string; pageContext: string; onUnavailable: () => void; movementAllowed: boolean; shipmentAllowed: boolean; purchaseAllowed?: boolean }) {
   const { locale } = useAppTranslation();
   const hr = locale === 'hr-HR';
   const tr = (en: string, cro: string) => hr ? cro : en;
@@ -144,7 +146,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
   const launcher = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const focusLauncher = useRef(false);
-  const valid = () => active.current && actorKey() === identity && hasPermission(TENANT_PERMISSIONS.STOCK_MOVEMENTS_READ) === movementAllowed && shipmentPermission() === shipmentAllowed;
+  const valid = () => active.current && actorKey() === identity && hasPermission(TENANT_PERMISSIONS.STOCK_MOVEMENTS_READ) === movementAllowed && shipmentPermission() === shipmentAllowed && purchaseOrderPermission() === !!purchaseAllowed;
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   useEffect(() => {
     if (opened) heading.current?.focus();
@@ -152,12 +154,15 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
   }, [opened]);
   const formatDate = (value: string) => new Date(value).toLocaleString(locale);
   const last = thread?.turns.at(-1);
-  const canReuse = !!last?.selection && !last.unavailable && (last.operation !== 'read_stock_movements' || movementAllowed) && (last.operation !== 'read_shipment_lines' || shipmentAllowed);
+  const purchase=operation==='read_purchase_order_lines';
+  const canReuse = !!last?.selection && (purchase ? last.selection.storage_location_id===null : last.selection.storage_location_id!==null) && (last.operation!=='read_purchase_order_lines'||purchaseAllowed) && !last.unavailable && (last.operation !== 'read_stock_movements' || movementAllowed) && (last.operation !== 'read_shipment_lines' || shipmentAllowed);
   const shipmentTarget=reuse&&canReuse?last?.selection:selection;
-  const shipmentKey=shipmentTarget?selectionKey(shipmentTarget):'';
+  const shipmentKey=shipmentTarget?(purchase?'po:':'')+selectionKey(shipmentTarget):'';
+  const wrongTarget=!!shipmentTarget&&(purchase?shipmentTarget.storage_location_id!==null:shipmentTarget.storage_location_id===null);
   const filteredShipment=operation==='read_shipment_lines'&&shipmentMode==='filtered';
-  const shipmentFilterInvalid=filteredShipment&&(!shipmentDateValid(shipmentAsOf)||!!shipmentFrom&&!shipmentDateValid(shipmentFrom)||!!shipmentThrough&&!shipmentDateValid(shipmentThrough)||!!shipmentFrom&&!!shipmentThrough&&shipmentFrom>shipmentThrough||!!shipmentSupplier&&(supplierOptions?.key!==shipmentKey||!supplierOptions.suppliers.some(s=>s.supplier_id===shipmentSupplier)));
+  const shipmentFilterInvalid=(filteredShipment||purchase)&&(!shipmentDateValid(shipmentAsOf)||!!shipmentFrom&&!shipmentDateValid(shipmentFrom)||!!shipmentThrough&&!shipmentDateValid(shipmentThrough)||!!shipmentFrom&&!!shipmentThrough&&shipmentFrom>shipmentThrough||!!shipmentSupplier&&(supplierOptions?.key!==shipmentKey||!supplierOptions.suppliers.some(s=>s.supplier_id===shipmentSupplier)));
   useEffect(()=>{setShipmentSupplier('');setSupplierOptions(null);setConfirmed(false);},[shipmentKey]);
+  useEffect(()=>{setShipmentStatus(purchase?'open':'all');setConfirmed(false);},[purchase]);
 
   function showError(reason: unknown, mutation: boolean) {
     if (!valid()) return;
@@ -178,6 +183,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
         setError(tr('The request may have been interrupted or the conversation changed. Reload history before sending again.', 'Zahtjev je možda prekinut ili se razgovor promijenio. Ponovno učitaj povijest prije slanja.'));
         return;
       }
+      if(reason.code==='AGENT_PO_FILTER_TOO_WIDE'){setError(tr('Too many purchase order or linked receipt lines. Narrow the filter; no partial totals returned.','Previše stavki narudžbenica ili povezanih primitaka. Suzi filtar; nepotpuni zbrojevi nisu vraćeni.'));return;}
       if(reason.code==='AGENT_SHIPMENT_FILTER_TOO_WIDE'){setError(tr('More than 50 matching shipment lines. Narrow the supplier, status or date filter; no partial totals returned.','Više od 50 odgovarajućih stavki. Suzi dobavljača, status ili datum; nepotpuni zbrojevi nisu vraćeni.'));return;}
       if (reason.code === 'AGENT_MOVEMENT_RANGE_TOO_WIDE') { setError(tr('Too many movements for this range. Choose a shorter period; no partial totals were returned.', 'Previše kretanja za ovo razdoblje. Odaberi kraće razdoblje; nepotpuni zbrojevi nisu vraćeni.')); return; }
       if (reason.code === 'AGENT_TOOL_LIMIT' || reason.code === 'AGENT_INVALID_TOOL_ARGUMENTS') {
@@ -354,7 +360,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
     void perform(async () => {
       const result = await apiRequest<{ positions: Position[]; truncated: boolean }>(`${BASE}/positions?q=${encodeURIComponent(query.trim())}`);
       if (!valid()) return;
-      setPositions(result.positions); setPositionContext(null); setQuestionSource(null); setSelection(null); setReuse(false); setConfirmed(false);
+      setPositions(result.positions); setPositionContext(null); setQuestionSource(null); setSelection(null); setReuse(false); setConfirmed(false); if(purchase)setOperation('read_stock_position');
       if (!result.positions.length) setNotice(tr('No matching stock positions.', 'Nema odgovarajućih pozicija zalihe.'));
       else if (result.truncated) setNotice(tr('Showing the first 50 positions. Narrow the search.', 'Prikazano je prvih 50 pozicija. Suzi pretragu.'));
     });
@@ -369,12 +375,21 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
     });
   }
   function loadShipmentSuppliers(){
-    if(!shipmentAllowed||!shipmentTarget)return;
+    if(!shipmentTarget||wrongTarget||(purchase?!purchaseAllowed:!shipmentAllowed))return;
     const key=shipmentKey;const target=selectedIds(shipmentTarget);
     setConfirmed(false);setShipmentSupplier('');setSupplierOptions(null);
     void perform(async()=>{
-      const result=await apiRequest<{suppliers:SupplierOption[];truncated:boolean}>(`${BASE}/shipment-suppliers?product_id=${encodeURIComponent(target.product_id)}&storage_location_id=${encodeURIComponent(target.storage_location_id)}`);
+      const result=await apiRequest<{suppliers:SupplierOption[];truncated:boolean}>(purchase?`${BASE}/purchase-order-suppliers?product_id=${encodeURIComponent(target.product_id)}`:`${BASE}/shipment-suppliers?product_id=${encodeURIComponent(target.product_id)}&storage_location_id=${encodeURIComponent(target.storage_location_id!)}`);
       if(valid())setSupplierOptions({key,...result});
+    });
+  }
+  function searchPurchaseOrders(){
+    if(!purchaseAllowed||query.trim().length<2)return;
+    void perform(async()=>{
+      const result=await apiRequest<{positions:Position[];truncated:boolean}>(`${BASE}/purchase-order-products?q=${encodeURIComponent(query.trim())}`);
+      if(!valid())return;
+      setPositions(result.positions);setPositionContext(null);setQuestionSource(null);setSelection(null);setReuse(false);setConfirmed(false);setOperation('read_purchase_order_lines');setShipmentStatus('open');
+      setNotice(result.truncated?tr('First 50 products. Narrow the search.','Prvih 50 proizvoda. Suzi pretragu.'):tr('Select a product. Purchase orders cover the organization, not one warehouse.','Odaberi proizvod. Narudžbenice obuhvaćaju organizaciju, ne samo jedno skladište.'));
     });
   }
   function searchShipments() {
@@ -382,7 +397,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
     void perform(async()=>{
       const result=await apiRequest<{positions:Position[];truncated:boolean}>(`${BASE}/shipment-positions?q=${encodeURIComponent(query.trim())}`);
       if(!valid())return;
-      setPositions(result.positions);setPositionContext(null);setQuestionSource(null);setSelection(null);setReuse(false);setConfirmed(false);setOperation('read_shipment_lines');
+      setPositions(result.positions);setPositionContext(null);setQuestionSource(null);setSelection(null);setReuse(false);setConfirmed(false);setOperation('read_shipment_lines');if(purchase)setShipmentStatus('all');
       setNotice(result.truncated?tr('First 50 shipment positions. Narrow the search.','Prvih 50 pozicija pošiljki. Suzi pretragu.'):tr('Select a product and assigned location. Results cover all suppliers.','Odaberi proizvod i dodijeljenu lokaciju. Rezultati obuhvaćaju sve dobavljače.'));
     });
   }
@@ -424,11 +439,12 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
   }
   function send(event: FormEvent) {
     event.preventDefault();
-    if (rangeInvalid || shipmentFilterInvalid || (operation === 'read_stock_movements' && !movementAllowed) || (operation === 'read_shipment_lines' && !shipmentAllowed) || pageSelectionStale || questionSelectionStale || !confirmed || !question.trim() || (!selection && !(reuse && canReuse)) || uncertain) return;
+    if (wrongTarget || (purchase&&!purchaseAllowed) || rangeInvalid || shipmentFilterInvalid || (operation === 'read_stock_movements' && !movementAllowed) || (operation === 'read_shipment_lines' && !shipmentAllowed) || pageSelectionStale || questionSelectionStale || !confirmed || !question.trim() || (!selection && !(reuse && canReuse)) || uncertain) return;
     const body = {
       ...(thread ? { conversation_id: thread.id, expected_version: thread.version } : {}),
       ...(reuse && canReuse ? { reuse_last_position: true } : { selection: selectedIds(selection!) }),
       ...(operation !== 'read_stock_position' ? { operation } : {}),
+      ...(purchase?{purchase_order_filter:{status:shipmentStatus,as_of:shipmentAsOf,...(shipmentSupplier?{supplier_id:shipmentSupplier}:{}),...(shipmentFrom?{from_date:shipmentFrom}:{}),...(shipmentThrough?{through_date:shipmentThrough}:{})}}:{}),
       ...(filteredShipment?{shipment_filter:{status:shipmentStatus,as_of:shipmentAsOf,...(shipmentSupplier?{supplier_id:shipmentSupplier}:{}),...(shipmentFrom?{from_date:shipmentFrom}:{}),...(shipmentThrough?{through_date:shipmentThrough}:{})}}:{}),
       ...(hasRange?{movement_range:{start_date:rangeStart,end_date_exclusive:rangeEnd}}:{}),
       prompt: question.trim(), expected_session_id: getCurrentTenantSessionId(), external_processing_confirmed: true, history_confirmed: true
@@ -510,9 +526,9 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
         {thread && <div className="sm-agent-history" aria-label={tr('Conversation history', 'Povijest razgovora')}>
           {thread.turns.map((turn, index) => <article key={`${index}:${turn.created_at}`} className="sm-agent-turn">
             <small>{formatDate(turn.created_at)} · {tr('Recorded result', 'Evidentirani rezultat')}{index === recoveredTurnIndex && <> · {tr('Recovered answer', 'Oporavljeni odgovor')}</>}</small>
-            {(turn.unavailable || (turn.operation === 'read_stock_movements' && !movementAllowed) || (turn.operation === 'read_shipment_lines' && !shipmentAllowed)) ? <p>{tr('This stock record is no longer visible.', 'Ova pozicija zalihe više nije vidljiva.')}</p> : <>
+            {(turn.unavailable || (turn.operation === 'read_stock_movements' && !movementAllowed) || (turn.operation === 'read_shipment_lines' && !shipmentAllowed) || (turn.operation==='read_purchase_order_lines'&&!purchaseAllowed)) ? <p>{tr('This stock record is no longer visible.', 'Ova pozicija zalihe više nije vidljiva.')}</p> : <>
               <p className="sm-agent-question">{turn.question}</p>
-              {turn.operation === 'read_shipment_lines' && turn.evidence && 'scope' in turn.evidence && (turn.evidence.scope==='latest_shipment_lines'||turn.evidence.scope==='filtered_shipment_lines') ? <ShipmentResult evidence={turn.evidence} hr={hr}/> : turn.operation === 'read_stock_movements' && turn.evidence && 'scope' in turn.evidence && (turn.evidence.scope==='latest_movements'||turn.evidence.scope==='movement_range') ? <MovementResult evidence={turn.evidence} selection={turn.selection} hr={hr} locale={locale} /> : turn.evidence && 'found' in turn.evidence && turn.evidence.found && turn.evidence.position ? <p>
+              {turn.operation==='read_purchase_order_lines'&&turn.evidence&&'scope' in turn.evidence&&turn.evidence.scope==='purchase_order_lines'?<PurchaseOrderResult evidence={turn.evidence} hr={hr}/>:turn.operation === 'read_shipment_lines' && turn.evidence && 'scope' in turn.evidence && (turn.evidence.scope==='latest_shipment_lines'||turn.evidence.scope==='filtered_shipment_lines') ? <ShipmentResult evidence={turn.evidence} hr={hr}/> : turn.operation === 'read_stock_movements' && turn.evidence && 'scope' in turn.evidence && (turn.evidence.scope==='latest_movements'||turn.evidence.scope==='movement_range') ? <MovementResult evidence={turn.evidence} selection={turn.selection} hr={hr} locale={locale} /> : turn.evidence && 'found' in turn.evidence && turn.evidence.found && turn.evidence.position ? <p>
                 <strong>{turn.evidence.position.product_name}</strong> · {turn.evidence.position.storage_location_name}<br />
                 {stockEvidenceMetrics(turn.evidence.position).map(metric => <span key={metric.key}>{tr(metric.en, metric.hr)}: <strong>{metric.value} {(turn.evidence as Evidence).position!.unit}</strong><br /></span>)}
                 {stockAgentProductLink(turn.evidence.position.product_id) && <Link to={stockAgentProductLink(turn.evidence.position.product_id)!}>{tr('Open product stock', 'Otvori zalihu proizvoda')}</Link>}
@@ -520,30 +536,43 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
             </>}
           </article>)}
         </div>}
-        {pageContext && <button type="button" disabled={busy} onClick={usePagePosition}>{tr('Use stock from this page', 'Koristi zalihu s ove stranice')}</button>}
+        {pageContext && <button type="button" disabled={busy||purchase} onClick={usePagePosition}>{tr('Use stock from this page', 'Koristi zalihu s ove stranice')}</button>}
         <form onSubmit={search}>
           <label>{tr('Find product or storage location', 'Pronađi proizvod ili skladišnu lokaciju')}
             <input value={query} maxLength={100} onChange={event => setQuery(event.target.value)} disabled={busy} />
           </label>
           <button type="submit" disabled={busy || query.trim().length < 2}>{tr('Search positions', 'Pretraži pozicije')}</button>
+          {purchaseAllowed&&<button type="button" disabled={busy||uncertain||query.trim().length<2} onClick={searchPurchaseOrders}>{tr('Search purchase order products by product, supplier or order number','Pretraži proizvode narudžbenica po proizvodu, dobavljaču ili broju narudžbenice')}</button>}
           {shipmentAllowed && <button type="button" disabled={busy || uncertain || query.trim().length<2} onClick={searchShipments}>{tr('Search shipment positions by product, location or supplier','Pretraži pozicije pošiljki po proizvodu, lokaciji ili dobavljaču')}</button>}
           {movementAllowed && <button type="button" disabled={busy || uncertain || query.trim().length<2} onClick={searchHistorical}>{tr('Search historical positions','Pretraži povijesne pozicije')}</button>}
         </form>
-        {!pageSelectionStale && !questionSelectionStale && positions.length > 0 && <label>{tr('Confirm exact stock position', 'Potvrdi točnu poziciju zalihe')}
+        {!pageSelectionStale && !questionSelectionStale && positions.length > 0 && <label>{purchase?tr('Confirm exact product','Potvrdi točan proizvod'):tr('Confirm exact stock position', 'Potvrdi točnu poziciju zalihe')}
           <select disabled={busy} value={selection ? selectionKey(selection) : ''} onChange={event => { setSelection(positions.find(p => selectionKey(p) === event.target.value) || null); setReuse(false); setConfirmed(false); }}>
-            <option value="">{tr('Select product and location', 'Odaberi proizvod i lokaciju')}</option>
-            {positions.map(p => <option key={selectionKey(p)} value={selectionKey(p)}>{p.product_name} — {p.storage_location_name}</option>)}
+            <option value="">{purchase?tr('Select product','Odaberi proizvod'):tr('Select product and location', 'Odaberi proizvod i lokaciju')}</option>
+            {positions.map(p => <option key={selectionKey(p)} value={selectionKey(p)}>{p.product_name}{p.storage_location_id?` — ${p.storage_location_name}`:''}</option>)}
           </select>
         </label>}
-        {canReuse && <label className="sm-agent-check"><input type="checkbox" checked={reuse} disabled={busy} onChange={event => { setReuse(event.target.checked); setConfirmed(false); if (event.target.checked) { setSelection(null); setPositionContext(null); setQuestionSource(null); setPositions([]); } }} />{tr('Use the last product and location again', 'Ponovno koristi zadnji proizvod i lokaciju')}</label>}
+        {canReuse && <label className="sm-agent-check"><input type="checkbox" checked={reuse} disabled={busy} onChange={event => { setReuse(event.target.checked); setConfirmed(false); if (event.target.checked) { setSelection(null); setPositionContext(null); setQuestionSource(null); setPositions([]); } }} />{purchase?tr('Use last product again','Ponovno koristi zadnji proizvod'):tr('Use the last product and location again', 'Ponovno koristi zadnji proizvod i lokaciju')}</label>}
         <form onSubmit={send}>
-          {(movementAllowed||shipmentAllowed) && <label>{tr('Read operation', 'Operacija čitanja')}
-            <select value={operation} disabled={busy || uncertain} onChange={event => { setOperation(event.target.value === 'read_shipment_lines' ? 'read_shipment_lines' : event.target.value === 'read_stock_movements' ? 'read_stock_movements' : 'read_stock_position'); setConfirmed(false); }}>
+          {(movementAllowed||shipmentAllowed||purchaseAllowed) && <label>{tr('Read operation', 'Operacija čitanja')}
+            <select value={operation} disabled={busy || uncertain} onChange={event => { const next=event.target.value as Operation; if((next==='read_purchase_order_lines')!==purchase){setSelection(null);setPositions([]);setReuse(false);setPositionContext(null);setQuestionSource(null);setShipmentStatus(next==='read_purchase_order_lines'?'open':'all');}setOperation(next); setConfirmed(false); }}>
               <option value="read_stock_position">{tr('Current stock', 'Trenutna zaliha')}</option>
               {movementAllowed && <option value="read_stock_movements">{tr('Latest stock movements (up to 20)', 'Zadnja kretanja zaliha (do 20)')}</option>}
+              {purchaseAllowed&&<option value="read_purchase_order_lines">{tr('Purchase order analysis','Analiza narudžbenica')}</option>}
               {shipmentAllowed && <option value="read_shipment_lines">{tr('Latest shipment lines (all suppliers, up to 20)','Zadnje stavke pošiljki (svi dobavljači, do 20)')}</option>}
             </select>
           </label>}
+          {purchase&&<div>
+            <small>{tr('Purchase orders have no assigned warehouse. Linked receipt locations are shown separately. Current recorded state, not a past snapshot.','Narudžbenice nemaju dodijeljeno skladište. Lokacije povezanih primitaka prikazuju se zasebno. Trenutno evidentirano stanje, ne povijesni presjek.')}</small>
+            <label>{tr('Purchase order status','Status narudžbenice')}<select value={shipmentStatus} disabled={busy||uncertain} onChange={event=>{setShipmentStatus(event.target.value);setConfirmed(false);}}>{[['open','Open headers','Otvorene'],['all','All','Sve'],['draft','Draft','Nacrt'],['submitted','Submitted','Podnesena'],['approved','Approved','Odobrena'],['completed','Completed','Završena'],['cancelled','Cancelled','Otkazana'],['overdue','Overdue or uncertain approved','Zakašnjele ili nepotvrđene odobrene']].map(([value,en,cro])=><option key={value} value={value}>{tr(en,cro)}</option>)}</select></label>
+            <button type="button" disabled={busy||uncertain||!shipmentTarget||wrongTarget} onClick={loadShipmentSuppliers}>{tr('Load purchase order suppliers','Učitaj dobavljače narudžbenica')}</button>
+            <label>{tr('Exact supplier','Točan dobavljač')}<select value={shipmentSupplier} disabled={busy||uncertain} onChange={event=>{setShipmentSupplier(event.target.value);setConfirmed(false);}}><option value="">{tr('All suppliers','Svi dobavljači')}</option>{supplierOptions?.key===shipmentKey&&supplierOptions.suppliers.map(s=><option key={s.supplier_id} value={s.supplier_id}>{s.supplier_name} ({s.supplier_id})</option>)}</select></label>
+            {supplierOptions?.key===shipmentKey&&supplierOptions.truncated&&<small>{tr('First 50 supplier choices; all suppliers remains unfiltered.','Prvih 50 dobavljača za odabir; svi dobavljači ostaje bez filtra.')}</small>}
+            <label>{tr('Reference date (required)','Referentni datum (obvezno)')}<input type="date" value={shipmentAsOf} disabled={busy||uncertain} onChange={event=>{setShipmentAsOf(event.target.value);setConfirmed(false);}}/></label>
+            <label>{tr('Expected order date from (inclusive)','Očekivani datum isporuke od (uključivo)')}<input type="date" value={shipmentFrom} disabled={busy||uncertain} onChange={event=>{setShipmentFrom(event.target.value);setConfirmed(false);}}/></label>
+            <label>{tr('Expected order date through (inclusive)','Očekivani datum isporuke do (uključivo)')}<input type="date" value={shipmentThrough} disabled={busy||uncertain} onChange={event=>{setShipmentThrough(event.target.value);setConfirmed(false);}}/></label>
+            <small>{tr('Up to 50 candidate order lines and 200 linked receipt lines. Only approved orders with a comparable positive balance are open commitments.','Do 50 kandidata stavki narudžbenica i 200 povezanih stavki primitaka. Samo odobrene narudžbenice s usporedivim pozitivnim ostatkom su otvorene obveze.')}</small>
+          </div>}
           {operation==='read_shipment_lines' && <div>
             <label>{tr('Shipment analysis','Analiza pošiljki')}<select value={shipmentMode} disabled={busy||uncertain} onChange={event=>{setShipmentMode(event.target.value);setConfirmed(false);}}><option value="latest">{tr('Latest 20, all suppliers','Zadnjih 20, svi dobavljači')}</option><option value="filtered">{tr('Filtered analysis','Filtrirana analiza')}</option></select></label>
             {filteredShipment&&<>
@@ -564,9 +593,9 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
             {rangeInvalid&&<p role="alert">{tr('Enter a valid start and later end date, up to 366 days apart.','Unesi ispravan početni i kasniji završni datum, do 366 dana razlike.')}</p>}
           </div>}
           <label>{tr('Your question', 'Tvoje pitanje')}<textarea value={question} maxLength={2000} rows={3} disabled={busy} onChange={event => changeQuestion(event.target.value)} placeholder={tr('How many are in stock now?', 'Koliko ih sada ima na zalihi?')} /></label>
-          <button type="button" disabled={busy || !question.trim()} onClick={resolveQuestion}>{tr('Find product in question (local search)', 'Pronađi proizvod iz pitanja (lokalna pretraga)')}</button>
-          <label className="sm-agent-check"><input type="checkbox" checked={confirmed} disabled={busy} onChange={event => setConfirmed(event.target.checked)} />{filteredShipment ? tr('Send this question, confirmed shipment filters, up to 50 matching shipment lines (IDs, supplier names, statuses, dates and quantities) and recorded-unit totals to the external AI provider and save in my private history.','Pošalji pitanje, potvrđene filtre, do 50 odgovarajućih stavki pošiljki (ID, dobavljači, statusi, datumi i količine) i zbrojeve po evidentiranim jedinicama vanjskom AI pružatelju i spremi u privatnu povijest.') : operation==='read_shipment_lines' ? tr('Send this question and up to 20 shipment lines (IDs, supplier names, statuses, dates and quantities) to the external AI provider and save in my private history. All suppliers for the selected position.','Pošalji pitanje i do 20 stavki pošiljki (ID, nazivi dobavljača, statusi, datumi i količine) vanjskom AI pružatelju i spremi u privatnu povijest. Svi dobavljači za odabranu poziciju.') : hasRange ? tr('Send this question, up to 20 movement details and grouped totals for the confirmed range to the configured external AI provider and save this turn in my private history.','Pošalji pitanje, do 20 detalja kretanja i grupirane zbrojeve potvrđenog razdoblja vanjskom AI pružatelju te spremi ovaj dio razgovora u moju privatnu povijest.') : operation === 'read_stock_movements' ? tr('Send this question and up to 20 recorded movements (IDs, timestamps, signed quantities, units, classifications and product/location names) to the configured external AI provider and save this turn in my private history.', 'Pošalji ovo pitanje i do 20 evidentiranih kretanja (identifikatore, vremena, predznake količina, jedinice, klasifikacije i nazive proizvoda/lokacije) vanjskom AI pružatelju te spremi ovaj dio razgovora u moju privatnu povijest.') : tr('Send this question and limited stock evidence (quantities, reservations and minimum) to the configured external AI provider and save this turn in my private history.', 'Pošalji ovo pitanje i ograničene podatke o zalihi (količine, rezervacije i minimum) vanjskom AI pružatelju te spremi ovaj dio razgovora u moju privatnu povijest.')}</label>
-          <button className="sm-agent-send" type="submit" disabled={rangeInvalid || shipmentFilterInvalid || (operation === 'read_stock_movements' && !movementAllowed) || (operation === 'read_shipment_lines' && !shipmentAllowed) || busy || cancelBusy || uncertain || pageSelectionStale || questionSelectionStale || !confirmed || !question.trim() || (!selection && !(reuse && canReuse)) || (thread?.version ?? 0) >= 20}>{busy ? tr('Working…', 'Obrađujem…') : tr('Ask assistant', 'Pitaj asistenta')}</button>
+          <button type="button" disabled={busy || purchase || !question.trim()} onClick={resolveQuestion}>{tr('Find product in question (local search)', 'Pronađi proizvod iz pitanja (lokalna pretraga)')}</button>
+          <label className="sm-agent-check"><input type="checkbox" checked={confirmed} disabled={busy} onChange={event => setConfirmed(event.target.checked)} />{purchase?tr('Send question, confirmed product and filters, up to 50 order lines and 200 linked shipment receipt lines (IDs, order numbers, suppliers, statuses, dates, locations, units and quantities) to the external AI provider and save in private history.','Pošalji pitanje, potvrđeni proizvod i filtre, do 50 stavki narudžbenica i 200 povezanih stavki primitaka (ID, brojevi narudžbenica, dobavljači, statusi, datumi, lokacije, jedinice i količine) vanjskom AI pružatelju i spremi u privatnu povijest.'):filteredShipment ? tr('Send this question, confirmed shipment filters, up to 50 matching shipment lines (IDs, supplier names, statuses, dates and quantities) and recorded-unit totals to the external AI provider and save in my private history.','Pošalji pitanje, potvrđene filtre, do 50 odgovarajućih stavki pošiljki (ID, dobavljači, statusi, datumi i količine) i zbrojeve po evidentiranim jedinicama vanjskom AI pružatelju i spremi u privatnu povijest.') : operation==='read_shipment_lines' ? tr('Send this question and up to 20 shipment lines (IDs, supplier names, statuses, dates and quantities) to the external AI provider and save in my private history. All suppliers for the selected position.','Pošalji pitanje i do 20 stavki pošiljki (ID, nazivi dobavljača, statusi, datumi i količine) vanjskom AI pružatelju i spremi u privatnu povijest. Svi dobavljači za odabranu poziciju.') : hasRange ? tr('Send this question, up to 20 movement details and grouped totals for the confirmed range to the configured external AI provider and save this turn in my private history.','Pošalji pitanje, do 20 detalja kretanja i grupirane zbrojeve potvrđenog razdoblja vanjskom AI pružatelju te spremi ovaj dio razgovora u moju privatnu povijest.') : operation === 'read_stock_movements' ? tr('Send this question and up to 20 recorded movements (IDs, timestamps, signed quantities, units, classifications and product/location names) to the configured external AI provider and save this turn in my private history.', 'Pošalji ovo pitanje i do 20 evidentiranih kretanja (identifikatore, vremena, predznake količina, jedinice, klasifikacije i nazive proizvoda/lokacije) vanjskom AI pružatelju te spremi ovaj dio razgovora u moju privatnu povijest.') : tr('Send this question and limited stock evidence (quantities, reservations and minimum) to the configured external AI provider and save this turn in my private history.', 'Pošalji ovo pitanje i ograničene podatke o zalihi (količine, rezervacije i minimum) vanjskom AI pružatelju te spremi ovaj dio razgovora u moju privatnu povijest.')}</label>
+          <button className="sm-agent-send" type="submit" disabled={wrongTarget || (purchase&&!purchaseAllowed) || rangeInvalid || shipmentFilterInvalid || (operation === 'read_stock_movements' && !movementAllowed) || (operation === 'read_shipment_lines' && !shipmentAllowed) || busy || cancelBusy || uncertain || pageSelectionStale || questionSelectionStale || !confirmed || !question.trim() || (!selection && !(reuse && canReuse)) || (thread?.version ?? 0) >= 20}>{busy ? tr('Working…', 'Obrađujem…') : tr('Ask assistant', 'Pitaj asistenta')}</button>
         </form>
         {error && <p className="sm-agent-error" role="alert">{error}</p>}
         {notice && <p className="sm-agent-note" role="status">{notice}</p>}
@@ -617,5 +646,21 @@ function ShipmentResult({evidence,hr}:{evidence:ShipmentEvidence;hr:boolean}) {
  <p>{filtered?tr('Assigned location; recorded original unit where known. Received shipments are closed even with a difference.','Dodijeljena lokacija; evidentirana izvorna jedinica gdje je poznata. Zaprimljene pošiljke su zatvorene i kad postoji razlika.'):tr('Assigned location; current catalog base unit. Received shipments are closed even if an unreceived difference remains.','Dodijeljena lokacija; aktualna osnovna jedinica kataloga. Zaprimljene pošiljke su zatvorene i kad postoji nezaprimljena razlika.')}</p>
  {evidence.rows.length===0&&<p>{tr('No visible shipment lines.','Nema vidljivih stavki pošiljki.')}</p>}
  {evidence.rows.map(row=><p key={row.id}><strong>{row.supplier_name}</strong> · {statuses[row.status]} · {row.delivery_date||tr('No delivery date','Bez datuma isporuke')}{row.overdue?' · '+tr('Overdue','Zakašnjela'):''}<br/>{tr('Ordered','Naručeno')}: {row.ordered} {row.unit??unknown} · {tr('Received','Zaprimljeno')}: {row.received} {row.unit??unknown} · {tr('Unreceived difference','Nezaprimljena razlika')}: {row.unreceived} {row.unit??unknown} · {tr('Open quantity','Otvoreno')}: {row.open_quantity} {row.unit??unknown}<br/>{/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(row.shipment_id)&&<Link to={`/shipments?shipmentId=${row.shipment_id}`}>{tr('Open shipment','Otvori pošiljku')}</Link>}</p>)}
+ </div>;
+}
+
+function PurchaseOrderResult({evidence,hr}:{evidence:PurchaseOrderEvidence;hr:boolean}){
+ const tr=(en:string,cro:string)=>hr?cro:en;
+ const unknown=tr('Unknown / incomparable','Nepoznato / neusporedivo');
+ const statuses:Record<string,string>={draft:tr('Draft','Nacrt'),submitted:tr('Submitted','Podnesena'),approved:tr('Approved','Odobrena'),completed:tr('Completed','Završena'),cancelled:tr('Cancelled','Otkazana'),open:tr('Open headers','Otvorene'),all:tr('All','Sve'),overdue:tr('Overdue or uncertain','Zakašnjele ili nepotvrđene')};
+ const uuid=(id:string)=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+ return <div><p><strong>{tr('Organization-wide purchase order lines','Stavke narudžbenica na razini organizacije')}</strong> · {evidence.product_name} · {evidence.summary.matched_rows}/{evidence.limit}</p>
+ <p>{tr('Reference date','Referentni datum')}: {evidence.filter.as_of} · {statuses[evidence.filter.status]} · {evidence.filter.supplier_id?(evidence.rows[0]?.supplier_name||evidence.filter.supplier_id):tr('All suppliers','Svi dobavljači')} · {evidence.filter.from_date||'—'} / {evidence.filter.through_date||'—'}</p>
+ <p>{tr('Known-unit / comparable-balance subtotals only; unknown balances excluded, not zero. Current recorded state; header expected date only.','Međuzbrojevi samo poznatih jedinica / usporedivih količina; nepoznati ostaci isključeni, nisu nula. Trenutno evidentirano stanje; samo očekivani datum iz zaglavlja.')}</p>
+ <p>{tr('Unknown balances','Nepoznati ostaci')}: {evidence.summary.unknown_balance_rows} · {tr('Overdue uncertain','Nepotvrđeno zakašnjenje')}: {evidence.summary.overdue_unknown_rows}</p>
+ {evidence.summary.by_unit.map(g=><p key={g.unit}>{g.unit}: {tr('Ordered','Naručeno')} {g.ordered} · {tr('Known received','Poznato zaprimljeno')} {g.known_received} · {tr('Known remaining','Poznato preostalo')} {g.known_remaining} · {tr('Known approved commitment','Poznata odobrena obveza')} {g.known_open_commitment} · {tr('Unknown balances','Nepoznati ostaci')} {g.unknown_balance_rows}</p>)}
+ {!evidence.rows.length&&<p>{tr('No matching order lines.','Nema odgovarajućih stavki narudžbenica.')}</p>}
+ {evidence.rows.map(row=><div key={row.id}><p><strong>{row.po_number}</strong> · {row.supplier_name} · {statuses[row.status]} · {row.expected_date||tr('No expected date','Bez očekivanog datuma')} · {row.overdue===true?tr('Overdue','Zakašnjela'):row.overdue===null?tr('Overdue uncertain','Nepotvrđeno zakašnjenje'):''}<br/>{tr('Ordered','Naručeno')}: {row.ordered} {row.unit??unknown} · {tr('Received','Zaprimljeno')}: {row.received??unknown} · {tr('Remaining','Preostalo')}: {row.remaining??unknown} · {tr('Approved open commitment','Odobrena otvorena obveza')}: {row.open_commitment??unknown}<br/>{uuid(row.purchase_order_id)&&<Link to={`/purchase-orders?purchaseOrderId=${row.purchase_order_id}`}>{tr('Open purchase order','Otvori narudžbenicu')}</Link>}</p>
+ {row.links.map(l=><p key={l.id}>{tr('Linked receipt','Povezani primitak')}: {l.received} {l.unit??unknown} · {l.storage_location_name??tr('Unassigned location','Nedodijeljena lokacija')} · {uuid(l.shipment_id)&&<Link to={`/shipments?shipmentId=${l.shipment_id}`}>{tr('Open shipment','Otvori pošiljku')}</Link>}</p>)}</div>)}
  </div>;
 }

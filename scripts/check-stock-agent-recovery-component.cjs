@@ -28,7 +28,7 @@ const react={
 const jsx=(type,props,key)=>({type,props,key});
 const jsxRuntime={jsx,jsxs:jsx,Fragment:Symbol('Fragment')};
 const user='fixture-user', tenant='fixture-tenant', sid='fixture-session', identity=`${tenant}:${user}:${sid}`;
-let permission=true, movementPermission=false, shipmentPermission=false, activeIdentity={userId:user,tenantId:tenant}, activeSid=sid, unavailable=0;
+let permission=true, movementPermission=false, shipmentPermission=false, purchasePermission=false, activeIdentity={userId:user,tenantId:tenant}, activeSid=sid, unavailable=0;
 const position={product_id:randomUUID(),storage_location_id:randomUUID(),product_name:'Fixture towels',storage_location_name:'Fixture store'};
 const threadId=randomUUID();
 const thread={id:threadId,version:2,created_at:'2026-12-10T00:00:00Z',updated_at:'2026-12-10T00:00:00Z',turns:[{created_at:'2026-12-10T00:00:00Z',question:'First fixture answer',historical:true,selection:position,evidence:{found:false,position:null}},{created_at:'2026-12-10T00:00:01Z',question:'Exact recovered fixture answer',historical:true,selection:position,evidence:{found:false,position:null}}]};
@@ -37,6 +37,8 @@ const supplierId=randomUUID(),supplierId2=randomUUID();
 const calls=[], results=new Map();let lastBody, responseThread=thread;let responseMode='commit-lost', lastId, scope, recoveryDenied=false, heldSend=null, cancelResult='not_confirmed', cancelCalls=[];
 async function apiRequest(url,opts={}){
   const method=opts.method||'GET';calls.push({url,method});
+  if(url.startsWith('/stock-agent/purchase-order-products'))return {positions:[{...position,storage_location_id:null,storage_location_name:''}],truncated:false};
+  if(url.startsWith('/stock-agent/purchase-order-suppliers'))return {suppliers:[{supplier_id:supplierId,supplier_name:'Fixture supplier'}],truncated:false};
   if(url.startsWith('/stock-agent/shipment-suppliers'))return {suppliers:[{supplier_id:supplierId,supplier_name:'Fixture supplier'},{supplier_id:supplierId2,supplier_name:'Fixture supplier'}],truncated:false};
   if(url.startsWith('/stock-agent/shipment-positions'))return {positions:[position],truncated:false};
   if(url.startsWith('/stock-agent/historical-positions'))return {positions:[position],truncated:false};
@@ -63,13 +65,13 @@ async function apiRequest(url,opts={}){
   if(url===`/stock-agent/conversations/${threadId}`)return thread;
   throw Error('Unexpected request '+method+' '+url);
 }
-const {StockAgentSession,MovementResult,ShipmentResult}=compile('components/agent/TenantStockAgent.tsx',{
+const {StockAgentSession,MovementResult,ShipmentResult,PurchaseOrderResult}=compile('components/agent/TenantStockAgent.tsx',{
   react,'react/jsx-runtime':jsxRuntime,'react-router':{Link:'Link',useLocation:()=>({pathname:'/stock',search:''})},
   '../../lib/api':{apiRequest,ApiError},'../../lib/auth':{getAccessToken:()=> 'fixture-token',getCurrentTenantSessionId:()=>activeSid,getTenantObservabilityIdentity:()=>activeIdentity},
-  '../../lib/permissions':{hasPermission:p=>p==='stock_movements.read'?movementPermission:p==='shipments.read'||p==='shipment_items.read'?shipmentPermission:permission,TENANT_PERMISSIONS:{STOCK_READ:'stock.read',STOCK_MOVEMENTS_READ:'stock_movements.read',SHIPMENTS_READ:'shipments.read',SHIPMENT_ITEMS_READ:'shipment_items.read'},TENANT_PERMISSION_SNAPSHOT_EVENT:'fixture'},
+  '../../lib/permissions':{hasPermission:p=>p==='purchase_orders.read'?purchasePermission:p==='stock_movements.read'?movementPermission:p==='shipments.read'||p==='shipment_items.read'?shipmentPermission:permission,TENANT_PERMISSIONS:{STOCK_READ:'stock.read',PURCHASE_ORDERS_READ:'purchase_orders.read',STOCK_MOVEMENTS_READ:'stock_movements.read',SHIPMENTS_READ:'shipments.read',SHIPMENT_ITEMS_READ:'shipment_items.read'},TENANT_PERMISSION_SNAPSHOT_EVENT:'fixture'},
   '../../i18n/I18nContext':{useAppTranslation:()=>({locale:'en-US'})},'./TenantStockAgent.css':{},'../../lib/stockAgentRecovery':H,'./stockAgentPageContext':C
-},'\nexport { StockAgentSession, MovementResult, ShipmentResult };');
-function render(){cursor=0;effects=[];const tree=StockAgentSession({identity,movementAllowed:movementPermission,shipmentAllowed:shipmentPermission,pathname:'/stock',pageContext:`product_id=${position.product_id}`,onUnavailable:()=>{unavailable++;}});effects.forEach(f=>f());return tree;}
+},'\nexport { StockAgentSession, MovementResult, ShipmentResult, PurchaseOrderResult };');
+function render(){cursor=0;effects=[];const tree=StockAgentSession({identity,movementAllowed:movementPermission,shipmentAllowed:shipmentPermission,purchaseAllowed:shipmentPermission&&purchasePermission,pathname:'/stock',pageContext:`product_id=${position.product_id}`,onUnavailable:()=>{unavailable++;}});effects.forEach(f=>f());return tree;}
 function flatten(tree){if(!tree||typeof tree!=='object')return [];if(Array.isArray(tree))return tree.flatMap(flatten);return [tree,...flatten(tree.props?.children)];}
 function textOf(x){if(typeof x==='string'||typeof x==='number')return String(x);if(Array.isArray(x))return x.map(textOf).join('');return x&&typeof x==='object'?textOf(x.props?.children):'';}
 function button(tree,label){const found=flatten(tree).find(n=>n.type==='button'&&textOf(n)===label);assert.ok(found,'Missing button '+label);return found;}
@@ -211,5 +213,12 @@ async function test(name,fn){await fn();console.log('PASS '+name);count++;}
     const unknown={...filteredEvidence,summary:{...filteredEvidence.summary,unknown_unit_rows:1,by_unit:[]},rows:[{...filteredEvidence.rows[0],unit:null}]};assert.ok(textOf(ShipmentResult({evidence:unknown,hr:false})).includes('Unknown original unit'));
   });
   await test('revocation hides filtered prompt and result as well as supplier filters',()=>{shipmentPermission=false;const tree=render();assert.ok(!textOf(tree).includes('Filtered question'));assert.ok(!flatten(tree).some(n=>n.type===ShipmentResult));});
+  const poEvidence={scope:'purchase_order_lines',limit:50,product_name:'Fixture towels',filter:{status:'open',as_of:'2026-12-31',supplier_id:supplierId},summary:{matched_rows:1,unknown_balance_rows:1,overdue_unknown_rows:1,by_unit:[]},rows:[{id:randomUUID(),purchase_order_id:randomUUID(),po_number:'PO-123',supplier_id:supplierId,supplier_name:'Fixture supplier',status:'approved',expected_date:'2026-12-30',unit:'pcs',ordered:'10',received:null,remaining:null,open_commitment:null,overdue:null,links:[{id:randomUUID(),shipment_id:randomUUID(),storage_location_id:position.storage_location_id,storage_location_name:'Fixture store',unit:'kg',received:'3'}]}]};
+  await test('purchase order product-only discovery, exact supplier and explicit consent bind request',async()=>{
+    shipmentPermission=true;purchasePermission=true;responseMode='success';responseThread={...thread,version:1,turns:[{...thread.turns[0],operation:'read_purchase_order_lines',selection:{product_id:position.product_id,storage_location_id:null},question:'PO private question',evidence:poEvidence}]};H.clearStockAgentRecovery();remount();let tree=await open();node(tree,n=>n.type==='input'&&n.props.maxLength===100).props.onChange({target:{value:'Fixture supplier'}});tree=render();button(tree,'Search purchase order products by product, supplier or order number').props.onClick();tree=await settle();
+    const choose=val=>{node(tree,n=>n.type==='select'&&flatten(n).some(x=>x.type==='option'&&x.props.value===val)).props.onChange({target:{value:val}});tree=render();};choose(`${position.product_id}:null`);button(tree,'Load purchase order suppliers').props.onClick();tree=await settle();choose(supplierId);node(tree,n=>n.type==='input'&&n.props.type==='date').props.onChange({target:{value:'2026-12-31'}});tree=render();node(tree,n=>n.type==='textarea').props.onChange({target:{value:'PO private question'}});tree=render();assert.ok(button(tree,'Ask assistant').props.disabled);assert.ok(textOf(tree).includes('no assigned warehouse'));node(tree,n=>n.type==='input'&&n.props.type==='checkbox').props.onChange({target:{checked:true}});tree=render();assert.ok(!button(tree,'Ask assistant').props.disabled);const before=sendCount();node(tree,n=>n.type==='form'&&flatten(n).some(x=>x.type==='textarea')).props.onSubmit({preventDefault(){}});tree=await settle();assert.equal(sendCount(),before+1);assert.equal(lastBody.operation,'read_purchase_order_lines');assert.deepEqual(lastBody.selection,{product_id:position.product_id,storage_location_id:null});assert.deepEqual(lastBody.purchase_order_filter,poEvidence.filter);assert.ok(!('shipment_filter' in lastBody));assert.ok(flatten(tree).some(n=>n.type===PurchaseOrderResult));
+  });
+  await test('purchase order renderer shows unknown balance and actual PO and receipt links',()=>{const t=PurchaseOrderResult({evidence:poEvidence,hr:false});assert.ok(textOf(t).includes('Unknown / incomparable'));assert.ok(textOf(t).includes('Fixture store'));assert.ok(flatten(t).some(x=>x.type==='Link'&&x.props.to===`/purchase-orders?purchaseOrderId=${poEvidence.rows[0].purchase_order_id}`));assert.ok(flatten(t).some(x=>x.type==='Link'&&x.props.to===`/shipments?shipmentId=${poEvidence.rows[0].links[0].shipment_id}`));});
+  await test('purchase order permission revoked hides private prompt and result',()=>{purchasePermission=false;const t=render();assert.ok(!textOf(t).includes('PO private question'));assert.ok(!flatten(t).some(x=>x.type===PurchaseOrderResult));});
   console.log(`${count}/${count} actual component-handler checks PASS (hook and HTTP doubles)`);
 })().catch(err=>{console.error(err);process.exitCode=1;});
