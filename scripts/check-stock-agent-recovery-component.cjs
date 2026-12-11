@@ -30,6 +30,7 @@ const react={
 const jsx=(type,props,key)=>({type,props,key});
 const jsxRuntime={jsx,jsxs:jsx,Fragment:Symbol('Fragment')};
 const user='fixture-user', tenant='fixture-tenant', sid='fixture-session', identity=`${tenant}:${user}:${sid}`;
+let fixtureLocale='en-US';
 let permission=true, movementPermission=false, shipmentPermission=false, purchasePermission=false, insightsPermission=false, transferPermission=false, catalogPermission=false, activeIdentity={userId:user,tenantId:tenant}, activeSid=sid, unavailable=0;
 const position={product_id:randomUUID(),storage_location_id:randomUUID(),product_name:'Fixture towels',storage_location_name:'Fixture store'};
 const threadId=randomUUID();
@@ -75,12 +76,12 @@ async function apiRequest(url,opts={}){
   if(url===`/stock-agent/conversations/${threadId}?expected_version=2`&&method==='DELETE')return {deleted:true};
   throw Error('Unexpected request '+method+' '+url);
 }
-const {StockAgentSession,MovementResult,ShipmentResult,PurchaseOrderResult,ReplenishmentResult,WarehouseResult,TransferResult,CatalogResult}=compile('components/agent/TenantStockAgent.tsx',{
+const {StockAgentSession,MovementResult,ShipmentResult,PurchaseOrderResult,ReplenishmentResult,WarehouseResult,TransferResult,CatalogResult,ResultDetailSelect}=compile('components/agent/TenantStockAgent.tsx',{
   react,'react/jsx-runtime':jsxRuntime,'react-router':{Link:'Link',useLocation:()=>({pathname:'/stock',search:''})},
   '../../lib/api':{apiRequest,ApiError},'../../lib/auth':{getAccessToken:()=> 'fixture-token',getCurrentTenantSessionId:()=>activeSid,getTenantObservabilityIdentity:()=>activeIdentity},
   '../../lib/permissions':{hasPermission:p=>['products.read','suppliers.read','supplier_catalog.read'].includes(p)?catalogPermission:p==='stock_transfers.read'?transferPermission:p==='insights.read'?insightsPermission:p==='purchase_orders.read'?purchasePermission:p==='stock_movements.read'?movementPermission:p==='shipments.read'||p==='shipment_items.read'?shipmentPermission:permission,TENANT_PERMISSIONS:{STOCK_READ:'stock.read',PRODUCTS_READ:'products.read',SUPPLIERS_READ:'suppliers.read',SUPPLIER_CATALOG_READ:'supplier_catalog.read',STOCK_TRANSFERS_READ:'stock_transfers.read',INSIGHTS_READ:'insights.read',PURCHASE_ORDERS_READ:'purchase_orders.read',STOCK_MOVEMENTS_READ:'stock_movements.read',SHIPMENTS_READ:'shipments.read',SHIPMENT_ITEMS_READ:'shipment_items.read'},TENANT_PERMISSION_SNAPSHOT_EVENT:'fixture'},
-  '../../i18n/I18nContext':{useAppTranslation:()=>({locale:'en-US'})},'./TenantStockAgent.css':{},'../../lib/stockAgentRecovery':H,'./stockAgentPageContext':C
-},'\nexport { StockAgentSession, MovementResult, ShipmentResult, PurchaseOrderResult, ReplenishmentResult, WarehouseResult, TransferResult, CatalogResult };');
+  '../../i18n/I18nContext':{useAppTranslation:()=>({locale:fixtureLocale})},'./TenantStockAgent.css':{},'../../lib/stockAgentRecovery':H,'./stockAgentPageContext':C
+},'\nexport { StockAgentSession, MovementResult, ShipmentResult, PurchaseOrderResult, ReplenishmentResult, WarehouseResult, TransferResult, CatalogResult, ResultDetailSelect };');
 function render(){cursor=0;effects=[];const tree=StockAgentSession({identity,movementAllowed:movementPermission,shipmentAllowed:shipmentPermission,purchaseAllowed:shipmentPermission&&purchasePermission,pathname:'/stock',pageContext:`product_id=${position.product_id}`,onUnavailable:()=>{unavailable++;}});effects.forEach(f=>f());return tree;}
 function flatten(tree){if(!tree||typeof tree!=='object')return [];if(Array.isArray(tree))return tree.flatMap(flatten);return [tree,...flatten(tree.props?.children)];}
 function textOf(x){if(typeof x==='string'||typeof x==='number')return String(x);if(Array.isArray(x))return x.map(textOf).join('');return x&&typeof x==='object'?textOf(x.props?.children):'';}
@@ -614,6 +615,61 @@ async function test(name,fn){await fn();console.log('PASS '+name);count++;}
   });
   await test('warehouse page result identifies independent page and cap without whole-warehouse claim',()=>{
     const tree=WarehouseResult({evidence:{...warehouseEvidence,filter:{page:1000,search:'fixture',include_planning:false},has_more:true},hr:false});assert.ok(textOf(tree).includes('page limit reached'));assert.ok(textOf(tree).includes('not a warehouse-wide snapshot'));assert.ok(textOf(tree).includes('Do not combine page totals'));
+  });
+  // Execute the actual result component and select handler, not a surrogate.
+  const warehouseHistory=(evidence=warehouseEvidence)=>({...thread,turns:[thread.turns[0],{...thread.turns[1],operation:'read_warehouse_replenishment',selection:{product_id:position.product_id,storage_location_id:position.storage_location_id},evidence}]});
+  function detailControl(tree,productId,renderer=WarehouseResult){
+    const result=node(tree,n=>n.type===renderer);
+    const child=node(renderer(result.props),n=>n.type===ResultDetailSelect&&n.props.productId===productId);
+    return node(ResultDetailSelect(child.props),n=>n.type==='select');
+  }
+  const soap=warehouseEvidence.rows[1];
+  for(const operation of ['read_stock_position','read_stock_movements','read_shipment_lines','read_replenishment_need','read_stock_transfers','read_product_procurement_context'])await test('warehouse second-row detail prepares fresh '+operation+' at exact location with review and consent',async()=>{
+    let tree=await followStart('Warehouse shortages','read_warehouse_replenishment',warehouseHistory());
+    const before=calls.length;const change=detailControl(tree,soap.product_id).props.onChange;
+    change({target:{value:operation}});tree=render();assert.equal(calls.length,before);
+    assert.ok(scopePreview(tree).includes(soap.product_id));assert.ok(scopePreview(tree).includes(position.storage_location_id));assert.ok(!scopePreview(tree).includes(position.product_id));
+    assert.ok(button(tree,'Ask assistant').props.disabled);
+    tree=agree(tree);assert.ok(button(tree,'Ask assistant').props.disabled,'scope review required independently of consent');
+    tree=reviewDraft(tree);assert.ok(!button(tree,'Ask assistant').props.disabled);
+    await filterSend(tree);assert.equal(lastBody.operation??'read_stock_position',operation);assert.deepEqual(lastBody.selection,{product_id:soap.product_id,storage_location_id:position.storage_location_id});assert.equal(lastBody.expected_version,2);assert.equal(lastBody.conversation_id,threadId);
+    assert.ok(!lastBody.reuse_last_position&&!lastBody.warehouse_filter&&!lastBody.shipment_filter&&!lastBody.purchase_order_filter&&!lastBody.movement_range);assert.equal(JSON.stringify(lastBody).includes('Fixture soap'),false);
+    if(operation==='read_stock_transfers')assert.deepEqual(lastBody.transfer_filter,{direction:'all',status:'all'});else assert.ok(!lastBody.transfer_filter);
+  });
+  await test('replenishment result opens fresh shipment analysis without inheriting historical shipment filter or quantities',async()=>{
+    const prev={...thread,turns:[thread.turns[0],{...thread.turns[1],operation:'read_replenishment_need',selection:{product_id:position.product_id,storage_location_id:position.storage_location_id},evidence:needEvidence}]};
+    let tree=await followStart('Replenishment need','read_replenishment_need',prev);const before=calls.length;
+    detailControl(tree,position.product_id,ReplenishmentResult).props.onChange({target:{value:'read_shipment_lines'}});tree=render();assert.equal(calls.length,before);assert.ok(scopePreview(tree).includes('Latest 20 shipment lines, all suppliers'));assert.ok(!scopePreview(tree).includes('2026-12-10'));tree=reviewDraft(tree);await filterSend(tree);assert.equal(lastBody.operation,'read_shipment_lines');assert.ok(!lastBody.shipment_filter);assert.deepEqual(lastBody.selection,{product_id:position.product_id,storage_location_id:position.storage_location_id});
+  });
+  await test('warehouse drilldown only offers permitted position reads; hidden priority rows cannot be targeted',async()=>{
+    let tree=await followStart('Warehouse shortages','read_warehouse_replenishment',warehouseHistory({...warehouseEvidence,filter:{page:1,search:'',include_planning:false,priority:'uncertain_inbound'}}));
+    const warehouse=node(tree,n=>n.type===WarehouseResult);const result=WarehouseResult(warehouse.props);assert.ok(!flatten(result).some(n=>n.type===ResultDetailSelect&&n.props.productId===position.product_id));
+    const before=calls.length;warehouse.props.detail.prepare(position.product_id,'read_stock_position');tree=render();assert.equal(calls.length,before);assert.ok(!flatten(tree).some(n=>n.props?.['aria-label']==='Current analysis scope'));
+    movementPermission=false;purchasePermission=false;transferPermission=false;catalogPermission=false;tree=render();const control=detailControl(tree,soap.product_id);assert.deepEqual(flatten(control).filter(n=>n.type==='option').map(n=>n.props.value),['','read_stock_position','read_shipment_lines']);
+    control.props.onChange({target:{value:'read_purchase_order_lines'}});control.props.onChange({target:{value:'read_replenishment_need'}});assert.equal(calls.length,before);assert.ok(button(render(),'Ask assistant').props.disabled);
+  });
+  await test('stale result action and previous send cannot override freshly prepared exact row',async()=>{
+    let tree=await followStart('Current stock','read_stock_position',warehouseHistory());button(tree,'Use stock from this page').props.onClick();tree=await settle();tree=agree(tree);assert.ok(!button(tree,'Ask assistant').props.disabled);
+    const oldSubmit=node(tree,n=>n.type==='form'&&flatten(n).some(x=>x.type==='textarea')).props.onSubmit;const oldAction=detailControl(tree,position.product_id).props.onChange;
+    const before=calls.length;detailControl(tree,soap.product_id).props.onChange({target:{value:'read_stock_position'}});oldSubmit({preventDefault(){}});oldAction({target:{value:'read_stock_position'}});tree=render();assert.equal(calls.length,before);assert.ok(scopePreview(tree).includes(soap.product_id));assert.ok(button(tree,'Ask assistant').props.disabled);
+    tree=writeQuestion(tree,'Current stock for another product');oldAction({target:{value:'read_stock_position'}});tree=agree(render());assert.ok(button(tree,'Ask assistant').props.disabled);assert.equal(calls.length,before);
+  });
+  await test('permission revocation and changed thread fence old detail callbacks',async()=>{
+    let tree=await followStart('Warehouse shortages','read_warehouse_replenishment',warehouseHistory());const oldAction=detailControl(tree,soap.product_id).props.onChange;const before=calls.length;
+    purchasePermission=false;oldAction({target:{value:'read_replenishment_need'}});assert.equal(calls.length,before);tree=render();assert.equal(node(tree,n=>n.type==='textarea').props.value,'Warehouse shortages');
+    const oldStock=detailControl(tree,soap.product_id).props.onChange;tree=pick(tree,'');tree=await settle();oldStock({target:{value:'read_stock_position'}});tree=render();assert.equal(node(tree,n=>n.type==='textarea').props.value,'');assert.ok(button(tree,'Ask assistant').props.disabled);
+  });
+  await test('full thread and unavailable history cannot prepare detail; malformed targets fail closed',async()=>{
+    let tree=await followStart('Warehouse shortages','read_warehouse_replenishment',{...warehouseHistory(),version:20});assert.ok(detailControl(tree,soap.product_id).props.disabled);
+    tree=await followStart('Warehouse shortages','read_warehouse_replenishment',{...warehouseHistory(),turns:[thread.turns[0],{...warehouseHistory().turns[1],unavailable:true}]});assert.ok(!flatten(tree).some(n=>n.type===WarehouseResult));
+    const invalid={...warehouseEvidence,rows:[{...soap,product_id:'invalid-id'}]};tree=await followStart('Warehouse shortages','read_warehouse_replenishment',warehouseHistory(invalid));const before=calls.length;detailControl(tree,'invalid-id').props.onChange({target:{value:'read_stock_position'}});tree=render();assert.ok(button(tree,'Ask assistant').props.disabled);assert.equal(calls.length,before);
+  });
+  await test('Croatian detail labels and prompts preserve recognized read operation and require fresh scope and consent',async()=>{
+    let tree=await followStart('Warehouse shortages','read_warehouse_replenishment',warehouseHistory());fixtureLocale='hr-HR';
+    try{tree=render();const control=detailControl(tree,soap.product_id);assert.ok(control.props['aria-label'].includes('Pripremi novu analizu'));assert.ok(textOf(control).includes('Potreba za nabavom'));
+      const before=calls.length;control.props.onChange({target:{value:'read_replenishment_need'}});tree=render();assert.equal(calls.length,before);assert.equal(node(tree,n=>n.type==='textarea').props.value,'Potreba za nabavom');assert.ok(button(tree,'Pitaj asistenta').props.disabled);
+      button(tree,'Potvrdi razjašnjeni opseg').props.onClick();tree=render();node(tree,n=>n.type==='input'&&n.props.type==='checkbox'&&textOf(n)==='').props.onChange({target:{checked:true}});tree=render();assert.ok(!button(tree,'Pitaj asistenta').props.disabled);const sends=sendCount();submitDraft(tree);await settle();assert.equal(sendCount(),sends+1);assert.equal(lastBody.prompt,'Potreba za nabavom');assert.equal(lastBody.operation,'read_replenishment_need');assert.equal(lastBody.selection.product_id,soap.product_id);
+    }finally{fixtureLocale='en-US';}
   });
   console.log(`${count}/${count} actual component-handler checks PASS (hook and HTTP doubles)`);
 })().catch(err=>{console.error(err);process.exitCode=1;});
