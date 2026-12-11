@@ -228,16 +228,22 @@ function StockAgentPilotSetup({ identity, onClose }: { identity: string; onClose
   const { locale } = useAppTranslation();
   const hr = locale === 'hr-HR';
   const [account, setAccount] = useState('');
+  const [pilotStatus, setPilotStatus] = useState<string>('unknown');
+  const [checkCount, setCheckCount] = useState(0);
   const [status, setStatus] = useState<'loading'|'ready'|'error'|'unauthorized'|'missing'|'unavailable'>('loading');
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
-    void apiRequest<{ enabled: boolean; pilot_account?: string }>(`${BASE}/capabilities?pilot_setup=1`, { signal: controller.signal }).then(result => {
+    void apiRequest<{ enabled: boolean; pilot_account?: string; pilot_status?: string }>(`${BASE}/capabilities?pilot_setup=1`, { signal: controller.signal }).then(result => {
       if (!active || actorKey() !== identity) return;
       const parts = result.pilot_account?.split(':') ?? [];
       const current = identity.split(':');
       if (parts.length !== 2 || !parts.every(exactDetailId) || parts.some((p,i) => p.toLowerCase() !== current[i]?.toLowerCase())) { setStatus('error'); return; }
-      setAccount(parts.join(':')); setStatus('ready');
+      const reported = result.pilot_status;
+      const verified = result.enabled === true
+        ? (reported === 'enabled' || reported === 'global_enabled' ? reported : 'enabled_unverified_scope')
+        : (reported === 'not_configured' || reported === 'invalid' || reported === 'account_mismatch' ? reported : 'disabled_unknown');
+      setPilotStatus(verified); setAccount(parts.join(':')); setStatus('ready');
     }).catch(error => {
       if (!active || actorKey() !== identity) return;
       if (error instanceof ApiError) {
@@ -248,18 +254,30 @@ function StockAgentPilotSetup({ identity, onClose }: { identity: string; onClose
       setStatus('error');
     });
     return () => { active = false; controller.abort(); };
-  }, [identity]);
+  }, [identity, checkCount]);
   if (actorKey() !== identity) return null;
   const message = status === 'loading' ? (hr?'Učitavanje…':'Loading…')
     : status === 'unauthorized' ? (hr?'Backend nije potvrdio pristup ovom računu (401/403).':'The backend did not authorize this account (401/403).')
     : status === 'missing' ? (hr?'Backend ruta agenta nije pronađena (404/405).':'The agent backend route was not found (404/405).')
     : status === 'unavailable' ? (hr?'Backend trenutačno nije dostupan za provjeru računa.':'The backend is currently unavailable for account verification.')
     : (hr?'Račun nije potvrđen.':'Account could not be verified.');
+  const pilotMessage = pilotStatus === 'enabled' ? (hr?'Agent je uključen samo za ovaj testni račun.':'The agent is enabled only for this pilot account.')
+    : pilotStatus === 'not_configured' ? (hr?'Backend ne vidi postavku AI_AGENT_PILOT_ACCOUNT. Provjeri Environment na Inventory backend servisu u Renderu.':'The backend does not see AI_AGENT_PILOT_ACCOUNT. Check Environment on the Inventory backend service in Render.')
+    : pilotStatus === 'invalid' ? (hr?'Render postavka nije valjana. Kopiraj cijeli kod iz polja, bez razmaka ili navodnika.':'The Render setting is invalid. Copy the entire code from the field, without spaces or quotes.')
+    : pilotStatus === 'account_mismatch' ? (hr?'Render postavka ne odgovara ovom računu. Zamijeni je cijelim kodom iz polja.':'The Render setting does not match this account. Replace it with the entire code from the field.')
+    : pilotStatus === 'global_enabled' ? (hr?'Agent je uključen globalno, a ne samo za ovaj testni račun. Zaustavi test i provjeri globalne postavke.':'The agent is globally enabled, not restricted to this pilot account. Stop the test and check global settings.')
+    : pilotStatus === 'enabled_unverified_scope' ? (hr?'Backend javlja da je agent uključen, ali ograničenje na testni račun nije potvrđeno.':'The backend reports enabled, but pilot scope is not confirmed.')
+    : (hr?'Agent nije uključen za ovaj račun. Backend nije dostavio razlog.':'The agent is disabled for this account. The backend did not supply a reason.');
   return <aside className="sm-agent-root" style={{zIndex: 1500}} aria-label={hr?'Priprema testnog računa':'Pilot account setup'}>
     <div className="sm-agent-panel"><div className="sm-agent-header"><h2>{hr?'Testni račun agenta':'Agent pilot account'}</h2>{onClose?<button type="button" onClick={onClose} aria-label={hr?'Zatvori pripremu testnog računa':'Close pilot setup'}>×</button>:null}</div>
       <div className="sm-agent-content">
         <p>{hr?'Vrijednost postavke AI_AGENT_PILOT_ACCOUNT na Renderu. Ovo nije lozinka ni pristupni token.':'Value for AI_AGENT_PILOT_ACCOUNT on Render. This is not a password or access token.'}</p>
         {status==='ready'?<input aria-label="AI_AGENT_PILOT_ACCOUNT" readOnly value={account} onFocus={event=>event.currentTarget.select()} />:<p role="status">{message}</p>}
+        {status==='ready' && <p role="status">{pilotMessage}</p>}
+        <div className="sm-agent-row">
+          <button type="button" disabled={status==='loading'} onClick={()=>{setStatus('loading');setPilotStatus('unknown');setAccount('');setCheckCount(n=>n+1);}}>{hr?'Provjeri aktivaciju':'Check activation'}</button>
+          {status==='ready' && pilotStatus==='enabled' && onClose && <button type="button" onClick={onClose}>{hr?'Nastavi do asistenta':'Continue to assistant'}</button>}
+        </div>
         <small>{onClose?(hr?'Za povratak zatvori ovaj prozor.':'Close this panel to return.'):(hr?'Za povratak ukloni agentPilotSetup=1 iz adrese ili otvori drugu stranicu.':'To return, remove agentPilotSetup=1 from the address or navigate to another page.')}</small>
       </div>
     </div>
