@@ -11,7 +11,7 @@ const store = new Map();
 let failRecoverySet=false,failRecoveryRemove=false;
 const storage = { get length(){return store.size;}, key(i){return [...store.keys()][i]??null;}, getItem(k){return store.get(k)??null;}, setItem(k,v){if(failRecoverySet)throw Error('fixture storage write denied');store.set(k,String(v));}, removeItem(k){if(failRecoveryRemove)throw Error('fixture storage remove denied');store.delete(k);} };
 let exportedBlob=null, downloadedName=null, revokedUrl=null, pauseExport=null;
-const env = { AbortController, localStorage:storage, crypto:webcrypto, TextEncoder, URLSearchParams, console, Blob, URL:{createObjectURL(blob){exportedBlob=blob;return 'blob:fixture';},revokeObjectURL(url){revokedUrl=url;}}, window:{setTimeout}, document:{body:{appendChild(){}},createElement(tag){assert.equal(tag,'a');return {style:{},setAttribute(){},remove(){},click(){downloadedName=this.download;}};}} };
+const env = { AbortController, localStorage:storage, crypto:webcrypto, TextEncoder, URLSearchParams, console, Blob, URL:{createObjectURL(blob){exportedBlob=blob;return 'blob:fixture';},revokeObjectURL(url){revokedUrl=url;}}, window:{setTimeout,addEventListener(){},removeEventListener(){}}, document:{body:{appendChild(){}},createElement(tag){assert.equal(tag,'a');return {style:{},setAttribute(){},remove(){},click(){downloadedName=this.download;}};}} };
 function compile(file, dependencies={}, suffix='') {
   const result=ts.transpileModule(fs.readFileSync(path.join(root,file),'utf8')+suffix,{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX},reportDiagnostics:true});
   assert.deepEqual((result.diagnostics||[]).filter(d=>d.category===ts.DiagnosticCategory.Error),[]);
@@ -31,7 +31,7 @@ const jsx=(type,props,key)=>({type,props,key});
 const jsxRuntime={jsx,jsxs:jsx,Fragment:Symbol('Fragment')};
 const user='fixture-user', tenant='fixture-tenant', sid='fixture-session', identity=`${tenant}:${user}:${sid}`;
 let fixtureLocale='en-US';
-let pilotResponse=null;
+let pilotResponse=null, pilotError=null, routeSearch='';
 let permission=true, movementPermission=false, shipmentPermission=false, purchasePermission=false, insightsPermission=false, transferPermission=false, catalogPermission=false, activeIdentity={userId:user,tenantId:tenant}, activeSid=sid, unavailable=0;
 const position={product_id:randomUUID(),storage_location_id:randomUUID(),product_name:'Fixture towels',storage_location_name:'Fixture store'};
 const threadId=randomUUID();
@@ -42,7 +42,7 @@ const calls=[], results=new Map();let lastBody, responseThread=thread;let respon
 let guidedLookupFixture=null, followHistoryFixture=null, historyError=null, recoveryError=null;
 async function apiRequest(url,opts={}){
   const method=opts.method||'GET';calls.push({url,method});
-  if(url==='/stock-agent/capabilities?pilot_setup=1')return pilotResponse;
+  if(url==='/stock-agent/capabilities?pilot_setup=1'){if(pilotError)throw pilotError;return pilotResponse;}
   if(guidedLookupFixture && url.startsWith(guidedLookupFixture.prefix))return guidedLookupFixture.result;
   if(url.startsWith('/stock-agent/positions?q='))return {positions:[position],truncated:false};
   if(url.startsWith('/stock-agent/entities?kind=supplier'))return {entities:[{supplier_id:supplierId,supplier_name:'Fixture supplier'},{supplier_id:supplierId2,supplier_name:'Fixture supplier'}],truncated:false};
@@ -80,12 +80,12 @@ async function apiRequest(url,opts={}){
   if(url===`/stock-agent/conversations/${threadId}?expected_version=2`&&method==='DELETE')return {deleted:true};
   throw Error('Unexpected request '+method+' '+url);
 }
-const {StockAgentPilotSetup,StockAgentSession,MovementResult,ShipmentResult,PurchaseOrderResult,ReplenishmentResult,WarehouseResult,TransferResult,CatalogResult,ResultDetailSelect}=compile('components/agent/TenantStockAgent.tsx',{
-  react,'react/jsx-runtime':jsxRuntime,'react-router':{Link:'Link',useLocation:()=>({pathname:'/stock',search:''})},
+const {TenantStockAgent,StockAgentPilotBlocked,StockAgentPilotSetup,StockAgentSession,MovementResult,ShipmentResult,PurchaseOrderResult,ReplenishmentResult,WarehouseResult,TransferResult,CatalogResult,ResultDetailSelect}=compile('components/agent/TenantStockAgent.tsx',{
+  react,'react/jsx-runtime':jsxRuntime,'react-router':{Link:'Link',useLocation:()=>({pathname:'/stock',search:routeSearch})},
   '../../lib/api':{apiRequest,ApiError},'../../lib/auth':{getAccessToken:()=> 'fixture-token',getCurrentTenantSessionId:()=>activeSid,getTenantObservabilityIdentity:()=>activeIdentity},
   '../../lib/permissions':{hasPermission:p=>['products.read','suppliers.read','supplier_catalog.read'].includes(p)?catalogPermission:p==='stock_transfers.read'?transferPermission:p==='insights.read'?insightsPermission:p==='purchase_orders.read'?purchasePermission:p==='stock_movements.read'?movementPermission:p==='shipments.read'||p==='shipment_items.read'?shipmentPermission:permission,TENANT_PERMISSIONS:{STOCK_READ:'stock.read',PRODUCTS_READ:'products.read',SUPPLIERS_READ:'suppliers.read',SUPPLIER_CATALOG_READ:'supplier_catalog.read',STOCK_TRANSFERS_READ:'stock_transfers.read',INSIGHTS_READ:'insights.read',PURCHASE_ORDERS_READ:'purchase_orders.read',STOCK_MOVEMENTS_READ:'stock_movements.read',SHIPMENTS_READ:'shipments.read',SHIPMENT_ITEMS_READ:'shipment_items.read'},TENANT_PERMISSION_SNAPSHOT_EVENT:'fixture'},
   '../../i18n/I18nContext':{useAppTranslation:()=>({locale:fixtureLocale})},'./TenantStockAgent.css':{},'../../lib/stockAgentRecovery':H,'./stockAgentPageContext':C
-},'\nexport { StockAgentPilotSetup, StockAgentSession, MovementResult, ShipmentResult, PurchaseOrderResult, ReplenishmentResult, WarehouseResult, TransferResult, CatalogResult, ResultDetailSelect };');
+},'\nexport { StockAgentPilotBlocked, StockAgentPilotSetup, StockAgentSession, MovementResult, ShipmentResult, PurchaseOrderResult, ReplenishmentResult, WarehouseResult, TransferResult, CatalogResult, ResultDetailSelect };');
 function render(){cursor=0;effects=[];const tree=StockAgentSession({identity,movementAllowed:movementPermission,shipmentAllowed:shipmentPermission,purchaseAllowed:shipmentPermission&&purchasePermission,pathname:'/stock',pageContext:`product_id=${position.product_id}`,onUnavailable:()=>{unavailable++;}});effects.forEach(f=>f());return tree;}
 function flatten(tree){if(!tree||typeof tree!=='object')return [];if(Array.isArray(tree))return tree.flatMap(flatten);return [tree,...flatten(tree.props?.children)];}
 function textOf(x){if(typeof x==='string'||typeof x==='number')return String(x);if(Array.isArray(x))return x.map(textOf).join('');return x&&typeof x==='object'?textOf(x.props?.children):'';}
@@ -967,5 +967,12 @@ async function test(name,fn){await fn();console.log('PASS '+name);count++;}
   await test('02BC explicit setup displays only server-confirmed matching own account selector',async()=>{const tree=await setupFresh({enabled:false,pilot_account:pilotKey});assert.equal(node(tree,n=>n.type==='input').props.value,pilotKey);assert.equal(node(tree,n=>n.type==='input').props.readOnly,true);assert.ok(textOf(tree).includes('not a password or access token'));});
   await test('02BC mismatched selector never displayed; setup fails closed',async()=>{const tree=await setupFresh({enabled:false,pilot_account:`${pilotTenant}:${randomUUID()}`});assert.ok(!flatten(tree).some(n=>n.type==='input'));assert.ok(textOf(tree).includes('Account could not be verified'));});
   await test('02BC setup disappears on session/permission change and never sends an AI request',async()=>{const n=sendCount();await setupFresh({enabled:false,pilot_account:pilotKey});permission=false;assert.equal(setupRender(),null);permission=true;activeIdentity={userId:user,tenantId:tenant};assert.equal(setupRender(),null);assert.equal(sendCount(),n);});
+  function wrapperRender(){for(const s of slots)s?.cleanup?.();slots=[];cursor=0;effects=[];const tree=TenantStockAgent();effects.forEach(f=>f());return tree;}
+  await test('02BC hotfix actual parent selects setup on explicit query and valid identity',async()=>{routeSearch='?agentPilotSetup=1';activeIdentity={userId:pilotUser,tenantId:pilotTenant};permission=true;assert.equal(wrapperRender().type,StockAgentPilotSetup);});
+  await test('02BC hotfix explicit setup shows blocked state with no stock permission and no API call',async()=>{routeSearch='?agentPilotSetup=1';permission=false;const before=calls.length;assert.equal(wrapperRender().type,StockAgentPilotBlocked);const tree=StockAgentPilotBlocked();assert.ok(textOf(tree).includes('stock.read'));assert.ok(!flatten(tree).some(n=>n.type==='input'));assert.equal(calls.length,before);});
+  await test('02BC hotfix missing session and support setup are informational only',async()=>{routeSearch='?agentPilotSetup=1';permission=true;activeSid=null;assert.equal(wrapperRender().type,StockAgentPilotBlocked);assert.ok(textOf(StockAgentPilotBlocked()).includes('active tenant session'));activeSid=sid;activeIdentity={userId:pilotUser,tenantId:pilotTenant,supportSession:true};assert.equal(wrapperRender().type,StockAgentPilotBlocked);assert.ok(textOf(StockAgentPilotBlocked()).includes('support session'));activeIdentity={userId:pilotUser,tenantId:pilotTenant};});
+  await test('02BC hotfix normal page with no permission remains hidden',async()=>{routeSearch='';permission=false;assert.equal(wrapperRender(),null);permission=true;});
+  await test('02BC hotfix backend rejection distinguishes authorization, missing route and unavailable without selector',async()=>{for(const [status,label] of [[403,'401/403'],[404,'404/405'],[503,'currently unavailable']]){pilotError=new ApiError('private server error',status);const tree=await setupFresh(null);assert.ok(textOf(tree).includes(label));assert.ok(!textOf(tree).includes('private server error'));assert.ok(!flatten(tree).some(n=>n.type==='input'));}pilotError=null;});
+  await test('02BC hotfix Croatian blocked setup explains missing stock permission without exposing selector',async()=>{fixtureLocale='hr-HR';permission=false;try{const tree=StockAgentPilotBlocked();assert.ok(textOf(tree).includes('Nije potvrđena dozvola za čitanje zaliha'));assert.ok(!flatten(tree).some(n=>n.type==='input'));}finally{fixtureLocale='en-US';permission=true;}});
   console.log(`${count}/${count} actual component-handler checks PASS (hook and HTTP doubles)`);
 })().catch(err=>{console.error(err);process.exitCode=1;});

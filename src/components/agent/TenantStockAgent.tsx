@@ -192,10 +192,32 @@ export function TenantStockAgent() {
     };
   }, []);
   const identity = actorKey();
+  if (new URLSearchParams(search).get('agentPilotSetup') === '1') {
+    // An explicitly requested setup must not silently disappear when a local
+    // session or permission prerequisite is missing. No selector is disclosed
+    // and no agent API is called until actorKey passes the existing gate.
+    return identity ? <StockAgentPilotSetup key={identity} identity={identity} /> : <StockAgentPilotBlocked />;
+  }
   if (!identity) return null;
-  if (new URLSearchParams(search).get('agentPilotSetup') === '1') return <StockAgentPilotSetup key={identity} identity={identity} />;
   const movementAllowed = hasPermission(TENANT_PERMISSIONS.STOCK_MOVEMENTS_READ);
   return <StockAgentAvailability key={`${identity}:${movementAllowed}:${shipmentPermission()}:${purchaseOrderPermission()}:${hasPermission(TENANT_PERMISSIONS.STOCK_TRANSFERS_READ)}:${catalogPermission()}:${hasPermission(TENANT_PERMISSIONS.INSIGHTS_READ)}`} purchaseAllowed={purchaseOrderPermission()} shipmentAllowed={shipmentPermission()} movementAllowed={movementAllowed} identity={identity} pathname={pathname} pageContext={stockAgentPageContext(pathname, search)} />;
+}
+
+// This is an informational state only, not a way to enable or authorize the agent.
+function StockAgentPilotBlocked() {
+  const { locale } = useAppTranslation();
+  const hr = locale === 'hr-HR';
+  const current = getTenantObservabilityIdentity(getAccessToken());
+  const message = current?.supportSession
+    ? (hr ? 'Test nije dostupan u sesiji podrške.' : 'Pilot setup is unavailable in a support session.')
+    : !current?.tenantId || !current.userId || !getCurrentTenantSessionId()
+      ? (hr ? 'Nije potvrđena aktivna korisnička sesija.' : 'An active tenant session could not be verified.')
+      : (hr ? 'Nije potvrđena dozvola za čitanje zaliha (stock.read).' : 'Stock read permission (stock.read) could not be verified.');
+  return <aside className="sm-agent-root" style={{zIndex: 1500}} aria-label={hr?'Priprema testnog računa':'Pilot account setup'}>
+    <div className="sm-agent-panel"><div className="sm-agent-header"><h2>{hr?'Testni račun agenta':'Agent pilot account'}</h2></div>
+      <div className="sm-agent-content"><p role="status">{message}</p></div>
+    </div>
+  </aside>;
 }
 
 // Explicit setup view; displays only the current authenticated account selector.
@@ -205,7 +227,7 @@ function StockAgentPilotSetup({ identity }: { identity: string }) {
   const { locale } = useAppTranslation();
   const hr = locale === 'hr-HR';
   const [account, setAccount] = useState('');
-  const [status, setStatus] = useState<'loading'|'ready'|'error'>('loading');
+  const [status, setStatus] = useState<'loading'|'ready'|'error'|'unauthorized'|'missing'|'unavailable'>('loading');
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
@@ -215,15 +237,28 @@ function StockAgentPilotSetup({ identity }: { identity: string }) {
       const current = identity.split(':');
       if (parts.length !== 2 || !parts.every(exactDetailId) || parts.some((p,i) => p.toLowerCase() !== current[i]?.toLowerCase())) { setStatus('error'); return; }
       setAccount(parts.join(':')); setStatus('ready');
-    }).catch(() => { if (active && actorKey() === identity) setStatus('error'); });
+    }).catch(error => {
+      if (!active || actorKey() !== identity) return;
+      if (error instanceof ApiError) {
+        if (error.status === 401 || error.status === 403) { setStatus('unauthorized'); return; }
+        if (error.status === 404 || error.status === 405) { setStatus('missing'); return; }
+        if (error.status === 0 || error.status >= 500) { setStatus('unavailable'); return; }
+      }
+      setStatus('error');
+    });
     return () => { active = false; controller.abort(); };
   }, [identity]);
   if (actorKey() !== identity) return null;
-  return <aside className="sm-agent-root" aria-label={hr?'Priprema testnog računa':'Pilot account setup'}>
+  const message = status === 'loading' ? (hr?'Učitavanje…':'Loading…')
+    : status === 'unauthorized' ? (hr?'Backend nije potvrdio pristup ovom računu (401/403).':'The backend did not authorize this account (401/403).')
+    : status === 'missing' ? (hr?'Backend ruta agenta nije pronađena (404/405).':'The agent backend route was not found (404/405).')
+    : status === 'unavailable' ? (hr?'Backend trenutačno nije dostupan za provjeru računa.':'The backend is currently unavailable for account verification.')
+    : (hr?'Račun nije potvrđen.':'Account could not be verified.');
+  return <aside className="sm-agent-root" style={{zIndex: 1500}} aria-label={hr?'Priprema testnog računa':'Pilot account setup'}>
     <div className="sm-agent-panel"><div className="sm-agent-header"><h2>{hr?'Testni račun agenta':'Agent pilot account'}</h2></div>
       <div className="sm-agent-content">
         <p>{hr?'Vrijednost postavke AI_AGENT_PILOT_ACCOUNT na Renderu. Ovo nije lozinka ni pristupni token.':'Value for AI_AGENT_PILOT_ACCOUNT on Render. This is not a password or access token.'}</p>
-        {status==='ready'?<input aria-label="AI_AGENT_PILOT_ACCOUNT" readOnly value={account} onFocus={event=>event.currentTarget.select()} />:<p role="status">{status==='loading'?(hr?'Učitavanje…':'Loading…'):(hr?'Račun nije potvrđen.':'Account could not be verified.')}</p>}
+        {status==='ready'?<input aria-label="AI_AGENT_PILOT_ACCOUNT" readOnly value={account} onFocus={event=>event.currentTarget.select()} />:<p role="status">{message}</p>}
         <small>{hr?'Za povratak ukloni agentPilotSetup=1 iz adrese ili otvori drugu stranicu.':'To return, remove agentPilotSetup=1 from the address or navigate to another page.'}</small>
       </div>
     </div>
