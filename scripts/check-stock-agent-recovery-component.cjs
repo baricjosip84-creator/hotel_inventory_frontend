@@ -881,5 +881,37 @@ async function test(name,fn){await fn();console.log('PASS '+name);count++;}
   await test('02AV Croatian priority prepares scope without auto send',async()=>{
     let tree=await followStart('Current stock','read_stock_position',warehouseHistory(pagedWarehouse));fixtureLocale='hr-HR';try{tree=render();node(renderWarehouse(tree),n=>n.type==='select'&&n.props['aria-label']==='Pripremi drugi prioritet na ovoj stranici').props.onChange({target:{value:'remaining_gap'}});tree=render();assert.ok(button(tree,'Pitaj asistenta').props.disabled);button(tree,'Potvrdi razjašnjeni opseg').props.onClick();tree=agreeWarehouse(render());await filterSend(tree);assert.equal(lastBody.warehouse_filter.priority,'remaining_gap');}finally{fixtureLocale='en-US';}
   });
+  // 02AW: complete explicit fresh-read coverage and exact historical stock comparisons.
+  const simpleRefresh='Prepare fresh read of this result';
+  for(const [op,evidence,selection] of [['read_stock_position',stockResult,position],['read_shipment_lines',{...shipmentEvidence,target_labels:labelled},position],['read_replenishment_need',needEvidence,position],['read_product_procurement_context',catalogEvidence,position],['read_product_procurement_context',{...catalogEvidence,stock:null},productOnly]])await test('02AW fresh read '+op+' '+(selection.storage_location_id?'position':'product only'),async()=>{
+    let tree=await followStart('Current stock','read_stock_position',positionHistory(op,evidence,selection));const before=calls.length;button(tree,simpleRefresh).props.onClick();tree=render();assert.equal(calls.length,before);assert.ok(button(tree,'Ask assistant').props.disabled);tree=reviewDraft(tree);await filterSend(tree);assert.deepEqual(lastBody.selection,{product_id:selection.product_id,storage_location_id:selection.storage_location_id});assert.equal(lastBody.operation??'read_stock_position',op);assert.ok(!lastBody.reuse_last_position&&!lastBody.shipment_filter&&!lastBody.purchase_order_filter&&!lastBody.movement_range);
+  });
+  await test('02AW simple refresh denies mismatched, missing and filtered evidence',async()=>{
+    for(const [op,evidence] of [['read_stock_position',{found:false,position:null}],['read_stock_position',{...stockResult,position:{...stockResult.position,storage_location_id:randomUUID()}}],['read_shipment_lines',shipmentEvidence],['read_shipment_lines',{...filteredEvidence,target_labels:labelled}],['read_replenishment_need',{...needEvidence,stock:{...needEvidence.stock,product_id:randomUUID()}}]]){const tree=await followStart('Current stock','read_stock_position',positionHistory(op,evidence));assert.ok(!hasButton(tree,simpleRefresh));}
+  });
+  await test('02AW fresh catalog callback denied after permission revocation',async()=>{
+    let tree=await followStart('Current stock','read_stock_position',catalogOnly);const old=button(tree,simpleRefresh).props.onClick;catalogPermission=false;const before=calls.length;old();tree=render();assert.equal(calls.length,before);assert.ok(!hasButton(tree,simpleRefresh));
+  });
+  const compareLabel='Compare recorded stock readings';
+  const stockTurn=(base,qty,extra={},turnExtra={})=>({...base,operation:'read_stock_position',selection:position,evidence:{found:true,position:{...position,unit:'pcs',quantity_on_hand:qty,...extra}},...turnExtra});
+  const stockPair=(a,b)=>({...thread,turns:[a,b]});
+  const compareText=tree=>textOf(node(tree,n=>n.type==='details'&&textOf(n).includes(compareLabel)));
+  await test('02AW recorded exact decimal deltas, signed values, zero and absent optional metrics',async()=>{
+    const a=stockTurn(thread.turns[0],'9007199254740993.125',{reserved_quantity:'4.50',projected_free_quantity:'-0.125',usable_lot_quantity:'2.00'});
+    const b=stockTurn(thread.turns[1],'9007199254740993.250',{reserved_quantity:'4.5',projected_free_quantity:'-0.375',usable_free_quantity:'1'});
+    const tree=await followStart('Current stock','read_stock_position',stockPair(a,b));const detail=node(tree,n=>n.type==='details'&&textOf(n).includes(compareLabel));const rows=flatten(detail).filter(n=>n.type==='tr').map(n=>flatten(n).filter(x=>x.type==='td').map(textOf));assert.deepEqual(rows.slice(1),[['9007199254740993.125','9007199254740993.250','+0.125'],['4.50','4.5','0'],['-0.125','-0.375','-0.25']]);assert.ok(compareText(tree).includes('Historical readings only'));assert.ok(!compareText(tree).includes('Usable lot stock'));
+  });
+  await test('02AW comparison rejects other position, unavailable history, mixed units, invalid timestamps and invalid numerics',async()=>{
+    const b=stockTurn(thread.turns[1],'2');
+    const different={...position,storage_location_id:randomUUID()};
+    for(const a of [stockTurn(thread.turns[0],'1',{...different},{selection:different}),stockTurn(thread.turns[0],'1',{}, {unavailable:true}),stockTurn(thread.turns[0],'1',{unit:'kg'}),stockTurn(thread.turns[0],'1',{}, {created_at:'invalid'}),stockTurn(thread.turns[0],'1e3')]){const tree=await followStart('Current stock','read_stock_position',stockPair(a,b));assert.ok(!textOf(tree).includes(compareLabel));}
+  });
+  await test('02AW comparison uses nearest visible matching read, does not bridge unit change',async()=>{
+    const a=stockTurn(thread.turns[0],'1');const other={...position,product_id:randomUUID()};const b=stockTurn({...thread.turns[0],created_at:'2026-12-10T00:00:00.500Z'},'9',other,{selection:other});const c=stockTurn(thread.turns[1],'3');
+    let tree=await followStart('Current stock','read_stock_position',{...thread,version:3,turns:[a,b,c]});assert.ok(compareText(tree).includes('+2'));tree=await followStart('Current stock','read_stock_position',{...thread,version:3,turns:[a,stockTurn(b,'2',{unit:'kg'}),c]});assert.ok(!textOf(tree).includes(compareLabel));
+  });
+  await test('02AW Croatian historical comparison and fresh read remain explicit',async()=>{
+    let tree=await followStart('Current stock','read_stock_position',stockPair(stockTurn(thread.turns[0],'1'),stockTurn(thread.turns[1],'2')));fixtureLocale='hr-HR';try{tree=render();assert.ok(textOf(tree).includes('Usporedi evidentirana očitanja zalihe'));assert.ok(textOf(tree).includes('Samo povijesna očitanja'));const before=calls.length;button(tree,'Pripremi novo čitanje ovog rezultata').props.onClick();tree=render();assert.equal(calls.length,before);assert.ok(button(tree,'Pitaj asistenta').props.disabled);}finally{fixtureLocale='en-US';}
+  });
   console.log(`${count}/${count} actual component-handler checks PASS (hook and HTTP doubles)`);
 })().catch(err=>{console.error(err);process.exitCode=1;});

@@ -67,6 +67,43 @@ function recordedDetailTarget(turn:Turn):Position|null {
     return {...selectedIds(selection),product_name:evidence.product_name,storage_location_name:''};
   return null;
 }
+// Simple refresh is an explicit new exact-target read, never a cached answer.
+function simpleRefreshTarget(turn:Turn):Position|null {
+  const op=turn.operation??'read_stock_position',e=turn.evidence;
+  if(!e||turn.unavailable||!stockAgentExactReadTarget(op,turn.selection))return null;
+  if(op==='read_replenishment_need'&&'scope' in e&&e.scope==='replenishment_need'){
+    const p=e.stock;
+    return p.product_id===turn.selection?.product_id&&p.storage_location_id===turn.selection?.storage_location_id&&p.product_name&&p.storage_location_name?p:null;
+  }
+  if(op==='read_stock_position'||op==='read_product_procurement_context'||op==='read_shipment_lines'&&'scope' in e&&e.scope==='latest_shipment_lines')return recordedDetailTarget(turn);
+  return null;
+}
+// Exact decimal arithmetic, with the same bounded input contract as stockEvidenceMetrics.
+function recordedDelta(before:string,after:string):string {
+  const scale=Math.max(before.split('.')[1]?.length??0,after.split('.')[1]?.length??0);
+  const scaled=(v:string)=>{const [whole,fraction='']=v.replace(/^-/,'').split('.');return BigInt(whole+fraction.padEnd(scale,'0'))*(v.startsWith('-')?BigInt(-1):BigInt(1));};
+  const delta=scaled(after)-scaled(before),digits=(delta<BigInt(0)?-delta:delta).toString().padStart(scale+1,'0');
+  const value=scale?digits.slice(0,-scale)+(digits.slice(-scale).replace(/0+$/,'')?'.'+digits.slice(-scale).replace(/0+$/,''):''):digits;
+  return (delta<BigInt(0)?'-':delta>BigInt(0)?'+':'')+value;
+}
+function comparableStock(turn:Turn){
+  if((turn.operation??'read_stock_position')!=='read_stock_position'||!recordedDetailTarget(turn)||!turn.evidence||!('found' in turn.evidence))return null;
+  const p=turn.evidence.position;
+  return p&&typeof p.unit==='string'&&p.unit.trim()&&Number.isFinite(Date.parse(turn.created_at))?p:null;
+}
+function recordedStockComparison(turn:Turn,prior:Turn[]){
+  const current=comparableStock(turn);if(!current)return null;
+  // Use only the most recent prior visible exact-position stock read. Do not skip
+  // a changed unit and misleadingly compare to an older compatible observation.
+  for(let i=prior.length-1;i>=0;i--){const previous=prior[i],p=comparableStock(previous);
+    if(!p||p.product_id!==current.product_id||p.storage_location_id!==current.storage_location_id)continue;
+    if(p.unit!==current.unit||Date.parse(previous.created_at)>Date.parse(turn.created_at))return null;
+    const before=stockEvidenceMetrics(p),after=stockEvidenceMetrics(current);
+    const rows=after.flatMap(metric=>{const old=before.find(x=>x.key===metric.key);return old?[{...metric,before:old.value,delta:recordedDelta(old.value,metric.value)}]:[];});
+    return rows.length?{previous:previous.created_at,current:turn.created_at,unit:current.unit,rows}:null;
+  }
+  return null;
+}
 // Only explicit refresh actions may carry recorded commercial filters forward.
 function recordedCommercialFilter(turn:Turn):ShipmentFilter|null {
   const e=turn.evidence;
@@ -491,6 +528,20 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
   function inventoryRefreshControl(turn:Turn){
     if(!recordedInventoryFilter(turn)||!permittedReadOperations.includes(turn.operation!))return null;
     return <button type="button" disabled={busy||cancelBusy||uncertain||(thread?.version??20)>=20} onClick={()=>prepareInventoryRefresh(turn)}>{tr('Prepare fresh inventory read','Pripremi novo čitanje zaliha')}</button>;
+  }
+  function simpleRefreshControl(turn:Turn){
+    const target=simpleRefreshTarget(turn),next=turn.operation??'read_stock_position';
+    if(!target||!target.product_id||next==='read_warehouse_replenishment'||!permittedReadOperations.includes(next))return null;
+    return <button type="button" disabled={busy||cancelBusy||uncertain||(thread?.version??20)>=20} onClick={()=>prepareResultDetail(turn,target.product_id!,next)}>{tr('Prepare fresh read of this result','Pripremi novo čitanje ovog rezultata')}</button>;
+  }
+  function stockComparisonControl(turn:Turn,index:number){
+    if(!thread||!valid())return null;
+    const comparison=recordedStockComparison(turn,thread.turns.slice(0,index));if(!comparison)return null;
+    return <details><summary>{tr('Compare recorded stock readings','Usporedi evidentirana očitanja zalihe')}</summary>
+      <p>{formatDate(comparison.previous)} → {formatDate(comparison.current)} · {comparison.unit}</p>
+      <p>{tr('Historical readings only. Differences are not live quantities or movement totals.','Samo povijesna očitanja. Razlike nisu aktualne količine ni zbrojevi kretanja.')}</p>
+      <table><thead><tr><th>{tr('Metric','Pokazatelj')}</th><th>{tr('Previous','Prethodno')}</th><th>{tr('Recorded','Evidentirano')}</th><th>{tr('Difference','Razlika')}</th></tr></thead><tbody>{comparison.rows.map(metric=><tr key={metric.key}><th scope="row">{tr(metric.en,metric.hr)}</th><td>{metric.before}</td><td>{metric.value}</td><td>{metric.delta}</td></tr>)}</tbody></table>
+    </details>;
   }
   function resultDetailActions(turn:Turn,target?:Position):DetailActions {
     const operations=permittedReadOperations.filter(op=>target?stockAgentExactReadTarget(op,target)&&op!=='read_warehouse_replenishment':op!=='read_purchase_order_lines');
@@ -1072,7 +1123,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
                 {stockEvidenceMetrics(turn.evidence.position).map(metric => <span key={metric.key}>{tr(metric.en, metric.hr)}: <strong>{metric.value} {(turn.evidence as Evidence).position!.unit}</strong><br /></span>)}
                 {stockAgentProductLink(turn.evidence.position.product_id) && <Link to={stockAgentProductLink(turn.evidence.position.product_id)!}>{tr('Open product stock', 'Otvori zalihu proizvoda')}</Link>}
               </p> : <p>{tr('No visible stock position. This does not mean zero.', 'Nema vidljive pozicije zalihe. To ne znači nula.')}</p>}
-              {recordedDetailControl(turn)}{commercialRefreshControl(turn)}{inventoryRefreshControl(turn)}
+              {recordedDetailControl(turn)}{commercialRefreshControl(turn)}{inventoryRefreshControl(turn)}{simpleRefreshControl(turn)}{stockComparisonControl(turn,index)}
             </>}
           </article>)}
         </div>}
