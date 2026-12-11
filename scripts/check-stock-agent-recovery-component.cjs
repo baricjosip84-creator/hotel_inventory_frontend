@@ -71,7 +71,8 @@ async function apiRequest(url,opts={}){
     return results.get(url.split('/').at(-1))||{status:'not_confirmed'};
   }
   if(url==='/stock-agent/conversations')return {conversations:[thread]};
-  if(url===`/stock-agent/conversations/${threadId}`)return followHistoryFixture??thread;
+  if(url===`/stock-agent/conversations/${threadId}`){if(pauseExport)await pauseExport;return followHistoryFixture??thread;}
+  if(url===`/stock-agent/conversations/${threadId}?expected_version=2`&&method==='DELETE')return {deleted:true};
   throw Error('Unexpected request '+method+' '+url);
 }
 const {StockAgentSession,MovementResult,ShipmentResult,PurchaseOrderResult,ReplenishmentResult,WarehouseResult,TransferResult,CatalogResult}=compile('components/agent/TenantStockAgent.tsx',{
@@ -283,6 +284,18 @@ async function test(name,fn){await fn();console.log('PASS '+name);count++;}
   });
   await test('session change before metadata export response prevents download',async()=>{
     H.clearStockAgentRecovery();remount();let tree=await open();downloadedName=null;let release;pauseExport=new Promise(r=>{release=r;});button(tree,'Export request metadata').props.onClick();activeSid='other-session';release();await settle();assert.equal(downloadedName,null);pauseExport=null;activeSid=sid;
+  });
+  async function openFixtureThread(){H.clearStockAgentRecovery();remount();let tree=await open();const select=node(tree,n=>n.type==='select'&&flatten(n).some(x=>x.type==='option'&&x.props.value===threadId));select.props.onChange({target:{value:threadId}});return settle();}
+  await test('visible conversation export re-fetches owner history, masks unavailable turns and excludes private top-level fields',async()=>{
+    let tree=await openFixtureThread();const before=sendCount();const pointers=JSON.stringify([...store]);const prev=calls.length;
+    followHistoryFixture={...thread,turns:[{...thread.turns[0],request_hash:'MUST_NOT_EXPORT',internal_session:'MUST_NOT_EXPORT'},{...thread.turns[1],question:'MUST_NOT_EXPORT',unavailable:true}]};
+    button(tree,'Export visible conversation').props.onClick();await settle();assert.equal(downloadedName,'agent-conversation.json');const raw=await exportedBlob.text();const file=JSON.parse(raw);assert.equal(file.scope,'own_visible_conversation_only');assert.equal(file.turns[1].unavailable,true);assert.ok(!raw.includes('MUST_NOT_EXPORT'));assert.ok(calls.slice(prev).some(x=>x.url==='/stock-agent/conversations/'+threadId&&x.method==='GET'));assert.equal(sendCount(),before);assert.equal(JSON.stringify([...store]),pointers);followHistoryFixture=null;
+  });
+  await test('planning permission change while history export pending prevents private file download',async()=>{
+    insightsPermission=false;let tree=await openFixtureThread();downloadedName=null;let release;pauseExport=new Promise(r=>{release=r;});button(tree,'Export visible conversation').props.onClick();insightsPermission=true;release();await new Promise(r=>setTimeout(r,20));assert.equal(downloadedName,null);pauseExport=null;insightsPermission=false;remount();
+  });
+  await test('delete confirmation submits exact reviewed version instead of unconditional deletion',async()=>{
+    let tree=await openFixtureThread();button(tree,'Delete conversation').props.onClick();tree=render();const before=sendCount();button(tree,'Confirm deletion').props.onClick();tree=await settle();assert.ok(calls.some(x=>x.method==='DELETE'&&x.url==='/stock-agent/conversations/'+threadId+'?expected_version=2'));assert.equal(sendCount(),before);assert.ok(!flatten(tree).some(n=>n.type==='button'&&textOf(n)==='Export visible conversation'));
   });
   await test('local question guidance chooses allowed operation only on explicit click, clears old target and consent, then sends exact catalog product',async()=>{
     catalogPermission=true;shipmentPermission=false;responseMode='success';H.clearStockAgentRecovery();remount();let tree=await open();

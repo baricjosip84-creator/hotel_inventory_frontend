@@ -65,7 +65,7 @@ export function TenantStockAgent() {
   const identity = actorKey();
   if (!identity) return null;
   const movementAllowed = hasPermission(TENANT_PERMISSIONS.STOCK_MOVEMENTS_READ);
-  return <StockAgentAvailability key={`${identity}:${movementAllowed}:${shipmentPermission()}:${purchaseOrderPermission()}:${hasPermission(TENANT_PERMISSIONS.STOCK_TRANSFERS_READ)}:${catalogPermission()}`} purchaseAllowed={purchaseOrderPermission()} shipmentAllowed={shipmentPermission()} movementAllowed={movementAllowed} identity={identity} pathname={pathname} pageContext={stockAgentPageContext(pathname, search)} />;
+  return <StockAgentAvailability key={`${identity}:${movementAllowed}:${shipmentPermission()}:${purchaseOrderPermission()}:${hasPermission(TENANT_PERMISSIONS.STOCK_TRANSFERS_READ)}:${catalogPermission()}:${hasPermission(TENANT_PERMISSIONS.INSIGHTS_READ)}`} purchaseAllowed={purchaseOrderPermission()} shipmentAllowed={shipmentPermission()} movementAllowed={movementAllowed} identity={identity} pathname={pathname} pageContext={stockAgentPageContext(pathname, search)} />;
 }
 
 function StockAgentAvailability({ identity, pathname, pageContext, movementAllowed, shipmentAllowed, purchaseAllowed }: { identity: string; pathname: string; pageContext: string; movementAllowed: boolean; shipmentAllowed: boolean; purchaseAllowed?: boolean }) {
@@ -799,6 +799,25 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
       await refreshList();
     }, true);
   }
+  function downloadPrivateJson(file: unknown, name: string) {
+    if (!valid()) return;
+    const url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }));
+    const anchor = document.createElement('a');
+    try { anchor.href = url; anchor.download = name; anchor.style.display = 'none'; anchor.tabIndex = -1; anchor.setAttribute('aria-hidden', 'true'); document.body.appendChild(anchor); anchor.click(); }
+    finally { anchor.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 0); }
+  }
+  function exportConversation() {
+    if (!thread) return;
+    const id = thread.id;
+    void perform(async () => {
+      // Always re-fetch; never export cached evidence after permissions change.
+      const result = await apiRequest<Thread>(`${BASE}/conversations/${id}`);
+      if (!valid()) return;
+      if (result.id !== id || !Array.isArray(result.turns) || result.turns.length !== result.version || result.version < 1 || result.version > 20) throw new Error('Invalid conversation');
+      const file = {scope:'own_visible_conversation_only', id:result.id, version:result.version, created_at:result.created_at, updated_at:result.updated_at, turns:result.turns.map(turn=>turn.unavailable ? {created_at:turn.created_at,unavailable:true,historical:true} : {created_at:turn.created_at,question:turn.question,selection:turn.selection,evidence:turn.evidence,operation:turn.operation,historical:true})};
+      downloadPrivateJson(file,'agent-conversation.json');
+    });
+  }
   function exportControls() {
     void perform(async () => {
       const result = await apiRequest<{ scope: string; retention_days: number; cleanup_enabled: boolean; requests: { status: string; started_at: string }[] }>(`${BASE}/request-controls-export`);
@@ -806,16 +825,13 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
       if (result.scope !== 'own_request_control_metadata_only' || !Array.isArray(result.requests) || result.requests.length > 4096) throw new Error('Invalid request metadata');
       // Explicit allowlist; do not persist response in component state or storage.
       const file = { scope: result.scope, retention_days: result.retention_days, cleanup_enabled: result.cleanup_enabled, requests: result.requests.map(row => ({ status: row.status, started_at: row.started_at })) };
-      const url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }));
-      const anchor = document.createElement('a');
-      try { anchor.href = url; anchor.download = 'agent-request-metadata.json'; anchor.style.display = 'none'; anchor.tabIndex = -1; anchor.setAttribute('aria-hidden', 'true'); document.body.appendChild(anchor); anchor.click(); }
-      finally { anchor.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 0); }
+      downloadPrivateJson(file,'agent-request-metadata.json');
     });
   }
   function remove() {
     if (!thread || !deletePending || uncertain) return;
     void perform(async () => {
-      await apiRequest<{ deleted: boolean }>(`${BASE}/conversations/${thread.id}`, {
+      await apiRequest<{ deleted: boolean }>(`${BASE}/conversations/${thread.id}?expected_version=${thread.version}`, {
         method: 'DELETE', idempotencyKey: privateAgentMutationKey(), skipMutationFeedback: true
       });
       if (!valid()) return;
@@ -844,8 +860,10 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
           <button type="button" disabled={busy || cancelBusy} onClick={exportControls}>{tr('Export request metadata', 'Izvezi metapodatke zahtjeva')}</button>
           {pendingCount > 0 && <button type="button" disabled={cancelBusy} onClick={() => void cancelRequest()}>{cancelBusy ? tr('Requesting cancellation…', 'Tražim otkazivanje…') : tr('Request cancellation', 'Zatraži otkazivanje')}</button>}
           {uncertain && pendingCount > 0 && <button type="button" disabled={busy || cancelBusy} onClick={discardRecovery}>{tr('Discard recovery link (does not cancel request)', 'Odbaci poveznicu za oporavak (ne otkazuje zahtjev)')}</button>}
+          {thread && <button type="button" disabled={busy || cancelBusy} onClick={exportConversation}>{tr('Export visible conversation', 'Izvezi vidljivi razgovor')}</button>}
           {thread && <button type="button" disabled={busy || uncertain} onClick={() => setDeletePending(true)}>{tr('Delete conversation', 'Izbriši razgovor')}</button>}
         </div>
+        {thread && <p className="sm-agent-note">{tr('Conversation export includes only currently accessible recorded turns. Downloads are private files on your device; this is not a full account-data export.', 'Izvoz razgovora uključuje samo trenutno dostupne evidentirane dijelove. Preuzete datoteke privatne su datoteke na tvom uređaju; ovo nije potpuni izvoz podataka računa.')}</p>}
         {recoveryUnavailable && <p className="sm-agent-note" role="status">{tr('Recovery storage could not be updated or read. Sending is blocked; reload history after storage becomes available. A saved or stopped result is not resent.', 'Pohranu za oporavak nije moguće ažurirati ili pročitati. Slanje je blokirano; ponovno učitaj povijest kad pohrana bude dostupna. Spremljeni ili zaustavljeni zahtjev ne šalje se ponovno.')}</p>}
         {uncertain && pendingCount > 1 && <p className="sm-agent-note" role="status">{tr('Several interrupted requests exist. Checking the oldest first. Reload to check the next one after recovery or discard.', 'Postoji više prekinutih zahtjeva. Prvo se provjerava najstariji. Nakon oporavka ili odbacivanja ponovno učitaj za sljedeći.')}</p>}
         {deletePending && <div className="sm-agent-confirm" role="group" aria-label={tr('Confirm history deletion', 'Potvrda brisanja povijesti')}>
