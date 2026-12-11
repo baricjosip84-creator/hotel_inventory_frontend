@@ -38,7 +38,8 @@ const detailReads = [
   {id:'read_purchase_order_lines', en:'Purchase orders', hr:'Narudžbenice'},
 ] as const;
 type DetailRead = typeof detailReads[number]['id'];
-type DetailActions = {operations:readonly Operation[]; disabled:boolean; prepare:(productId:string,next:DetailRead)=>void};
+type DetailActions = {operations:readonly Operation[]; disabled:boolean; prepare:(productId:string,next:DetailRead,supplierId?:string)=>void};
+const exactDetailId=(id:string)=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 type Turn = { operation?: Operation; created_at: string; historical: true; unavailable?: boolean; question?: string; selection?: Selection; evidence?: Evidence | MovementEvidence | ShipmentEvidence | PurchaseOrderEvidence | ReplenishmentEvidence | WarehouseEvidence | TransferEvidence | CatalogEvidence };
 type Summary = { id: string; version: number; created_at: string; updated_at: string };
 type Thread = Summary & { turns: Turn[] };
@@ -255,8 +256,11 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
   const filterHint=followClarification?.period||newTargetPeriod?{kind:'manual' as const}:followClarification?.filters?{kind:'suggested' as const,filters:followClarification.filters,targetQuestion:question}:followClarification?{kind:'manual' as const}:permittedReadOperations.includes(operation)?suggestStockAgentFilters(question,operation):{kind:'none' as const};
   const filterStale=!!filterSource&&(filterSource.question!==question.trim()||filterSource.operation!==operation);
   const filterReviewRequired=filterHint.kind!=='none'&&(!filterSource||filterStale);
-  const guidedSupplierRequired = !!newTargetPeriod?.lookup.supplierFilter || explicitCommercialSupplier(question,operation) || (questionSource === question.trim() && !!guidedLookup?.supplierFilter);
-  const guidedReady = !!guidedLookup && !(guidedLookup.kind==='supplier'&&catalogSupplier) && questionSource === question.trim() && validGuidedLookupTerm(query) && permittedReadOperations.includes(operation);
+  // Generated supplier-specific drafts carry an explicit exact UUID in the question.
+  const detailSupplierCandidate=detailDraft&&(operation==='read_shipment_lines'||operation==='read_purchase_order_lines')?question.match(/^(?:Shipments|Purchase orders|Pošiljke|Narudžbenice) (?:supplier|dobavljač): ([0-9a-f-]{36})$/i)?.[1]??'':'';
+  const detailSupplierId=exactDetailId(detailSupplierCandidate)?detailSupplierCandidate:'';
+  const guidedSupplierRequired = !!detailSupplierId || !!newTargetPeriod?.lookup.supplierFilter || explicitCommercialSupplier(question,operation) || (questionSource === question.trim() && !!guidedLookup?.supplierFilter);
+  const guidedReady = !detailSupplierId && !!guidedLookup && !(guidedLookup.kind==='supplier'&&catalogSupplier) && questionSource === question.trim() && validGuidedLookupTerm(query) && permittedReadOperations.includes(operation);
 
   const [warehouseSearch,setWarehouseSearch]=useState('');
   const [warehousePage,setWarehousePage]=useState('1');
@@ -285,7 +289,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
   const filteredShipment=operation==='read_shipment_lines'&&shipmentMode==='filtered';
   const supplierLookupKey=JSON.stringify([identity,thread?.id,thread?.version,contextKey,question.trim(),operation,shipmentKey,filteredShipment]);
   const latestSupplierLookupKey=useRef(supplierLookupKey);latestSupplierLookupKey.current=supplierLookupKey;
-  const shipmentFilterInvalid=((filteredShipment||purchase)&&!!supplierSearch.trim()&&(!shipmentSupplier||supplierSearchInvalid))||(!!filterSource&&operation==='read_shipment_lines'&&!filteredShipment)||(guidedSupplierRequired&&(!shipmentSupplier||(!purchase&&!filteredShipment)))||(filteredShipment||purchase)&&(!shipmentDateValid(shipmentAsOf)||!!shipmentFrom&&!shipmentDateValid(shipmentFrom)||!!shipmentThrough&&!shipmentDateValid(shipmentThrough)||!!shipmentFrom&&!!shipmentThrough&&shipmentFrom>shipmentThrough||!!shipmentSupplier&&(supplierOptions?.key!==shipmentKey||!supplierOptions.suppliers.some(s=>s.supplier_id===shipmentSupplier)));
+  const shipmentFilterInvalid=(!!detailSupplierId&&shipmentSupplier!==detailSupplierId)||((filteredShipment||purchase)&&!!supplierSearch.trim()&&(!shipmentSupplier||supplierSearchInvalid))||(!!filterSource&&operation==='read_shipment_lines'&&!filteredShipment)||(guidedSupplierRequired&&(!shipmentSupplier||(!purchase&&!filteredShipment)))||(filteredShipment||purchase)&&(!shipmentDateValid(shipmentAsOf)||!!shipmentFrom&&!shipmentDateValid(shipmentFrom)||!!shipmentThrough&&!shipmentDateValid(shipmentThrough)||!!shipmentFrom&&!!shipmentThrough&&shipmentFrom>shipmentThrough||!!shipmentSupplier&&(supplierOptions?.key!==shipmentKey||!supplierOptions.suppliers.some(s=>s.supplier_id===shipmentSupplier)));
   useEffect(()=>{setShipmentSupplier('');setSupplierOptions(null);setConfirmed(false);setSupplierSearch('');latestSupplierSearch.current='';},[shipmentKey]);
   useEffect(()=>{setShipmentStatus(purchase?'open':'all');setConfirmed(false);},[purchase]);
   useEffect(()=>{if(filterStale){resetSuggestedFilters();}},[filterStale]);
@@ -321,12 +325,12 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
     const supplier=commercialDraft.supplier_id;
     const supplierName=supplierOptions?.key===shipmentKey?supplierOptions.suppliers.find(item=>item.supplier_id===supplier)?.supplier_name:undefined;
     scopeRows.push([tr('Status','Status'),scopeStatus(commercialDraft.status)],
-      [tr('Supplier','Dobavljač'),supplier?[supplierName,supplier].filter(Boolean).join(' · '):supplierSearch.trim()?tr('Exact supplier required','Potreban točan dobavljač'):tr('All suppliers','Svi dobavljači')],
+      [tr('Supplier','Dobavljač'),supplier?[supplierName,supplier].filter(Boolean).join(' · '):(supplierSearch.trim()||detailSupplierId)?tr('Exact supplier required','Potreban točan dobavljač')+(detailSupplierId?' · '+detailSupplierId:''):tr('All suppliers','Svi dobavljači')],
       [tr('Reference date','Referentni datum'),commercialDraft.as_of||tr('Required — missing','Obvezno — nedostaje')],
       [purchase?tr('Expected date from (inclusive)','Očekivani datum od (uključivo)'):tr('Delivery date from (inclusive)','Datum isporuke od (uključivo)'),scopeDate(commercialDraft.from_date)],
       [purchase?tr('Expected date through (inclusive)','Očekivani datum do (uključivo)'):tr('Delivery date through (inclusive)','Datum isporuke do (uključivo)'),scopeDate(commercialDraft.through_date)],
       [tr('Data scope','Opseg podataka'),purchase?tr('Organization-wide orders, not a warehouse','Narudžbenice organizacije, ne skladišta'):tr('Filtered shipment lines, up to 50','Filtrirane stavke pošiljki, do 50')]);
-  }else if(operation==='read_shipment_lines')scopeRows.push([tr('Data scope','Opseg podataka'),tr('Latest 20 shipment lines, all suppliers','Zadnjih 20 stavki pošiljki, svi dobavljači')]);
+  }else if(operation==='read_shipment_lines')scopeRows.push([tr('Data scope','Opseg podataka'),detailSupplierId?tr('Filtered supplier analysis required','Obvezna filtrirana analiza dobavljača'):tr('Latest 20 shipment lines, all suppliers','Zadnjih 20 stavki pošiljki, svi dobavljači')]);
   const transferDraft=draftFilters.transfer_filter;
   const movementDraft=draftFilters.movement_range;
   if(transferDraft){
@@ -347,7 +351,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
   useEffect(()=>{if(scopeReview!==null&&scopeReview!==scopeKey)setScopeReview(null);},[scopeKey,scopeReview]);
   const issues=stockAgentClarification({question,writeLike:readSuggestion.writeLike,unavailableTopic:readSuggestion.unavailableTopic,singleTopicChosen,permitted:permittedReadOperations.includes(operation),operationChoice,
     targetReady:!!shipmentTarget&&!wrongTarget,stale:pageSelectionStale||questionSelectionStale,
-    supplierRequired:guidedSupplierRequired||((filteredShipment||purchase)&&!!supplierSearch.trim()),supplierReady:!!shipmentSupplier&&supplierOptions?.key===shipmentKey&&supplierOptions.suppliers.some(item=>item.supplier_id===shipmentSupplier),
+    supplierRequired:guidedSupplierRequired||((filteredShipment||purchase)&&!!supplierSearch.trim()),supplierReady:(!detailSupplierId||shipmentSupplier===detailSupplierId)&&!!shipmentSupplier&&supplierOptions?.key===shipmentKey&&supplierOptions.suppliers.some(item=>item.supplier_id===shipmentSupplier),
     filteredModeRequired:operation==='read_shipment_lines'&&!filteredShipment&&(guidedSupplierRequired||!!filterSource),
     referenceRequired:filteredShipment||purchase,referenceValid:shipmentDateValid(shipmentAsOf),
     rangeInvalid:rangeInvalid||transferInvalid,commercialRangeInvalid:(filteredShipment||purchase)&&((!!shipmentFrom&&!shipmentDateValid(shipmentFrom))|| (!!shipmentThrough&&!shipmentDateValid(shipmentThrough))|| (!!shipmentFrom&&!!shipmentThrough&&shipmentFrom>shipmentThrough)),
@@ -358,7 +362,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
     resetSuggestedFilters();setCatalogSuppliers([]);setCatalogSupplier('');setSupplierOptions(null);setShipmentSupplier('');setSupplierSearch('');latestSupplierSearch.current='';
     setWarehouseSearch('');setWarehousePage('1');setWarehousePlanning(false);setWarehousePriority('');
   }
-  function prepareResultDetail(turn:Turn,productId:string,next:DetailRead){
+  function prepareResultDetail(turn:Turn,productId:string,next:DetailRead,supplierId?:string){
     // The historical result is only a target hint. A fresh request still goes
     // through the existing server-side tenant, permission and target checks.
     if(!opened||!thread||currentThread.current!==thread||thread.version>=20||!thread.turns.includes(turn)||turn.unavailable||!valid()||busyRef.current||cancelBusyRef.current||uncertain||latestScopeKey.current!==scopeKey||currentQuestion.current.trim()!==question.trim()||currentOperation.current!==operation)return;
@@ -376,24 +380,34 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
       target={product_id:stock.product_id,storage_location_id:stock.storage_location_id,product_name:stock.product_name,storage_location_name:stock.storage_location_name};
     }else {
       const recorded=recordedDetailTarget(turn);
-      if(!recorded||recorded.product_id!==productId||!permittedReadOperations.includes(turn.operation??'read_stock_position'))return;
-      target=recorded;
+      if(!recorded||!permittedReadOperations.includes(turn.operation??'read_stock_position'))return;
+      if(recorded.product_id!==productId){
+        // Explicitly selected direct related catalog product, never infer a warehouse.
+        if(supplierId||next!=='read_product_procurement_context'||recorded.storage_location_id!==null||turn.operation!=='read_product_procurement_context'||!('scope' in evidence)||evidence.scope!=='product_procurement_context'||!exactDetailId(productId))return;
+        const related=evidence.related_products.find(x=>x.id===productId&&(x.relation==='parent'||x.relation==='variant'));
+        if(!related||!related.name)return;
+        target={product_id:related.id,product_name:related.name,storage_location_id:null,storage_location_name:''};
+      }else target=recorded;
     }
     if(!stockAgentExactReadTarget(next,target)||next==='read_purchase_order_lines'&&target.storage_location_id!==null)return;
-    const prompt=tr(action.en,action.hr);
+    if(supplierId){
+      if(!exactDetailId(supplierId)||turn.operation!=='read_product_procurement_context'||!('scope' in evidence)||evidence.scope!=='product_procurement_context'||evidence.product.id!==productId||!evidence.supplier_catalog.some(x=>x.supplier_id===supplierId)||next!==(target.storage_location_id===null?'read_purchase_order_lines':'read_shipment_lines'))return;
+    }
+    const prompt=tr(action.en,action.hr)+(supplierId?tr(' supplier: ',' dobavljač: ')+supplierId:'');
     // Invalidate captured controls synchronously, including a previous send,
     // supplier lookup, reuse or consent handler, before replacing the draft.
     latestScopeKey.current='';latestTopicKey.current='';latestReuseKey.current='';latestSupplierLookupKey.current='';
     clearDeleteReview();clearFollowUpFilters();setConfirmedScope(null);setTopicChoice(null);setReuse(false);setReuseReview(null);
-    setShipmentMode('latest');setShipmentStatus(next==='read_purchase_order_lines'?'open':'all');setPositionContext(null);setPositions([target]);setSelection(target);
+    setShipmentMode(supplierId&&next==='read_shipment_lines'?'filtered':'latest');setShipmentStatus(next==='read_purchase_order_lines'?'open':'all');setPositionContext(null);setPositions([target]);setSelection(target);
     currentQuery.current='';setQuery('');currentQuestion.current=prompt;setQuestion(prompt);setQuestionSource(prompt);
     currentOperation.current=next;setOperation(next);setDetailDraft(true);setError('');
     setNotice(target.storage_location_id===null?tr('Fresh organization-wide analysis prepared for this exact product. No warehouse selected. Review the current scope and confirm before sending.','Pripremljena je nova analiza organizacije za točan proizvod. Skladište nije odabrano. Pregledaj trenutni opseg i potvrdi prije slanja.'):tr('Fresh analysis prepared for this exact product and warehouse. Review the current scope and confirm before sending. No historical quantities or filters will be reused.','Pripremljena je nova analiza za točan proizvod i skladište. Pregledaj trenutni opseg i potvrdi prije slanja. Povijesne količine i filtri neće se ponovno koristiti.'));
+    if(supplierId)setNotice(tr('Selected supplier: load and confirm its current exact record, enter a reference date and review the scope.','Odabrani dobavljač: učitaj i potvrdi njegov trenutačni točan zapis, unesi referentni datum i pregledaj opseg.'));
     draftInput.current?.focus();
   }
   function resultDetailActions(turn:Turn,target?:Position):DetailActions {
     const operations=permittedReadOperations.filter(op=>target?stockAgentExactReadTarget(op,target)&&op!=='read_warehouse_replenishment':op!=='read_purchase_order_lines');
-    return {operations,disabled:busy||cancelBusy||uncertain||(thread?.version??20)>=20,prepare:(productId,next)=>prepareResultDetail(turn,productId,next)};
+    return {operations,disabled:busy||cancelBusy||uncertain||(thread?.version??20)>=20,prepare:(productId,next,supplierId)=>prepareResultDetail(turn,productId,next,supplierId)};
   }
   function recordedDetailControl(turn:Turn){
     const target=recordedDetailTarget(turn);
@@ -719,11 +733,11 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
   function loadShipmentSuppliers(){
     if(!shipmentTarget||wrongTarget||!valid()||busyRef.current||cancelBusyRef.current||uncertain||latestScopeKey.current!==scopeKey||currentQuestion.current.trim()!==question.trim()||currentOperation.current!==operation||(!purchase&&!filteredShipment)||(purchase?!purchaseAllowed:!shipmentAllowed)||supplierSearchInvalid||latestSupplierSearch.current!==supplierSearch)return;
     const key=shipmentKey;const target=selectedIds(shipmentTarget);
-    const term=supplierSearch.trim();const suffix=term?`&q=${encodeURIComponent(term)}`:'';
+    const term=detailSupplierId||supplierSearch.trim();const suffix=term?`&q=${encodeURIComponent(term)}`:'';
     setConfirmed(false);setScopeReview(null);setShipmentSupplier('');setSupplierOptions(null);
     void perform(async()=>{
       const result=await apiRequest<{suppliers:SupplierOption[];truncated:boolean}>(purchase?`${BASE}/purchase-order-suppliers?product_id=${encodeURIComponent(target.product_id!)}${suffix}`:`${BASE}/shipment-suppliers?product_id=${encodeURIComponent(target.product_id!)}&storage_location_id=${encodeURIComponent(target.storage_location_id!)}${suffix}`);
-      if(valid()&&latestSupplierLookupKey.current===supplierLookupKey&&currentQuestion.current.trim()===question.trim()&&currentOperation.current===operation&&latestSupplierSearch.current===supplierSearch)setSupplierOptions({key,...result});
+      if(valid()&&latestSupplierLookupKey.current===supplierLookupKey&&currentQuestion.current.trim()===question.trim()&&currentOperation.current===operation&&latestSupplierSearch.current===supplierSearch)setSupplierOptions({key,...result,suppliers:detailSupplierId?result.suppliers.filter(x=>x.supplier_id===detailSupplierId):result.suppliers});
     });
   }
   function searchPurchaseOrders(){
@@ -966,7 +980,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
             <small>{formatDate(turn.created_at)} · {tr('Recorded result', 'Evidentirani rezultat')}{index === recoveredTurnIndex && <> · {tr('Recovered answer', 'Oporavljeni odgovor')}</>}</small>
             {(turn.unavailable || (turn.operation==='read_product_procurement_context'&&!catalogAllowed) || (turn.operation==='read_stock_transfers'&&!transferAllowed) || (turn.evidence&&'scope' in turn.evidence&&turn.evidence.scope==='warehouse_replenishment'&&turn.evidence.filter?.include_planning&&!planningAllowed) || (turn.operation === 'read_stock_movements' && !movementAllowed) || ((turn.operation === 'read_shipment_lines'||turn.operation==='read_warehouse_replenishment') && !shipmentAllowed) || ((turn.operation==='read_purchase_order_lines'||turn.operation==='read_replenishment_need')&&!purchaseAllowed)) ? <p>{tr('This stock record is no longer visible.', 'Ova pozicija zalihe više nije vidljiva.')}</p> : <>
               <p className="sm-agent-question">{turn.question}</p>
-              {turn.operation==='read_product_procurement_context'&&turn.evidence&&'scope' in turn.evidence&&turn.evidence.scope==='product_procurement_context'?<CatalogResult evidence={turn.evidence} hr={hr}/>:turn.operation==='read_stock_transfers'&&turn.evidence&&'scope' in turn.evidence&&turn.evidence.scope==='stock_transfer_lines'?<TransferResult evidence={turn.evidence} hr={hr}/>:turn.operation==='read_warehouse_replenishment'&&turn.evidence&&'scope' in turn.evidence&&turn.evidence.scope==='warehouse_replenishment'?<WarehouseResult evidence={turn.evidence} hr={hr} detail={resultDetailActions(turn)}/>:turn.operation==='read_replenishment_need'&&turn.evidence&&'scope' in turn.evidence&&turn.evidence.scope==='replenishment_need'?<ReplenishmentResult evidence={turn.evidence} hr={hr} detail={resultDetailActions(turn)}/>:turn.operation==='read_purchase_order_lines'&&turn.evidence&&'scope' in turn.evidence&&turn.evidence.scope==='purchase_order_lines'?<PurchaseOrderResult evidence={turn.evidence} hr={hr}/>:turn.operation === 'read_shipment_lines' && turn.evidence && 'scope' in turn.evidence && (turn.evidence.scope==='latest_shipment_lines'||turn.evidence.scope==='filtered_shipment_lines') ? <ShipmentResult evidence={turn.evidence} hr={hr}/> : turn.operation === 'read_stock_movements' && turn.evidence && 'scope' in turn.evidence && (turn.evidence.scope==='latest_movements'||turn.evidence.scope==='movement_range') ? <MovementResult evidence={turn.evidence} selection={turn.selection} hr={hr} locale={locale} /> : turn.evidence && 'found' in turn.evidence && turn.evidence.found && turn.evidence.position ? <p>
+              {turn.operation==='read_product_procurement_context'&&turn.evidence&&'scope' in turn.evidence&&turn.evidence.scope==='product_procurement_context'?<CatalogResult evidence={turn.evidence} hr={hr} detail={recordedDetailTarget(turn)?resultDetailActions(turn,recordedDetailTarget(turn)!):undefined}/>:turn.operation==='read_stock_transfers'&&turn.evidence&&'scope' in turn.evidence&&turn.evidence.scope==='stock_transfer_lines'?<TransferResult evidence={turn.evidence} hr={hr}/>:turn.operation==='read_warehouse_replenishment'&&turn.evidence&&'scope' in turn.evidence&&turn.evidence.scope==='warehouse_replenishment'?<WarehouseResult evidence={turn.evidence} hr={hr} detail={resultDetailActions(turn)}/>:turn.operation==='read_replenishment_need'&&turn.evidence&&'scope' in turn.evidence&&turn.evidence.scope==='replenishment_need'?<ReplenishmentResult evidence={turn.evidence} hr={hr} detail={resultDetailActions(turn)}/>:turn.operation==='read_purchase_order_lines'&&turn.evidence&&'scope' in turn.evidence&&turn.evidence.scope==='purchase_order_lines'?<PurchaseOrderResult evidence={turn.evidence} hr={hr}/>:turn.operation === 'read_shipment_lines' && turn.evidence && 'scope' in turn.evidence && (turn.evidence.scope==='latest_shipment_lines'||turn.evidence.scope==='filtered_shipment_lines') ? <ShipmentResult evidence={turn.evidence} hr={hr}/> : turn.operation === 'read_stock_movements' && turn.evidence && 'scope' in turn.evidence && (turn.evidence.scope==='latest_movements'||turn.evidence.scope==='movement_range') ? <MovementResult evidence={turn.evidence} selection={turn.selection} hr={hr} locale={locale} /> : turn.evidence && 'found' in turn.evidence && turn.evidence.found && turn.evidence.position ? <p>
                 <strong>{turn.evidence.position.product_name}</strong> · {turn.evidence.position.storage_location_name}<br />
                 {stockEvidenceMetrics(turn.evidence.position).map(metric => <span key={metric.key}>{tr(metric.en, metric.hr)}: <strong>{metric.value} {(turn.evidence as Evidence).position!.unit}</strong><br /></span>)}
                 {stockAgentProductLink(turn.evidence.position.product_id) && <Link to={stockAgentProductLink(turn.evidence.position.product_id)!}>{tr('Open product stock', 'Otvori zalihu proizvoda')}</Link>}
@@ -1036,11 +1050,12 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
           {purchase&&<div>
             <small>{tr('Purchase orders have no assigned warehouse. Linked receipt locations are shown separately. Current recorded state, not a past snapshot.','Narudžbenice nemaju dodijeljeno skladište. Lokacije povezanih primitaka prikazuju se zasebno. Trenutno evidentirano stanje, ne povijesni presjek.')}</small>
             <label>{tr('Purchase order status','Status narudžbenice')}<select value={shipmentStatus} disabled={busy||uncertain} onChange={event=>{setShipmentStatus(event.target.value);setConfirmed(false);}}>{[['open','Open headers','Otvorene'],['all','All','Sve'],['draft','Draft','Nacrt'],['submitted','Submitted','Podnesena'],['approved','Approved','Odobrena'],['completed','Completed','Završena'],['cancelled','Cancelled','Otkazana'],['overdue','Overdue or uncertain approved','Zakašnjele ili nepotvrđene odobrene']].map(([value,en,cro])=><option key={value} value={value}>{tr(en,cro)}</option>)}</select></label>
-            <label>{tr('Narrow supplier list by name or full ID (optional)','Suzi popis dobavljača po nazivu ili punom ID-u (opcionalno)')}<input value={supplierSearch} maxLength={100} disabled={busy||uncertain} onChange={event=>changeSupplierSearch(event.target.value)}/></label>
+            <label>{detailSupplierId?tr('Selected supplier ID (fixed for this draft)','ID odabranog dobavljača (fiksan za ovaj upit)'):tr('Narrow supplier list by name or full ID (optional)','Suzi popis dobavljača po nazivu ili punom ID-u (opcionalno)')}<input value={detailSupplierId||supplierSearch} maxLength={100} disabled={busy||uncertain||!!detailSupplierId} onChange={event=>changeSupplierSearch(event.target.value)}/></label>
               {supplierSearchInvalid&&<small>{tr('Enter at least two characters without wildcards.','Unesi najmanje dva znaka bez zamjenskih znakova.')}</small>}
               <button type="button" disabled={supplierSearchInvalid||busy||uncertain||!shipmentTarget||wrongTarget} onClick={loadShipmentSuppliers}>{tr('Load purchase order suppliers','Učitaj dobavljače narudžbenica')}</button>
             <label>{tr('Exact supplier','Točan dobavljač')}<select value={shipmentSupplier} disabled={busy||uncertain} onChange={event=>{setShipmentSupplier(event.target.value);setConfirmed(false);}}><option value="">{tr('All suppliers','Svi dobavljači')}</option>{supplierOptions?.key===shipmentKey&&supplierOptions.suppliers.map(s=><option key={s.supplier_id} value={s.supplier_id}>{s.supplier_name} ({s.supplier_id})</option>)}</select></label>
-            {supplierOptions?.key===shipmentKey&&supplierOptions.truncated&&<small>{tr('First 50 supplier choices; narrow by name or full ID to find the exact supplier.','Prvih 50 dobavljača; suzi po nazivu ili punom ID-u za točan odabir.')}</small>}
+            {detailSupplierId&&supplierOptions?.key===shipmentKey&&!supplierOptions.suppliers.length&&<small>{tr('No current matching supplier record for this exact scope. This draft cannot be sent.','Nema trenutačnog zapisa odabranog dobavljača za ovaj točan opseg. Ovaj upit nije moguće poslati.')}</small>}
+              {supplierOptions?.key===shipmentKey&&supplierOptions.truncated&&<small>{tr('First 50 supplier choices; narrow by name or full ID to find the exact supplier.','Prvih 50 dobavljača; suzi po nazivu ili punom ID-u za točan odabir.')}</small>}
             <label>{tr('Reference date (required)','Referentni datum (obvezno)')}<input type="date" value={shipmentAsOf} disabled={busy||uncertain} onChange={event=>{setShipmentAsOf(event.target.value);setConfirmed(false);}}/></label>
             <label>{tr('Expected order date from (inclusive)','Očekivani datum isporuke od (uključivo)')}<input type="date" value={shipmentFrom} disabled={busy||uncertain} onChange={event=>{setShipmentFrom(event.target.value);setConfirmed(false);}}/></label>
             <label>{tr('Expected order date through (inclusive)','Očekivani datum isporuke do (uključivo)')}<input type="date" value={shipmentThrough} disabled={busy||uncertain} onChange={event=>{setShipmentThrough(event.target.value);setConfirmed(false);}}/></label>
@@ -1050,10 +1065,11 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
             <label>{tr('Shipment analysis','Analiza pošiljki')}<select value={shipmentMode} disabled={busy||uncertain} onChange={event=>{if(event.target.value!==shipmentMode){setShipmentMode(event.target.value);if(reuseActive){setShipmentStatus('all');setShipmentAsOf('');setShipmentFrom('');setShipmentThrough('');setShipmentSupplier('');setSupplierOptions(null);}setScopeReview(null);setConfirmed(false);}}}><option value="latest">{tr('Latest 20, all suppliers','Zadnjih 20, svi dobavljači')}</option><option value="filtered">{tr('Filtered analysis','Filtrirana analiza')}</option></select></label>
             {filteredShipment&&<>
               <label>{tr('Shipment status','Status pošiljke')}<select value={shipmentStatus} disabled={busy||uncertain} onChange={event=>{setShipmentStatus(event.target.value);setConfirmed(false);}}><option value="all">{tr('All statuses','Svi statusi')}</option><option value="pending">{tr('Pending','Očekivana')}</option><option value="partial">{tr('Partial','Djelomična')}</option><option value="received">{tr('Received','Zaprimljena')}</option><option value="open">{tr('Open quantity','Otvorena količina')}</option><option value="overdue">{tr('Overdue open quantity','Zakašnjela otvorena količina')}</option></select></label>
-              <label>{tr('Narrow supplier list by name or full ID (optional)','Suzi popis dobavljača po nazivu ili punom ID-u (opcionalno)')}<input value={supplierSearch} maxLength={100} disabled={busy||uncertain} onChange={event=>changeSupplierSearch(event.target.value)}/></label>
+              <label>{detailSupplierId?tr('Selected supplier ID (fixed for this draft)','ID odabranog dobavljača (fiksan za ovaj upit)'):tr('Narrow supplier list by name or full ID (optional)','Suzi popis dobavljača po nazivu ili punom ID-u (opcionalno)')}<input value={detailSupplierId||supplierSearch} maxLength={100} disabled={busy||uncertain||!!detailSupplierId} onChange={event=>changeSupplierSearch(event.target.value)}/></label>
               {supplierSearchInvalid&&<small>{tr('Enter at least two characters without wildcards.','Unesi najmanje dva znaka bez zamjenskih znakova.')}</small>}
               <button type="button" disabled={supplierSearchInvalid||busy||uncertain||!shipmentTarget} onClick={loadShipmentSuppliers}>{tr('Load suppliers for selected position','Učitaj dobavljače odabrane pozicije')}</button>
               <label>{tr('Exact supplier','Točan dobavljač')}<select value={shipmentSupplier} disabled={busy||uncertain} onChange={event=>{setShipmentSupplier(event.target.value);setConfirmed(false);}}><option value="">{tr('All suppliers','Svi dobavljači')}</option>{supplierOptions?.key===shipmentKey&&supplierOptions.suppliers.map(s=><option key={s.supplier_id} value={s.supplier_id}>{s.supplier_name} ({s.supplier_id.slice(-8)})</option>)}</select></label>
+              {detailSupplierId&&supplierOptions?.key===shipmentKey&&!supplierOptions.suppliers.length&&<small>{tr('No current matching supplier record for this exact scope. This draft cannot be sent.','Nema trenutačnog zapisa odabranog dobavljača za ovaj točan opseg. Ovaj upit nije moguće poslati.')}</small>}
               {supplierOptions?.key===shipmentKey&&supplierOptions.truncated&&<small>{tr('Only first 50 supplier choices available. Narrow by name or full ID to find the exact supplier.','Dostupno prvih 50 dobavljača. Suzi po nazivu ili punom ID-u za točan odabir.')}</small>}
               <label>{tr('Reference date (required)','Referentni datum (obvezno)')}<input type="date" value={shipmentAsOf} disabled={busy||uncertain} onChange={event=>{setShipmentAsOf(event.target.value);setConfirmed(false);}}/></label>
               <label>{tr('Delivery date from (inclusive)','Datum isporuke od (uključivo)')}<input type="date" value={shipmentFrom} disabled={busy||uncertain} onChange={event=>{setShipmentFrom(event.target.value);setConfirmed(false);}}/></label>
@@ -1220,15 +1236,15 @@ function TransferResult({evidence,hr}:{evidence:TransferEvidence;hr:boolean}){
  </div>;
 }
 
-function CatalogResult({evidence,hr}:{evidence:CatalogEvidence;hr:boolean}){
+function CatalogResult({evidence,hr,detail}:{evidence:CatalogEvidence;hr:boolean;detail?:DetailActions}){
  const tr=(en:string,cro:string)=>hr?cro:en;
  return <div><p><strong>{tr('Product and supplier catalog','Katalog proizvoda i dobavljača')}</strong> · {evidence.product.name} · {evidence.product.sku??'—'} · {evidence.product.unit} · {evidence.product.category??'—'}</p>
  {evidence.stock?<p>{evidence.stock.storage_location_name} · {tr('Current planning free stock','Trenutno raspoloživo za planiranje')}: {evidence.stock.planning_free_quantity} {evidence.stock.unit} · {tr('Minimum gap now','Trenutni manjak do minimuma')}: {evidence.stock.minimum_gap_now} {evidence.stock.unit}</p>:<p>{tr('Catalog only: no stock location selected; stock not evaluated.','Samo katalog: lokacija nije odabrana; zaliha nije analizirana.')}</p>}
  <p>{tr('Related products (parent or direct variants)','Povezani proizvodi (roditelj ili izravne varijante)')}</p>
- {evidence.related_products.map(p=><p key={p.id}>{p.relation==='parent'?tr('Parent','Roditelj'):tr('Variant','Varijanta')} · {p.name} · {p.sku??'—'} · {p.unit}</p>)}
+ {evidence.related_products.map(p=><p key={p.id}>{p.relation==='parent'?tr('Parent','Roditelj'):tr('Variant','Varijanta')} · {p.name} · {p.sku??'—'} · {p.unit}{!evidence.stock&&detail?.operations.includes('read_product_procurement_context')&&exactDetailId(p.id)&&p.id!==evidence.product.id&&<><br/><button type="button" disabled={detail.disabled} onClick={()=>detail.prepare(p.id,'read_product_procurement_context')}>{tr('Analyze related catalog product','Analiziraj povezani proizvod kataloga')}</button></>}</p>)}
  <Link to="/products">{tr('Open products','Otvori proizvode')}</Link>
  <p>{tr('Recorded supplier catalog for selected product only','Evidentirani katalog dobavljača samo odabranog proizvoda')}</p>
- {evidence.supplier_catalog.map(r=><p key={r.id}><Link to={`/suppliers?supplier_id=${encodeURIComponent(r.supplier_id)}`}>{r.supplier_name}</Link> · {r.active?tr('Active','Aktivan'):tr('Inactive','Neaktivan')}{r.preferred&&r.active?` · ${tr('Preferred','Preferiran')}`:''} · {tr('Configured lead time (days)','Postavljeni rok (dani)')}: {r.lead_time_days} · {tr('Configured minimum order quantity','Postavljena minimalna količina narudžbe')}: {r.min_order_quantity}</p>)}
+ {evidence.supplier_catalog.map(r=><p key={r.id}><Link to={`/suppliers?supplier_id=${encodeURIComponent(r.supplier_id)}`}>{r.supplier_name}</Link> · {r.active?tr('Active','Aktivan'):tr('Inactive','Neaktivan')}{r.preferred&&r.active?` · ${tr('Preferred','Preferiran')}`:''} · {tr('Configured lead time (days)','Postavljeni rok (dani)')}: {r.lead_time_days} · {tr('Configured minimum order quantity','Postavljena minimalna količina narudžbe')}: {r.min_order_quantity}{detail?.operations.includes(evidence.stock?'read_shipment_lines':'read_purchase_order_lines')&&exactDetailId(r.supplier_id)&&<><br/><button type="button" disabled={detail.disabled} onClick={()=>detail.prepare(evidence.product.id,evidence.stock?'read_shipment_lines':'read_purchase_order_lines',r.supplier_id)}>{evidence.stock?tr('Analyze shipments from this supplier','Analiziraj pošiljke ovog dobavljača'):tr('Analyze orders from this supplier','Analiziraj narudžbenice ovog dobavljača')}</button></>}</p>)}
  {evidence.legacy_supplier&&<p>{tr('Legacy supplier','Stari dobavljač')}: <Link to={`/suppliers?supplier_id=${encodeURIComponent(evidence.legacy_supplier.supplier_id)}`}>{evidence.legacy_supplier.supplier_name}</Link> · {evidence.legacy_supplier.allowed?tr('Allowed relationship','Dopuštena veza'):tr('Not allowed by catalog rules','Nije dopušteno prema pravilima kataloga')}</p>}
  <p>{tr('Catalog settings are not purchase commitments or supplier performance. No supplier inheritance or purchase recommendation. Use the existing order and shipment modes for actual records.','Postavke kataloga nisu obveze nabave ni uspješnost dobavljača. Nema nasljeđivanja dobavljača ni preporuke nabave. Za stvarne zapise koristi postojeće operacije narudžbenica i pošiljki.')}</p>
  </div>;
