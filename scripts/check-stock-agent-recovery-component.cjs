@@ -913,5 +913,30 @@ async function test(name,fn){await fn();console.log('PASS '+name);count++;}
   await test('02AW Croatian historical comparison and fresh read remain explicit',async()=>{
     let tree=await followStart('Current stock','read_stock_position',stockPair(stockTurn(thread.turns[0],'1'),stockTurn(thread.turns[1],'2')));fixtureLocale='hr-HR';try{tree=render();assert.ok(textOf(tree).includes('Usporedi evidentirana očitanja zalihe'));assert.ok(textOf(tree).includes('Samo povijesna očitanja'));const before=calls.length;button(tree,'Pripremi novo čitanje ovog rezultata').props.onClick();tree=render();assert.equal(calls.length,before);assert.ok(button(tree,'Pitaj asistenta').props.disabled);}finally{fixtureLocale='en-US';}
   });
+  // 02AX: recorded replenishment comparison remains private, exact and non-additive.
+  const needCompareLabel='Compare recorded replenishment scenarios';
+  const needTurn=(base,summary={},extra={},turnExtra={})=>({...base,operation:'read_replenishment_need',selection:position,evidence:{...needEvidence,summary:{...needEvidence.summary,...summary},...extra},...turnExtra});
+  const needCompare=tree=>node(tree,n=>n.type==='details'&&textOf(n).includes(needCompareLabel));
+  await test('02AX exact signed replenishment deltas and separate organization commitment',async()=>{
+    const a=needTurn(thread.turns[0],{planning_free_quantity:'4.25',minimum_gap_now:'7.75',known_location_open_inbound:'6.875',minimum_gap_if_inbound_arrives:'0.875',organization_known_approved_commitment:'9007199254740993.125'});
+    const b=needTurn(thread.turns[1],{planning_free_quantity:'2.25',minimum_gap_now:'9.75',known_location_open_inbound:'6.875',minimum_gap_if_inbound_arrives:'2.875',organization_known_approved_commitment:'9007199254740993.250',incomparable_inbound_rows:2,organization_incomparable_order_rows:3},{as_of:'2026-12-11'});
+    const tree=await followStart('Current stock','read_stock_position',stockPair(a,b));const detail=needCompare(tree);const rows=flatten(detail).filter(n=>n.type==='tr').map(n=>flatten(n).filter(x=>x.type==='td').map(textOf));assert.deepEqual(rows.slice(1),[['4.25','2.25','-2'],['7.75','9.75','+2'],['6.875','6.875','0'],['0.875','2.875','+2'],['9007199254740993.125','9007199254740993.250','+0.125']]);assert.ok(textOf(detail).includes('Organization commitments are separate'));assert.ok(textOf(detail).includes('2026-12-10 → 2026-12-11'));assert.ok(textOf(detail).includes('0 → 2'));assert.ok(textOf(detail).includes('1 → 3'));
+  });
+  await test('02AX unknown conditional gap or malformed decimal omitted, unknown count not zero',async()=>{
+    const a=needTurn(thread.turns[0]);const b=needTurn(thread.turns[1],{minimum_gap_if_inbound_arrives:null,known_location_open_inbound:'1e3',organization_incomparable_order_rows:null});const detail=needCompare(await followStart('Current stock','read_stock_position',stockPair(a,b)));assert.ok(!textOf(detail).includes('Conditional gap if inbound arrives'));assert.ok(!textOf(detail).includes('Known assigned open inbound'));assert.ok(textOf(detail).includes('Incomparable order rows: Unknown'));assert.ok(textOf(detail).includes('not zero'));
+  });
+  await test('02AX rejects mismatched scope, unavailable, units and invalid reference/read dates',async()=>{
+    const b=needTurn(thread.turns[1]);const other={...position,storage_location_id:randomUUID()};
+    for(const a of [needTurn(thread.turns[0],{},{stock:{...needEvidence.stock,...other}},{selection:other}),needTurn(thread.turns[0],{},{},{unavailable:true}),needTurn(thread.turns[0],{},{stock:{...needEvidence.stock,unit:'kg'}}),needTurn(thread.turns[0],{},{as_of:'2026-02-30'}),needTurn(thread.turns[0],{},{},{created_at:'invalid'}),needTurn(thread.turns[0],{},{},{created_at:'2027-01-01T00:00:00Z'}),needTurn(thread.turns[0],{},{stock:{...needEvidence.stock,storage_location_id:randomUUID()}})]){const tree=await followStart('Current stock','read_stock_position',stockPair(a,b));assert.ok(!textOf(tree).includes(needCompareLabel));}
+  });
+  await test('02AX nearest same-position scenario does not bridge unit change',async()=>{
+    const a=needTurn(thread.turns[0]);const b=needTurn({...thread.turns[0],created_at:'2026-12-10T00:00:00.500Z'},{minimum_gap_now:'9'},{stock:{...needEvidence.stock,unit:'kg'}});const c=needTurn(thread.turns[1],{minimum_gap_now:'10'});const tree=await followStart('Current stock','read_stock_position',{...thread,version:3,turns:[a,b,c]});assert.ok(!textOf(tree).includes(needCompareLabel));
+  });
+  await test('02AX revoking PO permission hides both historical scenarios and comparison',async()=>{
+    const a=needTurn(thread.turns[0]);const b=needTurn(thread.turns[1]);let tree=await followStart('Current stock','read_stock_position',stockPair(a,b));assert.ok(needCompare(tree));purchasePermission=false;tree=render();assert.ok(!textOf(tree).includes(needCompareLabel));assert.ok(!flatten(tree).some(n=>n.type===ReplenishmentResult));purchasePermission=true;
+  });
+  await test('02AX Croatian comparison labels and no API call during reading',async()=>{
+    const a=needTurn(thread.turns[0]);const b=needTurn(thread.turns[1]);let tree=await followStart('Current stock','read_stock_position',stockPair(a,b));fixtureLocale='hr-HR';try{const before=calls.length;tree=render();assert.ok(textOf(tree).includes('Usporedi evidentirane scenarije nabave'));assert.ok(textOf(tree).includes('Povijesni scenariji'));assert.equal(calls.length,before);}finally{fixtureLocale='en-US';}
+  });
   console.log(`${count}/${count} actual component-handler checks PASS (hook and HTTP doubles)`);
 })().catch(err=>{console.error(err);process.exitCode=1;});

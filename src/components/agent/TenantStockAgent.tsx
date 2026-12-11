@@ -104,6 +104,36 @@ function recordedStockComparison(turn:Turn,prior:Turn[]){
   }
   return null;
 }
+// Compare only visible, separately recorded replenishment scenarios for one exact position.
+// A conditional gap is never assumed to be zero and organization commitments are not added.
+function comparableNeed(turn:Turn):ReplenishmentEvidence|null {
+  const e=turn.evidence;
+  if(turn.operation!=='read_replenishment_need'||!e||!('scope' in e)||e.scope!=='replenishment_need'||!simpleRefreshTarget(turn))return null;
+  return e;
+}
+function validRecordedDecimal(value:unknown):value is string {
+  return typeof value==='string'&&value.length<=64&&/^-?\d+(?:\.\d+)?$/.test(value);
+}
+function recordedNeedComparison(turn:Turn,prior:Turn[]){
+  const current=comparableNeed(turn);if(!current||!current.summary||!shipmentDateValid(current.as_of)||!current.stock.unit?.trim()||!Number.isFinite(Date.parse(turn.created_at)))return null;
+  const fields=[
+    ['planning_free_quantity','Conservative free for planning','Konzervativno raspoloživo za planiranje'],
+    ['minimum_gap_now','Minimum gap now','Manjak do minimuma sada'],
+    ['known_location_open_inbound','Known assigned open inbound (subtotal)','Poznate dodijeljene otvorene isporuke (međuzbroj)'],
+    ['minimum_gap_if_inbound_arrives','Conditional gap if inbound arrives','Uvjetni manjak ako isporuke stignu'],
+    ['organization_known_approved_commitment','Organization approved commitment (separate subtotal)','Odobrena obveza organizacije (zaseban međuzbroj)'],
+  ] as const;
+  for(let i=prior.length-1;i>=0;i--){const previous=prior[i],old=comparableNeed(previous);
+    if(!old||old.stock.product_id!==current.stock.product_id||old.stock.storage_location_id!==current.stock.storage_location_id)continue;
+    if(!old.summary||old.stock.unit!==current.stock.unit||!shipmentDateValid(old.as_of)||!Number.isFinite(Date.parse(previous.created_at))||Date.parse(previous.created_at)>Date.parse(turn.created_at))return null;
+    const rows=fields.flatMap(([key,en,hr])=>{const before=old.summary[key],value=current.summary[key];return validRecordedDecimal(before)&&validRecordedDecimal(value)?[{key,en,hr,before,value,delta:recordedDelta(before,value)}]:[];});
+    const unknown=(key:'incomparable_inbound_rows'|'organization_incomparable_order_rows')=>{
+      const a=old.summary[key],b=current.summary[key];return Number.isSafeInteger(a)&&a>=0&&Number.isSafeInteger(b)&&b>=0?{before:a,after:b}:null;
+    };
+    return rows.length?{previous:previous.created_at,current:turn.created_at,previousAsOf:old.as_of,currentAsOf:current.as_of,unit:current.stock.unit,rows,inboundUnknown:unknown('incomparable_inbound_rows'),orderUnknown:unknown('organization_incomparable_order_rows')}:null;
+  }
+  return null;
+}
 // Only explicit refresh actions may carry recorded commercial filters forward.
 function recordedCommercialFilter(turn:Turn):ShipmentFilter|null {
   const e=turn.evidence;
@@ -541,6 +571,17 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
       <p>{formatDate(comparison.previous)} → {formatDate(comparison.current)} · {comparison.unit}</p>
       <p>{tr('Historical readings only. Differences are not live quantities or movement totals.','Samo povijesna očitanja. Razlike nisu aktualne količine ni zbrojevi kretanja.')}</p>
       <table><thead><tr><th>{tr('Metric','Pokazatelj')}</th><th>{tr('Previous','Prethodno')}</th><th>{tr('Recorded','Evidentirano')}</th><th>{tr('Difference','Razlika')}</th></tr></thead><tbody>{comparison.rows.map(metric=><tr key={metric.key}><th scope="row">{tr(metric.en,metric.hr)}</th><td>{metric.before}</td><td>{metric.value}</td><td>{metric.delta}</td></tr>)}</tbody></table>
+    </details>;
+  }
+  function needComparisonControl(turn:Turn,index:number){
+    if(!thread||!valid()||!purchaseAllowed)return null;
+    const comparison=recordedNeedComparison(turn,thread.turns.slice(0,index));if(!comparison)return null;
+    return <details><summary>{tr('Compare recorded replenishment scenarios','Usporedi evidentirane scenarije nabave')}</summary>
+      <p>{formatDate(comparison.previous)} → {formatDate(comparison.current)} · {comparison.unit}</p>
+      <p>{tr('Reference dates','Referentni datumi')}: {comparison.previousAsOf} → {comparison.currentAsOf}</p>
+      <p>{tr('Historical scenarios, not a forecast or purchase instruction. Organization commitments are separate and may overlap inbound. Missing or incomparable values are not zero.','Povijesni scenariji, ne prognoza ni nalog za nabavu. Obveze organizacije su zasebne i mogu se preklapati s isporukama. Nedostajuće ili neusporedive vrijednosti nisu nula.')}</p>
+      <table><thead><tr><th>{tr('Metric','Pokazatelj')}</th><th>{tr('Previous','Prethodno')}</th><th>{tr('Recorded','Evidentirano')}</th><th>{tr('Difference','Razlika')}</th></tr></thead><tbody>{comparison.rows.map(metric=><tr key={metric.key}><th scope="row">{tr(metric.en,metric.hr)}</th><td>{metric.before}</td><td>{metric.value}</td><td>{metric.delta}</td></tr>)}</tbody></table>
+      <p>{tr('Incomparable shipment rows','Neusporedive stavke pošiljki')}: {comparison.inboundUnknown?`${comparison.inboundUnknown.before} → ${comparison.inboundUnknown.after}`:tr('Unknown','Nepoznato')} · {tr('Incomparable order rows','Neusporedive stavke narudžbenica')}: {comparison.orderUnknown?`${comparison.orderUnknown.before} → ${comparison.orderUnknown.after}`:tr('Unknown','Nepoznato')}</p>
     </details>;
   }
   function resultDetailActions(turn:Turn,target?:Position):DetailActions {
@@ -1123,7 +1164,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
                 {stockEvidenceMetrics(turn.evidence.position).map(metric => <span key={metric.key}>{tr(metric.en, metric.hr)}: <strong>{metric.value} {(turn.evidence as Evidence).position!.unit}</strong><br /></span>)}
                 {stockAgentProductLink(turn.evidence.position.product_id) && <Link to={stockAgentProductLink(turn.evidence.position.product_id)!}>{tr('Open product stock', 'Otvori zalihu proizvoda')}</Link>}
               </p> : <p>{tr('No visible stock position. This does not mean zero.', 'Nema vidljive pozicije zalihe. To ne znači nula.')}</p>}
-              {recordedDetailControl(turn)}{commercialRefreshControl(turn)}{inventoryRefreshControl(turn)}{simpleRefreshControl(turn)}{stockComparisonControl(turn,index)}
+              {recordedDetailControl(turn)}{commercialRefreshControl(turn)}{inventoryRefreshControl(turn)}{simpleRefreshControl(turn)}{stockComparisonControl(turn,index)}{needComparisonControl(turn,index)}
             </>}
           </article>)}
         </div>}
