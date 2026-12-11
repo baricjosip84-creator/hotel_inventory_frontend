@@ -1101,6 +1101,21 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
       downloadPrivateJson(file,'agent-conversation.json');
     });
   }
+  function exportOwnAgentData() {
+    void perform(async () => {
+      const result = await apiRequest<{scope:string; conversations:Thread[]; request_controls:{scope:string; retention_days:number; cleanup_enabled:boolean; requests:{status:string; started_at:string}[]}}>(`${BASE}/own-data-export`);
+      if (!valid()) return;
+      const controls=result.request_controls;
+      if(result.scope!=='own_accessible_agent_data_only'||!Array.isArray(result.conversations)||result.conversations.length>20||controls?.scope!=='own_request_control_metadata_only'||!Array.isArray(controls.requests)||controls.requests.length>4096)throw new Error('Invalid agent data');
+      const ids=new Set<string>();
+      const conversations=result.conversations.map(row=>{
+        if(typeof row.id!=='string'||ids.has(row.id)||!Number.isInteger(row.version)||row.version<1||row.version>20||!Array.isArray(row.turns)||row.turns.length!==row.version)throw new Error('Invalid conversation');
+        ids.add(row.id);
+        return {id:row.id,version:row.version,created_at:row.created_at,updated_at:row.updated_at,turns:row.turns.map(turn=>turn.unavailable?{created_at:turn.created_at,unavailable:true,historical:true}:{created_at:turn.created_at,question:turn.question,selection:turn.selection,evidence:turn.evidence,operation:turn.operation,historical:true})};
+      });
+      downloadPrivateJson({scope:result.scope,conversations,request_controls:{scope:controls.scope,retention_days:controls.retention_days,cleanup_enabled:controls.cleanup_enabled,requests:controls.requests.map(row=>({status:row.status,started_at:row.started_at}))}},'agent-own-accessible-data.json');
+    });
+  }
   function exportControls() {
     void perform(async () => {
       const result = await apiRequest<{ scope: string; retention_days: number; cleanup_enabled: boolean; requests: { status: string; started_at: string }[] }>(`${BASE}/request-controls-export`);
@@ -1141,12 +1156,14 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
         </label>
         <div className="sm-agent-row">
           <button type="button" disabled={busy || cancelBusy} onClick={reload}>{tr('Reload history', 'Učitaj povijest')}</button>
+          <button type="button" disabled={busy || cancelBusy} onClick={exportOwnAgentData}>{tr('Export my accessible agent data', 'Izvezi moje dostupne podatke asistenta')}</button>
           <button type="button" disabled={busy || cancelBusy} onClick={exportControls}>{tr('Export request metadata', 'Izvezi metapodatke zahtjeva')}</button>
           {pendingCount > 0 && <button type="button" disabled={cancelBusy} onClick={() => void cancelRequest()}>{cancelBusy ? tr('Requesting cancellation…', 'Tražim otkazivanje…') : tr('Request cancellation', 'Zatraži otkazivanje')}</button>}
           {uncertain && pendingCount > 0 && <button type="button" disabled={busy || cancelBusy} onClick={discardRecovery}>{tr('Discard recovery link (does not cancel request)', 'Odbaci poveznicu za oporavak (ne otkazuje zahtjev)')}</button>}
           {thread && <button type="button" disabled={busy || cancelBusy} onClick={exportConversation}>{tr('Export visible conversation', 'Izvezi vidljivi razgovor')}</button>}
           {thread && <button type="button" disabled={busy || uncertain} onClick={reviewDeletion}>{tr('Delete conversation', 'Izbriši razgovor')}</button>}
         </div>
+        <p className="sm-agent-note">{tr('My agent data includes all currently accessible private conversations and request metadata. Expired or restricted content, backups and external copies are not included. This is not a full account-data export.', 'Moji podaci asistenta uključuju sve trenutno dostupne privatne razgovore i metapodatke zahtjeva. Istekli ili ograničeni sadržaj, sigurnosne kopije i vanjske kopije nisu uključeni. Ovo nije potpuni izvoz podataka računa.')}</p>
         {thread && <p className="sm-agent-note">{tr('Conversation export includes only currently accessible recorded turns. Downloads are private files on your device; this is not a full account-data export.', 'Izvoz razgovora uključuje samo trenutno dostupne evidentirane dijelove. Preuzete datoteke privatne su datoteke na tvom uređaju; ovo nije potpuni izvoz podataka računa.')}</p>}
         {recoveryUnavailable && <p className="sm-agent-note" role="status">{tr('Recovery storage could not be updated or read. Sending is blocked; reload history after storage becomes available. A saved or stopped result is not resent.', 'Pohranu za oporavak nije moguće ažurirati ili pročitati. Slanje je blokirano; ponovno učitaj povijest kad pohrana bude dostupna. Spremljeni ili zaustavljeni zahtjev ne šalje se ponovno.')}</p>}
         {uncertain && pendingCount > 1 && <p className="sm-agent-note" role="status">{tr('Several interrupted requests exist. Checking the oldest first. Reload to check the next one after recovery or discard.', 'Postoji više prekinutih zahtjeva. Prvo se provjerava najstariji. Nakon oporavka ili odbacivanja ponovno učitaj za sljedeći.')}</p>}
