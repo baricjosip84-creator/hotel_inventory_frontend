@@ -812,5 +812,29 @@ async function test(name,fn){await fn();console.log('PASS '+name);count++;}
   await test('02AS Croatian warehouse page retains exact read operation and requires new review',async()=>{
     let tree=await followStart('Current stock','read_stock_position',warehouseHistory(pagedWarehouse));fixtureLocale='hr-HR';try{tree=render();button(renderWarehouse(tree),'Pripremi sljedeću stranicu rezultata').props.onClick();tree=render();assert.equal(node(tree,n=>n.type==='textarea').props.value,'Manjak cijelog skladišta');assert.ok(button(tree,'Pitaj asistenta').props.disabled);button(tree,'Potvrdi razjašnjeni opseg').props.onClick();tree=render();tree=agreeWarehouse(tree);assert.ok(!button(tree,'Pitaj asistenta').props.disabled);await filterSend(tree);assert.equal(lastBody.warehouse_filter.page,3);}finally{fixtureLocale='en-US';}
   });
+  // 02AT explicit commercial refresh: same target, editable dates/status, new reference and consent.
+  const refreshLabel='Prepare fresh read with recorded filters';
+  const refreshPO={...poEvidence,filter:{...poEvidence.filter,status:'approved',from_date:'2026-12-01',through_date:'2026-12-30'}};
+  for(const [op,evidence,sel,load,filter] of [
+    ['read_shipment_lines',commercialShip,position,'Load suppliers for selected position','shipment_filter'],
+    ['read_purchase_order_lines',refreshPO,productOnly,'Load purchase order suppliers','purchase_order_filter']
+  ])await test('02AT explicit filtered refresh '+op,async()=>{
+    let tree=await followStart('Current stock','read_stock_position',positionHistory(op,evidence,sel));const before=calls.length;button(tree,refreshLabel).props.onClick();tree=render();assert.equal(calls.length,before);assert.deepEqual(dates(tree),['','2026-12-01','2026-12-30']);assert.ok(button(tree,'Ask assistant').props.disabled);assert.ok(scopePreview(tree).includes(supplierId));tree=dateAt(tree,0,'2026-12-12');button(tree,load).props.onClick();tree=await settle();tree=pick(tree,supplierId);tree=reviewDraft(tree);await filterSend(tree);assert.deepEqual(lastBody.selection,{product_id:position.product_id,storage_location_id:sel.storage_location_id});assert.equal(lastBody.operation,op);assert.deepEqual(lastBody[filter],{...evidence.filter,as_of:'2026-12-12'});assert.ok(!lastBody.reuse_last_position);
+  });
+  await test('02AT all-supplier refresh does not inherit selected supplier or old date',async()=>{
+    let tree=await followStart('Current stock','read_stock_position',positionHistory('read_shipment_lines',{...commercialShip,filter:{status:'open',as_of:'2026-12-11'}}));button(tree,refreshLabel).props.onClick();tree=render();assert.deepEqual(dates(tree),['','','']);tree=dateAt(tree,0,'2026-12-12');tree=reviewDraft(tree);await filterSend(tree);assert.deepEqual(lastBody.shipment_filter,{status:'open',as_of:'2026-12-12'});
+  });
+  await test('02AT empty historical rows retain exact supplier but require current lookup',async()=>{
+    let tree=await followStart('Current stock','read_stock_position',positionHistory('read_shipment_lines',{...commercialShip,rows:[]}));button(tree,refreshLabel).props.onClick();tree=render();tree=dateAt(tree,0,'2026-12-12');assert.ok(button(tree,'Ask assistant').props.disabled);assert.ok(button(tree,'Confirm clarified scope').props.disabled);button(tree,'Load suppliers for selected position').props.onClick();tree=await settle();tree=pick(tree,supplierId);tree=reviewDraft(tree);await filterSend(tree);assert.equal(lastBody.shipment_filter.supplier_id,supplierId);
+  });
+  await test('02AT malformed filters, wrong target and latest result have no refresh action',async()=>{
+    for(const ev of [{...commercialShip,filter:{...commercialShip.filter,status:'deleted'}},{...commercialShip,filter:{...commercialShip.filter,supplier_id:'bad'}},{...commercialShip,filter:{...commercialShip.filter,from_date:'2026-12-31',through_date:'2026-12-01'}},latestWithId]){const tree=await followStart('Current stock','read_stock_position',positionHistory('read_shipment_lines',ev));assert.ok(!flatten(tree).some(n=>n.type==='button'&&textOf(n)===refreshLabel));}
+  });
+  await test('02AT stale refresh and revoked permission do not create a draft',async()=>{
+    let tree=await followStart('Current stock','read_stock_position',positionHistory('read_shipment_lines',commercialShip));let old=button(tree,refreshLabel).props.onClick;node(tree,n=>n.type==='textarea').props.onChange({target:{value:'Current stock changed'}});old();tree=render();assert.equal(node(tree,n=>n.type==='textarea').props.value,'Current stock changed');tree=await followStart('Current stock','read_stock_position',positionHistory('read_shipment_lines',commercialShip));old=button(tree,refreshLabel).props.onClick;shipmentPermission=false;const before=calls.length;old();tree=render();assert.equal(calls.length,before);assert.ok(!flatten(tree).some(n=>n.type==='button'&&textOf(n)===refreshLabel));
+  });
+  await test('02AT filter edit invalidates reviewed scope and consent',async()=>{
+    let tree=await followStart('Current stock','read_stock_position',positionHistory('read_shipment_lines',{...commercialShip,filter:{status:'open',as_of:'2026-12-11'}}));button(tree,refreshLabel).props.onClick();tree=render();tree=dateAt(tree,0,'2026-12-12');tree=reviewDraft(tree);assert.ok(!button(tree,'Ask assistant').props.disabled);tree=dateAt(tree,1,'2026-12-01');assert.ok(button(tree,'Ask assistant').props.disabled);tree=reviewDraft(tree);await filterSend(tree);assert.equal(lastBody.shipment_filter.from_date,'2026-12-01');
+  });
   console.log(`${count}/${count} actual component-handler checks PASS (hook and HTTP doubles)`);
 })().catch(err=>{console.error(err);process.exitCode=1;});
