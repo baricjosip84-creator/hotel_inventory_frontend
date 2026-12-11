@@ -27,6 +27,7 @@ import { useAppTranslation } from '../i18n/I18nContext';
 import { normalizeAppLocale } from '../i18n/config';
 import { formatLocalizedDateTime } from '../i18n/formatters';
 import { TenantNavIcon } from '../components/ui/TenantNavIcon';
+import { TenantStockAgent } from '../components/agent/TenantStockAgent';
 import { fetchTenantCurrencyContext, setActiveTenantCurrency, DEFAULT_INVENTORY_CURRENCY } from '../lib/tenantCurrency';
 
 type NavAlertAttentionSummary = {
@@ -156,6 +157,12 @@ export default function AppLayout() {
   const hasTenantUserAttentionActor = tenantAccess.hasTenantContext
     && Boolean(tenantAccess.userId)
     && !supportSession.isSupportSession;
+  // Temporary pilot setup is a local UI action, not URL state or authorization.
+  const [pilotSetupOpen, setPilotSetupOpen] = useState(false);
+  const canOpenPilotSetup = location.pathname === '/dashboard' && role === 'admin' && hasTenantUserAttentionActor;
+  useEffect(() => {
+    setPilotSetupOpen(false);
+  }, [location.pathname, role, tenantAccess.tenantId, tenantAccess.userId, supportSession.isSupportSession]);
   const canReadAlerts = hasTenantUserAttentionActor && hasPermission(TENANT_PERMISSIONS.ALERTS_READ);
   const canManageAlerts = canReadAlerts && hasPermission(TENANT_PERMISSIONS.ALERTS_WRITE);
   const canOverrideBlockingAlerts = canReadAlerts && hasPermission(TENANT_PERMISSIONS.ALERTS_OVERRIDE);
@@ -841,6 +848,7 @@ export default function AppLayout() {
   };
 
   return (
+    <>
     <div style={styles.shell}>
       {isMobile && mobileNavOpen ? (
         <div
@@ -1011,7 +1019,17 @@ export default function AppLayout() {
               </p>
             </div>
           </div>
-          {!isMobile ? <div style={styles.headerContext}><div style={styles.headerContextAvatar}>{(accessRoleLabel || 'U').trim().charAt(0).toUpperCase()}</div><div style={styles.headerContextText}><div style={styles.headerContextRole}>{visibleAccessRoleLabel || t('common.tenantUser')}</div><div style={styles.headerContextTenant}>{tenantSubscriptionAccess?.tenant.name || t('common.tenantWorkspace')}</div></div></div> : null}
+          {canOpenPilotSetup || !isMobile ? (
+            <div style={canOpenPilotSetup ? styles.agentPilotHeaderActions : { display: 'contents' }}>
+              {canOpenPilotSetup ? (
+                <button type="button" style={styles.agentPilotSetupButton} aria-expanded={pilotSetupOpen}
+                  onClick={() => setPilotSetupOpen(true)}>
+                  {locale === 'hr-HR' ? 'Testni račun agenta' : 'Agent pilot account'}
+                </button>
+              ) : null}
+              {!isMobile ? <div style={styles.headerContext}><div style={styles.headerContextAvatar}>{(accessRoleLabel || 'U').trim().charAt(0).toUpperCase()}</div><div style={styles.headerContextText}><div style={styles.headerContextRole}>{visibleAccessRoleLabel || t('common.tenantUser')}</div><div style={styles.headerContextTenant}>{tenantSubscriptionAccess?.tenant.name || t('common.tenantWorkspace')}</div></div></div> : null}
+            </div>
+          ) : null}
         </header>
 
 
@@ -1128,6 +1146,9 @@ export default function AppLayout() {
         <CopyrightNotice />
       </div>
     </div>
+    <TenantStockAgent pilotSetupRequested={canOpenPilotSetup && pilotSetupOpen}
+      onClosePilotSetup={() => setPilotSetupOpen(false)} />
+    </>
   );
 }
 
@@ -1379,6 +1400,8 @@ const styles: Record<string, CSSProperties> = {
   headerMobile: {
     padding: '14px 12px', alignItems: 'flex-start'
   },
+  agentPilotHeaderActions: { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap', gap: '10px', minWidth: 0 },
+  agentPilotSetupButton: { background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', borderRadius: '8px', padding: '9px 12px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', flexShrink: 0 },
   headerLeft: {
     display: 'flex',
     alignItems: 'flex-start',

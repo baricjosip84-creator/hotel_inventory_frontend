@@ -177,7 +177,7 @@ function selectedIds(p: Selection): Selection { return { product_id: p.product_i
 // change destroys the panel and all in-memory conversation state. No browser
 // storage or global query cache is used for private history; only opaque
 // session-scoped request correlation is stored for interrupted delivery.
-export function TenantStockAgent() {
+export function TenantStockAgent({ pilotSetupRequested = false, onClosePilotSetup }: { pilotSetupRequested?: boolean; onClosePilotSetup?: () => void } = {}) {
   const { pathname, search } = useLocation();
   const [, refresh] = useState(0);
   useEffect(() => {
@@ -192,11 +192,12 @@ export function TenantStockAgent() {
     };
   }, []);
   const identity = actorKey();
-  if (new URLSearchParams(search).get('agentPilotSetup') === '1') {
+  if (pilotSetupRequested || new URLSearchParams(search).get('agentPilotSetup') === '1') {
     // An explicitly requested setup must not silently disappear when a local
     // session or permission prerequisite is missing. No selector is disclosed
     // and no agent API is called until actorKey passes the existing gate.
-    return identity ? <StockAgentPilotSetup key={identity} identity={identity} /> : <StockAgentPilotBlocked />;
+    const onClose = pilotSetupRequested ? onClosePilotSetup : undefined;
+    return identity ? <StockAgentPilotSetup key={identity} identity={identity} onClose={onClose} /> : <StockAgentPilotBlocked onClose={onClose} />;
   }
   if (!identity) return null;
   const movementAllowed = hasPermission(TENANT_PERMISSIONS.STOCK_MOVEMENTS_READ);
@@ -204,7 +205,7 @@ export function TenantStockAgent() {
 }
 
 // This is an informational state only, not a way to enable or authorize the agent.
-function StockAgentPilotBlocked() {
+function StockAgentPilotBlocked({ onClose }: { onClose?: () => void } = {}) {
   const { locale } = useAppTranslation();
   const hr = locale === 'hr-HR';
   const current = getTenantObservabilityIdentity(getAccessToken());
@@ -214,7 +215,7 @@ function StockAgentPilotBlocked() {
       ? (hr ? 'Nije potvrđena aktivna korisnička sesija.' : 'An active tenant session could not be verified.')
       : (hr ? 'Nije potvrđena dozvola za čitanje zaliha (stock.read).' : 'Stock read permission (stock.read) could not be verified.');
   return <aside className="sm-agent-root" style={{zIndex: 1500}} aria-label={hr?'Priprema testnog računa':'Pilot account setup'}>
-    <div className="sm-agent-panel"><div className="sm-agent-header"><h2>{hr?'Testni račun agenta':'Agent pilot account'}</h2></div>
+    <div className="sm-agent-panel"><div className="sm-agent-header"><h2>{hr?'Testni račun agenta':'Agent pilot account'}</h2>{onClose?<button type="button" onClick={onClose} aria-label={hr?'Zatvori pripremu testnog računa':'Close pilot setup'}>×</button>:null}</div>
       <div className="sm-agent-content"><p role="status">{message}</p></div>
     </div>
   </aside>;
@@ -223,7 +224,7 @@ function StockAgentPilotBlocked() {
 // Explicit setup view; displays only the current authenticated account selector.
 // This value is not a token, credential or authority. The server independently
 // resolves identity, permissions and the configured selector on every request.
-function StockAgentPilotSetup({ identity }: { identity: string }) {
+function StockAgentPilotSetup({ identity, onClose }: { identity: string; onClose?: () => void }) {
   const { locale } = useAppTranslation();
   const hr = locale === 'hr-HR';
   const [account, setAccount] = useState('');
@@ -255,11 +256,11 @@ function StockAgentPilotSetup({ identity }: { identity: string }) {
     : status === 'unavailable' ? (hr?'Backend trenutačno nije dostupan za provjeru računa.':'The backend is currently unavailable for account verification.')
     : (hr?'Račun nije potvrđen.':'Account could not be verified.');
   return <aside className="sm-agent-root" style={{zIndex: 1500}} aria-label={hr?'Priprema testnog računa':'Pilot account setup'}>
-    <div className="sm-agent-panel"><div className="sm-agent-header"><h2>{hr?'Testni račun agenta':'Agent pilot account'}</h2></div>
+    <div className="sm-agent-panel"><div className="sm-agent-header"><h2>{hr?'Testni račun agenta':'Agent pilot account'}</h2>{onClose?<button type="button" onClick={onClose} aria-label={hr?'Zatvori pripremu testnog računa':'Close pilot setup'}>×</button>:null}</div>
       <div className="sm-agent-content">
         <p>{hr?'Vrijednost postavke AI_AGENT_PILOT_ACCOUNT na Renderu. Ovo nije lozinka ni pristupni token.':'Value for AI_AGENT_PILOT_ACCOUNT on Render. This is not a password or access token.'}</p>
         {status==='ready'?<input aria-label="AI_AGENT_PILOT_ACCOUNT" readOnly value={account} onFocus={event=>event.currentTarget.select()} />:<p role="status">{message}</p>}
-        <small>{hr?'Za povratak ukloni agentPilotSetup=1 iz adrese ili otvori drugu stranicu.':'To return, remove agentPilotSetup=1 from the address or navigate to another page.'}</small>
+        <small>{onClose?(hr?'Za povratak zatvori ovaj prozor.':'Close this panel to return.'):(hr?'Za povratak ukloni agentPilotSetup=1 iz adrese ili otvori drugu stranicu.':'To return, remove agentPilotSetup=1 from the address or navigate to another page.')}</small>
       </div>
     </div>
   </aside>;
