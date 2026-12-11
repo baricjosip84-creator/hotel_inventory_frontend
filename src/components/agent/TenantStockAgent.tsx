@@ -157,7 +157,16 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
   const busyRef = useRef(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [deletePending, setDeletePending] = useState(false);
+  const [deleteReview, setDeleteReview] = useState<{id:string;version:number}|null>(null);
+  const latestDeleteReview = useRef<typeof deleteReview>(null);
+  const currentThread = useRef(thread); currentThread.current = thread;
+  const deletePending = !!deleteReview && deleteReview.id === thread?.id && deleteReview.version === thread?.version;
+  function clearDeleteReview() { latestDeleteReview.current = null; setDeleteReview(null); }
+  function reviewDeletion() {
+    if (!thread || !valid() || busyRef.current || cancelBusyRef.current || uncertain || currentThread.current !== thread) return;
+    const review = {id:thread.id,version:thread.version};
+    latestDeleteReview.current = review; setDeleteReview(review);
+  }
   const [uncertain, setUncertain] = useState(false);
   const pendingRequest = useRef<string | null>(null);
   const [pendingCount, setPendingCount] = useState(0);
@@ -390,7 +399,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
     if (reason instanceof ApiError) {
       if (reason.status === 401 || reason.status === 403 || reason.code === 'AGENT_CONVERSATION_DISABLED') { clearStockAgentRecovery(); onUnavailable(); return; }
       if (reason.code === 'AGENT_CONVERSATION_RETENTION_PROTECTED') {
-        setDeletePending(false);
+        clearDeleteReview();
         setError(tr('This conversation cannot be deleted because it is protected by the retention policy.', 'Razgovor nije moguće izbrisati zbog pravila čuvanja podataka.'));
         return;
       }
@@ -426,6 +435,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
   }
   async function perform(task: () => Promise<void>, mutation = false) {
     if (busyRef.current || cancelBusyRef.current || !valid()) return;
+    clearDeleteReview();
     busyRef.current = true; setBusy(true); setError(''); setNotice('');
     try { await task(); } catch (reason) { showError(reason, mutation); }
     finally { busyRef.current = false; if (valid()) setBusy(false); }
@@ -436,7 +446,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
   }
   function resetThread() {
     setThread(null); setCatalogSuppliers([]);setCatalogSupplier('');setSelection(null); setPositions([]); setPositionContext(null); setQuestionSource(null); setQuestion(''); setQuery(''); setReuse(false);
-    setConfirmed(false); setOperation('read_stock_position'); setRangeStart(''); setRangeEnd(''); setDeletePending(false); setError(''); setNotice(''); setRecoveredTurnIndex(null);
+    setConfirmed(false); setOperation('read_stock_position'); setRangeStart(''); setRangeEnd(''); clearDeleteReview(); setError(''); setNotice(''); setRecoveredTurnIndex(null);
   }
   async function currentRecoveryScope() {
     const scope = await recoveryScope(identity);
@@ -536,7 +546,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
     if (busyRef.current || cancelBusyRef.current) return;
     resetThread(); setList([]); setUncertain(false); pendingRequest.current = null; setPendingCount(0);
     focusLauncher.current = true;
-    setOpened(false); setDeletePending(false); setRecoveryUnavailable(false);
+    setOpened(false); clearDeleteReview(); setRecoveryUnavailable(false);
   }
   function reload() {
     void perform(async () => {
@@ -551,7 +561,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
           if (valid()) resetThread();
         }
       }
-      if (valid()) { setUncertain(false); setConfirmed(false); setOperation('read_stock_position'); setRangeStart(''); setRangeEnd(''); setDeletePending(false); }
+      if (valid()) { setUncertain(false); setConfirmed(false); setOperation('read_stock_position'); setRangeStart(''); setRangeEnd(''); clearDeleteReview(); }
     });
   }
   function discardRecovery() {
@@ -588,7 +598,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
       const result = await apiRequest<Thread>(`${BASE}/conversations/${id}`);
       if (!valid()) return;
       setThread(result); setSelection(null); setPositions([]); setPositionContext(null); setQuestionSource(null); setReuse(false); setQuestion(''); setQuery('');
-      setConfirmed(false); setOperation('read_stock_position'); setRangeStart(''); setRangeEnd(''); setDeletePending(false); setRecoveredTurnIndex(null);
+      setConfirmed(false); setOperation('read_stock_position'); setRangeStart(''); setRangeEnd(''); clearDeleteReview(); setRecoveredTurnIndex(null);
       setRecoveryUnavailable(localUnavailable); setUncertain(localUnavailable);
     });
   }
@@ -829,9 +839,10 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
     });
   }
   function remove() {
-    if (!thread || !deletePending || uncertain) return;
+    const review = deleteReview;
+    if (!review || !deletePending || uncertain || !valid() || busyRef.current || cancelBusyRef.current || latestDeleteReview.current !== review || currentThread.current?.id !== review.id || currentThread.current?.version !== review.version) return;
     void perform(async () => {
-      await apiRequest<{ deleted: boolean }>(`${BASE}/conversations/${thread.id}?expected_version=${thread.version}`, {
+      await apiRequest<{ deleted: boolean }>(`${BASE}/conversations/${review.id}?expected_version=${review.version}`, {
         method: 'DELETE', idempotencyKey: privateAgentMutationKey(), skipMutationFeedback: true
       });
       if (!valid()) return;
@@ -861,14 +872,14 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
           {pendingCount > 0 && <button type="button" disabled={cancelBusy} onClick={() => void cancelRequest()}>{cancelBusy ? tr('Requesting cancellation…', 'Tražim otkazivanje…') : tr('Request cancellation', 'Zatraži otkazivanje')}</button>}
           {uncertain && pendingCount > 0 && <button type="button" disabled={busy || cancelBusy} onClick={discardRecovery}>{tr('Discard recovery link (does not cancel request)', 'Odbaci poveznicu za oporavak (ne otkazuje zahtjev)')}</button>}
           {thread && <button type="button" disabled={busy || cancelBusy} onClick={exportConversation}>{tr('Export visible conversation', 'Izvezi vidljivi razgovor')}</button>}
-          {thread && <button type="button" disabled={busy || uncertain} onClick={() => setDeletePending(true)}>{tr('Delete conversation', 'Izbriši razgovor')}</button>}
+          {thread && <button type="button" disabled={busy || uncertain} onClick={reviewDeletion}>{tr('Delete conversation', 'Izbriši razgovor')}</button>}
         </div>
         {thread && <p className="sm-agent-note">{tr('Conversation export includes only currently accessible recorded turns. Downloads are private files on your device; this is not a full account-data export.', 'Izvoz razgovora uključuje samo trenutno dostupne evidentirane dijelove. Preuzete datoteke privatne su datoteke na tvom uređaju; ovo nije potpuni izvoz podataka računa.')}</p>}
         {recoveryUnavailable && <p className="sm-agent-note" role="status">{tr('Recovery storage could not be updated or read. Sending is blocked; reload history after storage becomes available. A saved or stopped result is not resent.', 'Pohranu za oporavak nije moguće ažurirati ili pročitati. Slanje je blokirano; ponovno učitaj povijest kad pohrana bude dostupna. Spremljeni ili zaustavljeni zahtjev ne šalje se ponovno.')}</p>}
         {uncertain && pendingCount > 1 && <p className="sm-agent-note" role="status">{tr('Several interrupted requests exist. Checking the oldest first. Reload to check the next one after recovery or discard.', 'Postoji više prekinutih zahtjeva. Prvo se provjerava najstariji. Nakon oporavka ili odbacivanja ponovno učitaj za sljedeći.')}</p>}
         {deletePending && <div className="sm-agent-confirm" role="group" aria-label={tr('Confirm history deletion', 'Potvrda brisanja povijesti')}>
           <span>{tr('Permanently remove this conversation? Minimal request-control metadata remains subject to retention rules.', 'Trajno izbrisati ovaj razgovor? Minimalni kontrolni metapodaci zahtjeva ostaju prema pravilima čuvanja.')}</span>
-          <div className="sm-agent-row"><button type="button" disabled={busy || uncertain} onClick={remove}>{tr('Confirm deletion', 'Potvrdi brisanje')}</button><button type="button" disabled={busy} onClick={() => setDeletePending(false)}>{tr('Cancel', 'Odustani')}</button></div>
+          <div className="sm-agent-row"><button type="button" disabled={busy || uncertain} onClick={remove}>{tr('Confirm deletion', 'Potvrdi brisanje')}</button><button type="button" disabled={busy} onClick={clearDeleteReview}>{tr('Cancel', 'Odustani')}</button></div>
         </div>}
         {thread && <div className="sm-agent-history" aria-label={tr('Conversation history', 'Povijest razgovora')}>
           {thread.turns.map((turn, index) => <article key={`${index}:${turn.created_at}`} className="sm-agent-turn">

@@ -297,6 +297,14 @@ async function test(name,fn){await fn();console.log('PASS '+name);count++;}
   await test('delete confirmation submits exact reviewed version instead of unconditional deletion',async()=>{
     let tree=await openFixtureThread();button(tree,'Delete conversation').props.onClick();tree=render();const before=sendCount();button(tree,'Confirm deletion').props.onClick();tree=await settle();assert.ok(calls.some(x=>x.method==='DELETE'&&x.url==='/stock-agent/conversations/'+threadId+'?expected_version=2'));assert.equal(sendCount(),before);assert.ok(!flatten(tree).some(n=>n.type==='button'&&textOf(n)==='Export visible conversation'));
   });
+  await test('cancelled deletion confirmation cannot be invoked through a stale handler',async()=>{
+    let tree=await openFixtureThread();button(tree,'Delete conversation').props.onClick();tree=render();const stale=button(tree,'Confirm deletion').props.onClick;const before=calls.filter(x=>x.method==='DELETE').length;
+    button(tree,'Cancel').props.onClick();render();stale();await settle();assert.equal(calls.filter(x=>x.method==='DELETE').length,before);
+  });
+  await test('reload invalidates a reviewed deletion and stale confirm callback',async()=>{
+    let tree=await openFixtureThread();button(tree,'Delete conversation').props.onClick();tree=render();const stale=button(tree,'Confirm deletion').props.onClick;const before=calls.filter(x=>x.method==='DELETE').length;
+    button(tree,'Reload history').props.onClick();tree=await settle();stale();await settle();assert.equal(calls.filter(x=>x.method==='DELETE').length,before);assert.ok(!flatten(tree).some(n=>n.type==='button'&&textOf(n)==='Confirm deletion'));
+  });
   await test('local question guidance chooses allowed operation only on explicit click, clears old target and consent, then sends exact catalog product',async()=>{
     catalogPermission=true;shipmentPermission=false;responseMode='success';H.clearStockAgentRecovery();remount();let tree=await open();
     button(tree,'Use stock from this page').props.onClick();tree=await settle();
