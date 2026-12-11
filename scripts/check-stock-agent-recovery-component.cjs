@@ -754,5 +754,33 @@ async function test(name,fn){await fn();console.log('PASS '+name);count++;}
   await test('old supplier detail callback cannot replace already prepared variant draft',async()=>{
     let tree=await followStart('Supplier catalog','read_product_procurement_context',catalogOnly);const stale=catalogAction(tree,'Analyze orders from this supplier').props.onClick;catalogAction(tree,'Analyze related catalog product').props.onClick();tree=render();const before=calls.length;stale();tree=render();assert.equal(calls.length,before);assert.ok(scopePreview(tree).includes(catalogEvidence.related_products[0].id));assert.equal(node(tree,n=>n.type==='textarea').props.value,'Supplier catalog');assert.ok(button(tree,'Ask assistant').props.disabled);
   });
+  // 02AR: current recorded supplier from commercial result, including new latest rows.
+  const commercialLabel='Analyze supplier: Fixture supplier · '+supplierId;
+  const commercialShip={...filteredEvidence,target_labels:labelled};
+  const latestWithId={...shipmentEvidence,target_labels:labelled,rows:[{...shipmentEvidence.rows[0],supplier_id:supplierId}]};
+  const supplierRenderer=(tree,kind)=>kind===ShipmentResult?ShipmentResult(node(tree,n=>n.type===ShipmentResult).props):PurchaseOrderResult(node(tree,n=>n.type===PurchaseOrderResult).props);
+  for(const [op,evidence,sel,kind,load,filter] of [
+    ['read_shipment_lines',latestWithId,position,ShipmentResult,'Load suppliers for selected position','shipment_filter'],
+    ['read_shipment_lines',commercialShip,position,ShipmentResult,'Load suppliers for selected position','shipment_filter'],
+    ['read_purchase_order_lines',poEvidence,productOnly,PurchaseOrderResult,'Load purchase order suppliers','purchase_order_filter']
+  ])await test('02AR selected supplier fresh commercial read '+evidence.scope,async()=>{
+    let tree=await followStart('Current stock','read_stock_position',positionHistory(op,evidence,sel));const before=calls.length;
+    button(supplierRenderer(tree,kind),commercialLabel).props.onClick();tree=render();assert.equal(calls.length,before);assert.ok(scopePreview(tree).includes(supplierId));assert.ok(button(tree,'Ask assistant').props.disabled);
+    tree=dateAt(tree,0,'2026-12-11');button(tree,load).props.onClick();tree=await settle();assert.ok(calls.at(-1).url.endsWith('&q='+supplierId));tree=pick(tree,supplierId);tree=reviewDraft(tree);await filterSend(tree);assert.deepEqual(lastBody.selection,{product_id:position.product_id,storage_location_id:sel.storage_location_id});assert.equal(lastBody.operation,op);assert.deepEqual(lastBody[filter],{status:kind===ShipmentResult?'all':'open',as_of:'2026-12-11',supplier_id:supplierId});assert.ok(!lastBody.reuse_last_position);
+  });
+  await test('02AR replenishment inbound selection retains warehouse, no organization order action',async()=>{
+    let tree=await followStart('Current stock','read_stock_position',positionHistory('read_replenishment_need',needEvidence));const rendered=ReplenishmentResult(node(tree,n=>n.type===ReplenishmentResult).props);const inbound=node(rendered,n=>n.type===ShipmentResult);const orders=node(rendered,n=>n.type===PurchaseOrderResult);assert.ok(!orders.props.detail);button(ShipmentResult(inbound.props),commercialLabel).props.onClick();tree=render();tree=dateAt(tree,0,'2026-12-11');button(tree,'Load suppliers for selected position').props.onClick();tree=await settle();tree=pick(tree,supplierId);tree=reviewDraft(tree);await filterSend(tree);assert.equal(lastBody.operation,'read_shipment_lines');assert.deepEqual(lastBody.selection,{product_id:position.product_id,storage_location_id:position.storage_location_id});assert.equal(lastBody.shipment_filter.supplier_id,supplierId);
+  });
+  await test('02AR duplicate suppliers deduplicated by ID, same names remain distinct, legacy missing IDs not actionable',()=>{
+    const detail={operations:['read_shipment_lines'],disabled:false,prepare(){}};const row=latestWithId.rows[0];const buttons=t=>flatten(t).filter(n=>n.type==='button'&&textOf(n).startsWith('Analyze supplier:'));
+    assert.equal(buttons(ShipmentResult({evidence:{...latestWithId,rows:[row,{...row,id:randomUUID()},{...row,id:randomUUID(),supplier_id:supplierId2},{...row,id:randomUUID(),supplier_id:undefined}]},hr:false,detail,productId:position.product_id})).length,2);
+    assert.equal(buttons(ShipmentResult({evidence:shipmentEvidence,hr:false,detail,productId:position.product_id})).length,0);
+  });
+  await test('02AR unrecorded supplier and scope expansion rejected by direct handler, revoked permission hides controls',async()=>{
+    let tree=await followStart('Current stock','read_stock_position',positionHistory('read_shipment_lines',commercialShip));const d=node(tree,n=>n.type===ShipmentResult).props.detail;const before=calls.length;d.prepare(position.product_id,'read_shipment_lines',randomUUID());d.prepare(position.product_id,'read_purchase_order_lines',supplierId);tree=render();assert.equal(calls.length,before);assert.ok(button(tree,'Ask assistant').props.disabled);const stale=button(supplierRenderer(tree,ShipmentResult),commercialLabel).props.onClick;shipmentPermission=false;stale();tree=render();assert.equal(calls.length,before);assert.ok(!flatten(tree).some(n=>n.type===ShipmentResult));
+  });
+  await test('02AR Croatian purchase supplier action visible and drafts exact ID',async()=>{
+    let tree=await followStart('Current stock','read_stock_position',ordersOnly);fixtureLocale='hr-HR';try{tree=render();button(supplierRenderer(tree,PurchaseOrderResult),'Analiziraj dobavljača: Fixture supplier · '+supplierId).props.onClick();tree=render();assert.equal(node(tree,n=>n.type==='textarea').props.value,'Narudžbenice dobavljač: '+supplierId);assert.ok(button(tree,'Pitaj asistenta').props.disabled);}finally{fixtureLocale='en-US';}
+  });
   console.log(`${count}/${count} actual component-handler checks PASS (hook and HTTP doubles)`);
 })().catch(err=>{console.error(err);process.exitCode=1;});
