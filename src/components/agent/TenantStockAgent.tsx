@@ -193,8 +193,41 @@ export function TenantStockAgent() {
   }, []);
   const identity = actorKey();
   if (!identity) return null;
+  if (new URLSearchParams(search).get('agentPilotSetup') === '1') return <StockAgentPilotSetup key={identity} identity={identity} />;
   const movementAllowed = hasPermission(TENANT_PERMISSIONS.STOCK_MOVEMENTS_READ);
   return <StockAgentAvailability key={`${identity}:${movementAllowed}:${shipmentPermission()}:${purchaseOrderPermission()}:${hasPermission(TENANT_PERMISSIONS.STOCK_TRANSFERS_READ)}:${catalogPermission()}:${hasPermission(TENANT_PERMISSIONS.INSIGHTS_READ)}`} purchaseAllowed={purchaseOrderPermission()} shipmentAllowed={shipmentPermission()} movementAllowed={movementAllowed} identity={identity} pathname={pathname} pageContext={stockAgentPageContext(pathname, search)} />;
+}
+
+// Explicit setup view; displays only the current authenticated account selector.
+// This value is not a token, credential or authority. The server independently
+// resolves identity, permissions and the configured selector on every request.
+function StockAgentPilotSetup({ identity }: { identity: string }) {
+  const { locale } = useAppTranslation();
+  const hr = locale === 'hr-HR';
+  const [account, setAccount] = useState('');
+  const [status, setStatus] = useState<'loading'|'ready'|'error'>('loading');
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    void apiRequest<{ enabled: boolean; pilot_account?: string }>(`${BASE}/capabilities?pilot_setup=1`, { signal: controller.signal }).then(result => {
+      if (!active || actorKey() !== identity) return;
+      const parts = result.pilot_account?.split(':') ?? [];
+      const current = identity.split(':');
+      if (parts.length !== 2 || !parts.every(exactDetailId) || parts.some((p,i) => p.toLowerCase() !== current[i]?.toLowerCase())) { setStatus('error'); return; }
+      setAccount(parts.join(':')); setStatus('ready');
+    }).catch(() => { if (active && actorKey() === identity) setStatus('error'); });
+    return () => { active = false; controller.abort(); };
+  }, [identity]);
+  if (actorKey() !== identity) return null;
+  return <aside className="sm-agent-root" aria-label={hr?'Priprema testnog računa':'Pilot account setup'}>
+    <div className="sm-agent-panel"><div className="sm-agent-header"><h2>{hr?'Testni račun agenta':'Agent pilot account'}</h2></div>
+      <div className="sm-agent-content">
+        <p>{hr?'Vrijednost postavke AI_AGENT_PILOT_ACCOUNT na Renderu. Ovo nije lozinka ni pristupni token.':'Value for AI_AGENT_PILOT_ACCOUNT on Render. This is not a password or access token.'}</p>
+        {status==='ready'?<input aria-label="AI_AGENT_PILOT_ACCOUNT" readOnly value={account} onFocus={event=>event.currentTarget.select()} />:<p role="status">{status==='loading'?(hr?'Učitavanje…':'Loading…'):(hr?'Račun nije potvrđen.':'Account could not be verified.')}</p>}
+        <small>{hr?'Za povratak ukloni agentPilotSetup=1 iz adrese ili otvori drugu stranicu.':'To return, remove agentPilotSetup=1 from the address or navigate to another page.'}</small>
+      </div>
+    </div>
+  </aside>;
 }
 
 function StockAgentAvailability({ identity, pathname, pageContext, movementAllowed, shipmentAllowed, purchaseAllowed }: { identity: string; pathname: string; pageContext: string; movementAllowed: boolean; shipmentAllowed: boolean; purchaseAllowed?: boolean }) {
