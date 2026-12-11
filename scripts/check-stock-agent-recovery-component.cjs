@@ -38,7 +38,7 @@ const thread={id:threadId,version:2,created_at:'2026-12-10T00:00:00Z',updated_at
 class ApiError extends Error{constructor(message,status,code){super(message);this.status=status;this.code=code;}}
 const supplierId=randomUUID(),supplierId2=randomUUID();
 const calls=[], results=new Map();let lastBody, responseThread=thread;let responseMode='commit-lost', lastId, scope, recoveryDenied=false, heldSend=null, cancelResult='not_confirmed', cancelCalls=[];
-let guidedLookupFixture=null, followHistoryFixture=null;
+let guidedLookupFixture=null, followHistoryFixture=null, historyError=null, recoveryError=null;
 async function apiRequest(url,opts={}){
   const method=opts.method||'GET';calls.push({url,method});
   if(guidedLookupFixture && url.startsWith(guidedLookupFixture.prefix))return guidedLookupFixture.result;
@@ -70,10 +70,11 @@ async function apiRequest(url,opts={}){
   }
   if(url.startsWith('/stock-agent/request-result/')){
     if(recoveryDenied)throw new ApiError('disabled',503,'AGENT_CONVERSATION_DISABLED');
+    if(recoveryError)throw recoveryError;
     return results.get(url.split('/').at(-1))||{status:'not_confirmed'};
   }
   if(url==='/stock-agent/conversations')return {conversations:[thread]};
-  if(url===`/stock-agent/conversations/${threadId}`){if(pauseExport)await pauseExport;return followHistoryFixture??thread;}
+  if(url===`/stock-agent/conversations/${threadId}`){if(pauseExport)await pauseExport;if(historyError)throw historyError;return followHistoryFixture??thread;}
   if(url===`/stock-agent/conversations/${threadId}?expected_version=2`&&method==='DELETE')return {deleted:true};
   throw Error('Unexpected request '+method+' '+url);
 }
@@ -298,6 +299,19 @@ async function test(name,fn){await fn();console.log('PASS '+name);count++;}
     let tree=await openFixtureThread();const before=sendCount();const pointers=JSON.stringify([...store]);const prev=calls.length;
     followHistoryFixture={...thread,turns:[{...thread.turns[0],request_hash:'MUST_NOT_EXPORT',internal_session:'MUST_NOT_EXPORT'},{...thread.turns[1],question:'MUST_NOT_EXPORT',unavailable:true}]};
     button(tree,'Export visible conversation').props.onClick();await settle();assert.equal(downloadedName,'agent-conversation.json');const raw=await exportedBlob.text();const file=JSON.parse(raw);assert.equal(file.scope,'own_visible_conversation_only');assert.equal(file.turns[1].unavailable,true);assert.ok(!raw.includes('MUST_NOT_EXPORT'));assert.ok(calls.slice(prev).some(x=>x.url==='/stock-agent/conversations/'+threadId&&x.method==='GET'));assert.equal(sendCount(),before);assert.equal(JSON.stringify([...store]),pointers);followHistoryFixture=null;
+  });
+  await test('02AZ stale or deleted selected export clears cached view, blocks new question and never downloads',async()=>{
+    for(const [status,code] of [[409,'AGENT_CONVERSATION_CONFLICT'],[404,'AGENT_CONVERSATION_NOT_FOUND']]){
+      let tree=await openFixtureThread();downloadedName=null;const before=sendCount();historyError=new ApiError('fixture history drift',status,code);
+      try{button(tree,'Export visible conversation').props.onClick();tree=await settle();assert.equal(downloadedName,null);assert.ok(!textOf(tree).includes('Exact recovered fixture answer'));assert.ok(textOf(tree).includes('Private history changed'));assert.ok(button(tree,'Ask assistant').props.disabled);assert.equal(sendCount(),before);}
+      finally{historyError=null;}
+      button(tree,'Reload history').props.onClick();await settle();assert.equal(sendCount(),before);
+    }
+  });
+  await test('02AZ recovery conflict preserves pending pointer and retries only authorized GET',async()=>{
+    H.clearStockAgentRecovery();const id=randomUUID();H.rememberPending(scope,id,storage);remount();const before=sendCount();recoveryError=new ApiError('fixture history drift',409,'AGENT_CONVERSATION_CONFLICT');
+    let tree;try{tree=await open();assert.ok(textOf(tree).includes('Private history changed'));assert.ok(button(tree,'Ask assistant').props.disabled);assert.equal(H.readRecoveryPointers(scope,storage)[0].state,'pending');}finally{recoveryError=null;}
+    results.set(id,{status:'saved',conversation:thread,turn_index:1});button(tree,'Reload history').props.onClick();tree=await settle();assert.ok(textOf(tree).includes('Recovered answer'));assert.equal(H.readRecoveryPointers(scope,storage)[0].state,'saved');assert.equal(sendCount(),before);
   });
   await test('planning permission change while history export pending prevents private file download',async()=>{
     insightsPermission=false;let tree=await openFixtureThread();downloadedName=null;let release;pauseExport=new Promise(r=>{release=r;});button(tree,'Export visible conversation').props.onClick();insightsPermission=true;release();await new Promise(r=>setTimeout(r,20));assert.equal(downloadedName,null);pauseExport=null;insightsPermission=false;remount();

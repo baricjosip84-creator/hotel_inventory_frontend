@@ -670,6 +670,13 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
     if (!valid()) return;
     if (reason instanceof ApiError) {
       if (reason.status === 401 || reason.status === 403 || reason.code === 'AGENT_CONVERSATION_DISABLED') { clearStockAgentRecovery(); onUnavailable(); return; }
+      if (!mutation && ['AGENT_CONVERSATION_CONFLICT','AGENT_CONVERSATION_NOT_FOUND'].includes(reason.code)) {
+        // Never keep a known stale private snapshot or consent on screen.
+        // Leave durable recovery pointers intact; reload is a read, not replay.
+        resetThread(); setUncertain(true);
+        setError(tr('Private history changed or is no longer available. Reload history before continuing. Nothing was resent.', 'Privatna povijest se promijenila ili više nije dostupna. Ponovno učitaj povijest prije nastavka. Ništa nije ponovno poslano.'));
+        return;
+      }
       if (reason.code === 'AGENT_CONVERSATION_RETENTION_PROTECTED') {
         clearDeleteReview();
         setError(tr('This conversation cannot be deleted because it is protected by the retention policy.', 'Razgovor nije moguće izbrisati zbog pravila čuvanja podataka.'));
