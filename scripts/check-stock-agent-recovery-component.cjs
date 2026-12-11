@@ -671,5 +671,58 @@ async function test(name,fn){await fn();console.log('PASS '+name);count++;}
       button(tree,'Potvrdi razjašnjeni opseg').props.onClick();tree=render();node(tree,n=>n.type==='input'&&n.props.type==='checkbox'&&textOf(n)==='').props.onChange({target:{checked:true}});tree=render();assert.ok(!button(tree,'Pitaj asistenta').props.disabled);const sends=sendCount();submitDraft(tree);await settle();assert.equal(sendCount(),sends+1);assert.equal(lastBody.prompt,'Potreba za nabavom');assert.equal(lastBody.operation,'read_replenishment_need');assert.equal(lastBody.selection.product_id,soap.product_id);
     }finally{fixtureLocale='en-US';}
   });
+  // 02AP: exercise the exact-target continuation from all other visible results.
+  const positionHistory=(operation,evidence,selection=position)=>({...thread,turns:[thread.turns[0],{...thread.turns[1],operation,selection,evidence}]});
+  const labelled={product_name:position.product_name,storage_location_name:position.storage_location_name};
+  const stockResult={found:true,position:{...position,quantity_on_hand:'4',unit:'pcs'}};
+  const topDetail=tree=>node(ResultDetailSelect(node(tree,n=>n.type===ResultDetailSelect).props),n=>n.type==='select');
+  const exactPositionModes=['','read_stock_position','read_stock_movements','read_shipment_lines','read_replenishment_need','read_stock_transfers','read_product_procurement_context'];
+  for(const [op,evidence,next] of [
+    ['read_stock_position',stockResult,'read_stock_movements'],
+    ['read_stock_movements',{...movementEvidence,target_labels:labelled},'read_shipment_lines'],
+    ['read_shipment_lines',{...shipmentEvidence,target_labels:labelled},'read_replenishment_need'],
+    ['read_stock_transfers',transferEvidence,'read_stock_position'],
+    ['read_product_procurement_context',catalogEvidence,'read_stock_transfers']
+  ])await test('recorded '+op+' prepares exact fresh '+next+' without widening',async()=>{
+    let tree=await followStart('Current stock','read_stock_position',positionHistory(op,evidence));const control=topDetail(tree);
+    assert.deepEqual(flatten(control).filter(n=>n.type==='option').map(n=>n.props.value),exactPositionModes);
+    const before=calls.length;control.props.onChange({target:{value:next}});tree=render();assert.equal(calls.length,before);
+    assert.ok(scopePreview(tree).includes(position.product_id));assert.ok(scopePreview(tree).includes(position.storage_location_id));assert.ok(button(tree,'Ask assistant').props.disabled);
+    tree=reviewDraft(tree);await filterSend(tree);assert.deepEqual(lastBody.selection,{product_id:position.product_id,storage_location_id:position.storage_location_id});assert.equal(lastBody.operation??'read_stock_position',next);assert.equal(lastBody.expected_version,2);assert.ok(!lastBody.reuse_last_position&&!lastBody.purchase_order_filter&&!lastBody.shipment_filter&&!lastBody.movement_range);
+    if(next==='read_stock_transfers')assert.deepEqual(lastBody.transfer_filter,{direction:'all',status:'all'});
+  });
+  const productOnly={product_id:position.product_id,storage_location_id:null};
+  const catalogOnly=positionHistory('read_product_procurement_context',{...catalogEvidence,stock:null},productOnly);
+  const ordersOnly=positionHistory('read_purchase_order_lines',poEvidence,productOnly);
+  await test('product-only catalog -> fresh organization purchase orders requires new date and scope; no historical filter',async()=>{
+    let tree=await followStart('Supplier catalog','read_product_procurement_context',catalogOnly);const control=topDetail(tree);
+    assert.deepEqual(flatten(control).filter(n=>n.type==='option').map(n=>n.props.value),['','read_product_procurement_context','read_purchase_order_lines']);
+    const before=calls.length;control.props.onChange({target:{value:'read_purchase_order_lines'}});tree=render();assert.equal(calls.length,before);
+    assert.ok(scopePreview(tree).includes('Organization-wide orders, not a warehouse'));assert.ok(!scopePreview(tree).includes(position.storage_location_id));assert.ok(scopePreview(tree).includes('Required — missing'));assert.ok(button(tree,'Ask assistant').props.disabled);
+    tree=dateAt(tree,0,'2026-12-11');tree=reviewDraft(tree);await filterSend(tree);assert.deepEqual(lastBody.selection,productOnly);assert.equal(lastBody.operation,'read_purchase_order_lines');assert.deepEqual(lastBody.purchase_order_filter,{status:'open',as_of:'2026-12-11'});assert.ok(!lastBody.reuse_last_position);
+  });
+  await test('product-only purchase order -> fresh catalog never infers warehouse from linked shipment',async()=>{
+    let tree=await followStart('Purchase orders','read_purchase_order_lines',ordersOnly);const before=calls.length;
+    topDetail(tree).props.onChange({target:{value:'read_product_procurement_context'}});tree=render();assert.equal(calls.length,before);assert.ok(scopePreview(tree).includes(position.product_id));assert.ok(!scopePreview(tree).includes(position.storage_location_id));assert.ok(!scopePreview(tree).includes('2026-12-31'));
+    tree=reviewDraft(tree);await filterSend(tree);assert.deepEqual(lastBody.selection,productOnly);assert.equal(lastBody.operation,'read_product_procurement_context');assert.ok(!lastBody.purchase_order_filter&&!lastBody.reuse_last_position);
+  });
+  await test('recorded result mismatched stock IDs, missing labels and catalog scope mismatch suppress detail actions',async()=>{
+    for(const [op,evidence,sel] of [['read_stock_position',{...stockResult,position:{...stockResult.position,product_id:randomUUID()}},position],['read_stock_movements',movementEvidence,position],['read_shipment_lines',shipmentEvidence,position],['read_stock_transfers',{...transferEvidence,stock:{...transferEvidence.stock,storage_location_id:randomUUID()}},position],['read_product_procurement_context',catalogEvidence,productOnly],['read_purchase_order_lines',{...poEvidence,product_name:undefined},productOnly]]){
+      const tree=await followStart('Current stock','read_stock_position',positionHistory(op,evidence,sel));assert.ok(!flatten(tree).some(n=>n.type===ResultDetailSelect),op);
+    }
+  });
+  await test('old product-only order action denied after permission change; source permission removal hides result actions',async()=>{
+    let tree=await followStart('Supplier catalog','read_product_procurement_context',catalogOnly);const old=topDetail(tree).props.onChange;const before=calls.length;purchasePermission=false;old({target:{value:'read_purchase_order_lines'}});assert.equal(calls.length,before);tree=render();assert.deepEqual(flatten(topDetail(tree)).filter(n=>n.type==='option').map(n=>n.props.value),['','read_product_procurement_context']);catalogPermission=false;tree=render();assert.ok(!flatten(tree).some(n=>n.type===ResultDetailSelect));assert.equal(calls.length,before);
+  });
+  await test('position and product-only callbacks reject direct target widening even if bypassing selector',async()=>{
+    let tree=await followStart('Current stock','read_stock_position',positionHistory('read_stock_position',stockResult));let control=node(tree,n=>n.type===ResultDetailSelect);let before=calls.length;control.props.detail.prepare(position.product_id,'read_purchase_order_lines');tree=render();assert.equal(calls.length,before);assert.ok(button(tree,'Ask assistant').props.disabled);
+    tree=await followStart('Supplier catalog','read_product_procurement_context',catalogOnly);control=node(tree,n=>n.type===ResultDetailSelect);before=calls.length;control.props.detail.prepare(position.product_id,'read_stock_position');tree=render();assert.equal(calls.length,before);assert.ok(button(tree,'Ask assistant').props.disabled);
+  });
+  await test('Croatian product-only order continuation requires fresh date and confirmation',async()=>{
+    let tree=await followStart('Supplier catalog','read_product_procurement_context',catalogOnly);fixtureLocale='hr-HR';
+    try{tree=render();const control=topDetail(tree);assert.ok(textOf(control).includes('Narudžbenice'));control.props.onChange({target:{value:'read_purchase_order_lines'}});tree=render();assert.equal(node(tree,n=>n.type==='textarea').props.value,'Narudžbenice');assert.ok(textOf(tree).includes('Narudžbenice organizacije, ne skladišta'));assert.ok(button(tree,'Pitaj asistenta').props.disabled);
+      tree=dateAt(tree,0,'2026-12-11');button(tree,'Potvrdi razjašnjeni opseg').props.onClick();tree=render();node(tree,n=>n.type==='input'&&n.props.type==='checkbox'&&textOf(n)==='').props.onChange({target:{checked:true}});tree=render();assert.ok(!button(tree,'Pitaj asistenta').props.disabled);const sends=sendCount();submitDraft(tree);await settle();assert.equal(sendCount(),sends+1);assert.deepEqual(lastBody.selection,productOnly);assert.equal(lastBody.operation,'read_purchase_order_lines');
+    }finally{fixtureLocale='en-US';}
+  });
   console.log(`${count}/${count} actual component-handler checks PASS (hook and HTTP doubles)`);
 })().catch(err=>{console.error(err);process.exitCode=1;});
