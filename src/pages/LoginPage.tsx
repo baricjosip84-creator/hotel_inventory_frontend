@@ -6,6 +6,7 @@ import { LanguageSelector } from '../components/i18n/LanguageSelector';
 import { useAppTranslation } from '../i18n/I18nContext';
 import { apiRequest, ApiError, restoreTenantSession } from '../lib/api';
 import { saveAuthTokens } from '../lib/auth';
+import { tenantPostLoginDestination } from '../lib/agentPilotNavigation';
 import type { AuthTokens } from '../types/auth';
 
 function useCompact(breakpoint = 920) {
@@ -32,16 +33,17 @@ export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const compact = useCompact();
+  const destination = tenantPostLoginDestination(location.search);
   const skip = Boolean((location.state as { skipSessionRecovery?: boolean } | null)?.skipSessionRecovery);
 
   useEffect(() => {
     if (skip) return;
     let active = true;
     void restoreTenantSession().then((token) => {
-      if (active && token) navigate('/dashboard', { replace: true });
+      if (active && token) navigate(destination, { replace: true });
     }).catch(() => {});
     return () => { active = false; };
-  }, [navigate, skip]);
+  }, [navigate, skip, destination]);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -55,7 +57,7 @@ export function LoginPage() {
         body: JSON.stringify({ email: email.trim(), password, ...(tenantId.trim() ? { tenant_id: tenantId.trim() } : {}) })
       });
       saveAuthTokens(response);
-      navigate('/dashboard');
+      navigate(destination);
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : t('tenantLogin.errorFallback', 'Login failed'));
     } finally {

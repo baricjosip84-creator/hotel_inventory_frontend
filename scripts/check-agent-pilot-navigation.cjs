@@ -1,0 +1,22 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const ts = require('typescript');
+const read = p => fs.readFileSync(p, 'utf8');
+const compiled = ts.transpileModule(read('src/lib/agentPilotNavigation.ts'), {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},reportDiagnostics:true});
+assert.equal(compiled.diagnostics.length, 0);
+const exportsObject = {};
+vm.runInNewContext(compiled.outputText,{exports:exportsObject, URLSearchParams});
+const {tenantLoginDestination:login,tenantPostLoginDestination:after} = exportsObject;
+let n=0;
+function test(name, fn){fn();n++;console.log('PASS '+name);}
+test('setup survives tenant login and recovery',()=>assert.equal(after(login('/dashboard','?agentPilotSetup=1').split('?')[1]),'/dashboard?agentPilotSetup=1'));
+test('normal navigation unchanged',()=>{assert.equal(login('/dashboard',''),'/login');assert.equal(after(''),'/dashboard');});
+test('explicit 0 and malformed values do not open setup',()=>{for(const s of ['?agentPilotSetup=0','?agentPilotSetup=true','?agentPilotSetup=1x','?agentPilotSetup=']){assert.equal(login('/dashboard',s),'/login');assert.equal(after(s),'/dashboard');}});
+test('unrelated and platform paths do not carry intent',()=>{for(const p of ['/platform/dashboard','/stock','/login','//evil.test/dashboard'])assert.equal(login(p,'?agentPilotSetup=1'),'/login');});
+test('arbitrary return URLs and private values are never forwarded',()=>{const q='?agentPilotSetup=1&return=https://evil.test&account=private';assert.equal(login('/dashboard',q),'/login?agentPilotSetup=1');assert.equal(after(q),'/dashboard?agentPilotSetup=1');assert.equal(after('?return=https://evil.test'),'/dashboard');});
+test('protected route keeps fail-closed guard and calls destination',()=>{const s=read('src/components/ProtectedRoute.tsx');assert.match(s,/if \(status === 'denied'\) \{\s*return <Navigate to=\{tenantLoginDestination\(location.pathname, location.search\)\}/);assert.match(s,/setStatus\(permissionSnapshot \? 'allowed' : 'denied'\)/);});
+test('both login paths use fixed internal destination',()=>{const s=read('src/pages/LoginPage.tsx');assert.match(s,/destination = tenantPostLoginDestination\(location.search\)/);assert.match(s,/active && token\) navigate\(destination, \{ replace: true \}\)/);assert.match(s,/saveAuthTokens\(response\);\s*navigate\(destination\)/);});
+test('hard expired-session redirect preserves only setup intent',()=>{const s=read('src/lib/api.ts');assert.match(s,/window.location.replace\(tenantLoginDestination\(window.location.pathname, window.location.search\)\)/);});
+for(const p of ['src/lib/api.ts','src/pages/LoginPage.tsx','src/components/ProtectedRoute.tsx'])test('transpile '+p,()=>{const r=ts.transpileModule(read(p),{fileName:p,compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX},reportDiagnostics:true});assert.deepEqual(r.diagnostics.filter(d=>d.category===ts.DiagnosticCategory.Error),[]);});
+console.log(`${n}/${n} pilot navigation checks PASS (helper runtime + source contracts, not a browser test)`);

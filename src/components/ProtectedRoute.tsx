@@ -5,6 +5,7 @@ import type { TenantPermission, UserRole } from '../lib/permissions';
 import { hasAllPermissions, hasAnyPermission, hasAnyRole, TENANT_PERMISSION_SNAPSHOT_EVENT } from '../lib/permissions';
 import { refreshTenantPermissionSnapshot } from '../lib/permissionPolicies';
 import { restoreTenantSession } from '../lib/api';
+import { tenantLoginDestination } from '../lib/agentPilotNavigation';
 import { useAppTranslation } from '../i18n/I18nContext';
 
 type ProtectedRouteProps = PropsWithChildren<{
@@ -54,7 +55,7 @@ export function ProtectedRoute({ children, allowedRoles, requiredPermissions, re
   }
 
   if (status === 'denied') {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+    return <Navigate to={tenantLoginDestination(location.pathname, location.search)} replace state={{ from: location.pathname }} />;
   }
 
   if (allowedRoles && !hasAnyRole(allowedRoles)) {

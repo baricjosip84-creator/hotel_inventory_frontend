@@ -8,6 +8,7 @@ import {
   saveCsrfToken
 } from './auth';
 import type { AuthTokens } from '../types/auth';
+import { tenantLoginDestination } from './agentPilotNavigation';
 import { TENANT_MUTATION_FEEDBACK_EVENT } from './actionFeedback';
 import { captureApiFailure } from '../observability/runtimeErrorMonitoring';
 
@@ -924,7 +925,7 @@ function redirectToLoginAfterExpiredSession(): void {
     return;
   }
 
-  window.location.replace('/login');
+  window.location.replace(tenantLoginDestination(window.location.pathname, window.location.search));
 }
 
 async function parseResponse<T>(response: Response): Promise<T> {
