@@ -601,7 +601,9 @@ export function naturalExactCandidates<T extends {product_name?:string;storage_l
 // permission or cached evidence. Every follow-up is a fresh server read.
 export type HistoryFilter={period:FollowUpPeriod|'fixed';start_date?:string;end_date_exclusive?:string;direction?:'all'|'incoming'|'outgoing';status?:'all'|'draft'|'executed'|'cancelled'};
 export type HistoryAnchor={operation:'movement_and_transfers'|'read_stock_movements'|'read_stock_transfers';filter:HistoryFilter;pending?:boolean};
-export type NaturalReadAnchor={product:string;location?:string;history?:HistoryAnchor};
+export type CommercialFilter={commercial_status:'all'|'open'|'overdue'|'draft'|'submitted'|'approved'|'completed'|'cancelled';commercial_period:FollowUpPeriod|'week_end'|'month_end'|'next_week'|'fixed'|'all';supplier?:string;from_date?:string;through_date?:string};
+export type CommercialAnchor={filter:CommercialFilter};
+export type NaturalReadAnchor={product:string;location?:string;history?:HistoryAnchor;commercial?:CommercialAnchor};
 export function naturalFollowUpPlan(question:string,allowed:readonly StockAgentReadOperation[],anchor:NaturalReadAnchor|null):NaturalPlan|null {
   const q=foldFilter(question).replace(/[?!.]+$/u,'').trim();
   const stock=/^(?:a )?(?:koliko (?:ih )?je (?:raspolozivo|rezervirano|na zalihi)|koliko ih (?:imamo|ima)(?: sada)?|koliko (?:je )?slobodno|koliko ih je slobodno|koliko ih imamo na zalihi|(?:and )?how many (?:are )?(?:available|reserved|in stock)(?: now)?|(?:and )?how much is (?:available|reserved))(?: (?:na svim lokacijama|u svim skladistima|across all locations|in all warehouses))?$/u;
@@ -617,7 +619,7 @@ export function naturalFollowUpPlan(question:string,allowed:readonly StockAgentR
 // 02BG: deterministic local operational reports. This is not a new model
 // tool: the fixed combined catalog/order workflow requires BOTH permissions.
 export type OperationalRead = Exclude<StockAgentReadOperation,'read_stock_position'|'read_replenishment_need'>|'catalog_and_orders'|'movement_and_transfers';
-export type OperationalPlan = {kind:'blocked'}|{kind:'clarify';pending?:{operation:OperationalRead;product:string;reply:'organization'|'location'}}|{kind:'report';operation:OperationalRead;product?:string;location?:string;history?:HistoryFilter};
+export type OperationalPlan = {kind:'blocked'}|{kind:'clarify';pending?:{operation:OperationalRead;product:string;reply:'organization'|'location'}}|{kind:'report';operation:OperationalRead;product?:string;location?:string;history?:HistoryFilter;commercial?:CommercialFilter};
 const reportTopics:Record<OperationalRead,readonly StockAgentReadOperation[]>={
   movement_and_transfers:['read_stock_movements','read_stock_transfers'],read_stock_movements:['read_stock_movements'],read_shipment_lines:['read_shipment_lines'],read_purchase_order_lines:['read_purchase_order_lines'],read_stock_transfers:['read_stock_transfers'],read_product_procurement_context:['read_product_procurement_context'],read_warehouse_replenishment:['read_warehouse_replenishment'],catalog_and_orders:['read_product_procurement_context','read_purchase_order_lines']
 };
@@ -635,6 +637,7 @@ const reportHead:readonly [RegExp,OperationalRead][]=[
 export function naturalOperationalPlan(question:string,allowed:readonly StockAgentReadOperation[],anchor:NaturalReadAnchor|null):OperationalPlan|null {
   const raw=question.trim().replace(/\?$/u,'').trim(),folded=foldFilter(raw);
   if(suggestStockAgentRead(question,allowed).writeLike)return null;
+  const commercial=naturalCommercialPlan(raw,allowed,anchor);if(commercial)return commercial;
   const history=naturalHistoryPlan(raw,allowed,anchor);if(history)return history; // original blocked path
   const permitted=(op:OperationalRead)=>reportTopics[op].every(x=>allowed.includes(x));
   const result=(op:OperationalRead,product?:string,location?:string):OperationalPlan=>!permitted(op)?{kind:'blocked'}:{kind:'report',operation:op,...(product?{product}:{}),...(location?{location}:{})};
@@ -753,4 +756,36 @@ function naturalHistoryPlan(raw:string,allowed:readonly StockAgentReadOperation[
   const filter=parseTime(m[2]);if(!filter)return {kind:'clarify'};
   const target=m[1].match(/^(.+?)\s+(?:u skladištu|u skladistu|na lokaciji|in warehouse|in location)\s+(.+)$/iu);
   return finish(operation,(target?target[1]:m[1]).trim(),target?.[2].trim(),{...filter,...(transfers?{status:transfers[1]?statuses[foldFilter(transfers[1])]:'all',direction:transfers[2]?directions[foldFilter(transfers[2])]:'all'}:{})});
+}
+
+// 02BJ: exact commercial scope, all linked receipts are cumulative, not a
+// receipt-date report. Unknown supplier or unsupported constraints never widen.
+function naturalCommercialPlan(raw:string,allowed:readonly StockAgentReadOperation[],anchor:NaturalReadAnchor|null):OperationalPlan|null{
+  const statuses:Record<string,CommercialFilter['commercial_status']>={all:'all',sve:'all',open:'open',otvorene:'open',overdue:'overdue',zakasnjele:'overdue',draft:'draft',nacrti:'draft',submitted:'submitted',predane:'submitted',approved:'approved',odobrene:'approved',completed:'completed',zavrsene:'completed',cancelled:'cancelled',otkazane:'cancelled'};
+  const statusOf=(v:string)=>Object.hasOwn(statuses,foldFilter(v))?statuses[foldFilter(v)]:undefined;
+  const periodOf=(v:string):Partial<CommercialFilter>|null=>{
+    const k=foldFilter(v),relative=Object.hasOwn(periodKeys,k)?periodKeys[k]:undefined;
+    if(relative)return {commercial_period:relative};
+    const future:Record<string,'week_end'|'month_end'|'next_week'|'all'>={'do kraja tjedna':'week_end','through end of week':'week_end','do kraja mjeseca':'month_end','through end of month':'month_end','sljedeci tjedan':'next_week','next week':'next_week','sva razdoblja':'all','all dates':'all'};
+    if(Object.hasOwn(future,k))return {commercial_period:future[k]};
+    const m=k.match(/^(?:od|from) (\d{4}-\d{2}-\d{2}) (?:do|to|through) (\d{4}-\d{2}-\d{2})$/u);return m&&explicitFilterDate(m[1])&&explicitFilterDate(m[2])&&m[1]<=m[2]&&Date.parse(m[2])-Date.parse(m[1])<=366*86400000?{commercial_period:'fixed',from_date:m[1],through_date:m[2]}:null;
+  };
+  const name=(v:string)=>v.trim().replace(/^"([^"\r\n]+)"$/u,'$1');
+  const finish=(product:string,commercial:CommercialFilter):OperationalPlan=>!reportTopics.catalog_and_orders.every(x=>allowed.includes(x))?{kind:'blocked'}:!safeReportTerm(product)||commercial.supplier!==undefined&&(!validGuidedLookupTerm(commercial.supplier)||! /^[\p{L}\p{N}][\p{L}\p{N} .'-]*$/u.test(commercial.supplier)||/\b(?:in|warehouse|skladistu|location|lokaciji|from|through|last|next|od|do|only|samo|and|or|i|ili)\b/u.test(foldFilter(commercial.supplier)))?{kind:'clarify'}:{kind:'report',operation:'catalog_and_orders',product,commercial};
+  const reply=raw.replace(/^(?:a|and)\s+/iu,'');
+  if(anchor?.commercial){const old=anchor.commercial.filter;
+    const status=reply.match(/^(?:samo |only )?(sve|all|otvorene|open|zakašnjele|zakasnjele|overdue|nacrti|draft|predane|submitted|odobrene|approved|završene|zavrsene|completed|otkazane|cancelled) (?:narudžbenice|narudzbenice|purchase orders|orders)$/iu);if(status)return finish(anchor.product,{...old,commercial_status:statusOf(status[1])!});
+    const supplier=reply.match(/^(?:samo |only )?(?:od dobavljača|od dobavljaca|from supplier|dobavljač|dobavljac|supplier)\s+(.+)$/iu);if(supplier)return finish(anchor.product,{...old,supplier:name(supplier[1])});
+    if(/^(?:svi dobavljaci|all suppliers)$/u.test(foldFilter(reply))){const {supplier,...rest}=old;return finish(anchor.product,rest);}
+    const product=reply.match(/^(?:proizvod|product)\s*:?\s+(.+)$/iu);if(product)return finish(name(product[1]),old);
+    const period=periodOf(reply);if(period){const {from_date,through_date,...rest}=old;return finish(anchor.product,{...rest,...period});}
+    if(/^(?:u |in |na lokaciji)/iu.test(reply))return {kind:'clarify'}; // orders are not warehouse allocations
+  }
+  const m=raw.match(/^(?:dobavljači,? (?:narudžbenice|narudzbenice) i (?:povezani )?primitci? za|dobavljaci,? narudzbenice i (?:povezani )?primitci? za|suppliers,? (?:purchase )?orders and (?:linked )?receipts for)\s+(.+)$/iu);
+  if(!m)return null;
+  let body=m[1].trim();let filter:CommercialFilter={commercial_status:'all',commercial_period:'all'};
+  const status=body.match(/\s+(?:samo |only )?(sve|all|otvorene|open|zakašnjele|zakasnjele|overdue|nacrti|draft|predane|submitted|odobrene|approved|završene|zavrsene|completed|otkazane|cancelled) (?:narudžbenice|narudzbenice|purchase orders|orders)$/iu);if(status){filter.commercial_status=statusOf(status[1])!;body=body.slice(0,status.index).trim();}
+  const date=body.match(/\s+(prošli tjedan|prosli tjedan|prošli mjesec|prosli mjesec|zadnjih (?:7|30) dana|posljednjih (?:7|30) dana|last (?:week|month|7 days|30 days)|previous (?:week|month)|do kraja tjedna|do kraja mjeseca|sljedeći tjedan|sljedeci tjedan|through end of week|through end of month|next week|(?:od|from) \d{4}-\d{2}-\d{2} (?:do|to|through) \d{4}-\d{2}-\d{2})$/iu);if(date){const period=periodOf(date[1]);if(!period)return {kind:'clarify'};filter={...filter,...period};body=body.slice(0,date.index).trim();}
+  const supplier=body.match(/^(.+?)\s+(?:od dobavljača|od dobavljaca|from supplier)\s+(.+)$/iu);if(supplier){filter.supplier=name(supplier[2]);body=supplier[1];}
+  return finish(name(body),filter);
 }
