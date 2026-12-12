@@ -307,5 +307,19 @@ cases.push(['02BF only explicit all-location follow-up widens previous location'
 cases.push(['02BF orphan, missing permission and unrelated or filtered question do not inherit',()=>{assert.equal(naturalFollow('A što stiže?',all,null).kind,'clarify');assert.equal(naturalFollow('A što stiže?',['read_stock_position'],anchor).kind,'blocked');for(const q of ['A što stiže sutra?','A što stiže od dobavljača X?','Naruči još 5','And how many are reserved for Soap?'])assert.equal(naturalFollow(q,all,anchor),null);}]);
 for(const q of ['Stock and replenishment for Fixture towels','Zaliha i potreba za nabavom proizvoda Fixture towels','Trebamo li nabaviti još proizvoda Fixture towels?','Do we need to order more Fixture towels?','Stock and replenishment for Fixture towels in warehouse Fixture store'])cases.push(['02BF compound read '+q,()=>{const p=natural(q,all);assert.equal(p.kind,'lookup');assert.equal(p.operation,'read_replenishment_need');assert.equal(p.lookup.term,'Fixture towels');if(q.includes('warehouse'))assert.equal(p.locationTerm,'Fixture store');}]);
 cases.push(['02BF compound requires purchase permission and preserves unsupported constraints',()=>{assert.equal(natural('Stock and replenishment for Fixture towels',['read_stock_position']).kind,'blocked');assert.equal(natural('Stock and replenishment for Fixture towels in warehouse Fixture store from yesterday',all).kind,'clarify');}]);
+const report=mod.exports.naturalOperationalPlan;
+for(const [q,operation,product,location] of [
+ ['Kretanja zaliha za Fixture towels','read_stock_movements','Fixture towels',undefined],
+ ['Isporuke za Fixture towels u skladištu Fixture store','read_shipment_lines','Fixture towels','Fixture store'],
+ ['Narudžbenice za Fixture towels','read_purchase_order_lines','Fixture towels',undefined],
+ ['Transferi za Fixture towels u skladištu Fixture store','read_stock_transfers','Fixture towels','Fixture store'],
+ ['Tko dobavlja Fixture towels?','read_product_procurement_context','Fixture towels',undefined],
+ ['Manjak u skladištu Fixture store','read_warehouse_replenishment',undefined,'Fixture store'],
+ ['Dobavljači i narudžbenice za Fixture towels','catalog_and_orders','Fixture towels',undefined],
+ ['Suppliers and purchase orders for Fixture towels','catalog_and_orders','Fixture towels',undefined]
+])cases.push(['02BG exact operational grammar '+q,()=>{const p=report(q,all,null);assert.equal(p.kind,'report');assert.equal(p.operation,operation);assert.equal(p.product,product);assert.equal(p.location,location);}]);
+cases.push(['02BG compound requires both permissions',()=>{for(const allowed of [all.filter(x=>x!=='read_purchase_order_lines'),all.filter(x=>x!=='read_product_procurement_context')])assert.equal(report('Suppliers and purchase orders for Fixture towels',allowed,null).kind,'blocked');}]);
+cases.push(['02BG date and unsupported target modifiers never reduced to unfiltered read',()=>{for(const q of ['Stock movements for Fixture towels from 2026-12-01 to 2026-12-10','Purchase orders for Fixture towels; as of: 2026-12-12','Shipments for Fixture towels and Soap','Suppliers and purchase orders for Fixture towels in warehouse Fixture store','Transferi za Fixture towels jučer','Create purchase order for Fixture towels'])assert.equal(report(q,all,null),null,q);}]);
+cases.push(['02BG short related follow-ups preserve prior location unless organization is explicit',()=>{assert.equal(report('A isporuke?',all,anchor).location,anchor.location);assert.equal(report('A transferi?',all,anchor).location,anchor.location);assert.equal(report('A dobavljači?',all,anchor).kind,'clarify');assert.equal(report('A narudžbenice na razini organizacije?',all,anchor).location,undefined);assert.equal(report('And suppliers?',all,null).kind,'clarify');}]);
 for(const [name,fn] of cases) {fn();console.log('PASS '+name);}
 console.log(`${cases.length}/${cases.length} frontend context/transpile checks PASS`);

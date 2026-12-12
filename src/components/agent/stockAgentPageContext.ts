@@ -611,3 +611,69 @@ export function naturalFollowUpPlan(question:string,allowed:readonly StockAgentR
   const all=/(?:na svim lokacijama|u svim skladistima|across all locations|in all warehouses)$/u.test(q);
   return {kind:'lookup',operation:op,lookup:{term:anchor.product,route:'positions?q=',kind:'position',supplierFilter:false},filters:{kind:'none'},...(!all&&anchor.location?{locationTerm:anchor.location}:{})};
 }
+
+// 02BG: deterministic local operational reports. This is not a new model
+// tool: the fixed combined catalog/order workflow requires BOTH permissions.
+export type OperationalRead = Exclude<StockAgentReadOperation,'read_stock_position'|'read_replenishment_need'>|'catalog_and_orders';
+export type OperationalPlan = {kind:'blocked'}|{kind:'clarify';pending?:{operation:OperationalRead;product:string;reply:'organization'|'location'}}|{kind:'report';operation:OperationalRead;product?:string;location?:string};
+const reportTopics:Record<OperationalRead,readonly StockAgentReadOperation[]>={
+  read_stock_movements:['read_stock_movements'],read_shipment_lines:['read_shipment_lines'],read_purchase_order_lines:['read_purchase_order_lines'],read_stock_transfers:['read_stock_transfers'],read_product_procurement_context:['read_product_procurement_context'],read_warehouse_replenishment:['read_warehouse_replenishment'],catalog_and_orders:['read_product_procurement_context','read_purchase_order_lines']
+};
+const reportLocationOps=new Set<OperationalRead>(['read_stock_movements','read_shipment_lines','read_stock_transfers']);
+const safeReportTerm=(v:string)=>validGuidedLookupTerm(v)&&/^[\p{L}\p{N}][\p{L}\p{N} .'-]*$/u.test(v)&&!/\b(?:and|or|i|ili|od|do|from|through|to|with|between|before|after|last|previous|next|yesterday|today|danas|jucer|prosli|zadnjih|posljednjih|in|u|at|na|only|samo|except|osim|open|otvorene|kasne|overdue|status|supplier|dobavljac|compare|usporedi)\b/u.test(foldFilter(v));
+const reportHead:readonly [RegExp,OperationalRead][]=[
+  [/^(?:suppliers and purchase orders for|purchase orders and suppliers for|dobavljači i narudžbenice za|dobavljaci i narudzbenice za|narudžbenice i dobavljači za|narudzbenice i dobavljaci za)\s+(.+)$/iu,'catalog_and_orders'],
+  [/^(?:stock movements for|kretanja zaliha za|povijest kretanja zaliha za)\s+(.+)$/iu,'read_stock_movements'],
+  [/^(?:shipments for|deliveries for|isporuke za|pošiljke za|posiljke za)\s+(.+)$/iu,'read_shipment_lines'],
+  [/^(?:purchase orders for|narudžbenice za|narudzbenice za)\s+(.+)$/iu,'read_purchase_order_lines'],
+  [/^(?:stock transfers for|transferi zaliha za|transferi za)\s+(.+)$/iu,'read_stock_transfers'],
+  [/^(?:product catalog for|suppliers for|who supplies|katalog proizvoda za|dobavljači za|dobavljaci za|tko dobavlja)\s+(.+)$/iu,'read_product_procurement_context'],
+  [/^(?:warehouse shortages in|manjak u skladištu|manjak u skladistu)\s+(.+)$/iu,'read_warehouse_replenishment']
+];
+export function naturalOperationalPlan(question:string,allowed:readonly StockAgentReadOperation[],anchor:NaturalReadAnchor|null):OperationalPlan|null {
+  const raw=question.trim().replace(/\?$/u,'').trim(),folded=foldFilter(raw);
+  if(suggestStockAgentRead(question,allowed).writeLike)return null; // original blocked path
+  const permitted=(op:OperationalRead)=>reportTopics[op].every(x=>allowed.includes(x));
+  const result=(op:OperationalRead,product?:string,location?:string):OperationalPlan=>!permitted(op)?{kind:'blocked'}:{kind:'report',operation:op,...(product?{product}:{}),...(location?{location}:{})};
+  const continuation:readonly [RegExp,OperationalRead][]=[
+    [/^(?:a )?(?:kretanja zaliha|povijest kretanja|(?:and )?stock movements)$/u,'read_stock_movements'],
+    [/^(?:a )?(?:isporuke|posiljke|(?:and )?shipments|(?:and )?deliveries)$/u,'read_shipment_lines'],
+    [/^(?:a )?(?:transferi|(?:and )?stock transfers)$/u,'read_stock_transfers'],
+    [/^(?:a )?(?:narudzbenice|(?:and )?purchase orders)(?: (?:na razini organizacije|across the organization))?$/u,'read_purchase_order_lines'],
+    [/^(?:a )?(?:dobavljaci|tko ga dobavlja|tko ih dobavlja|(?:and )?suppliers|(?:and )?who supplies it)(?: (?:na razini organizacije|across the organization))?$/u,'read_product_procurement_context'],
+    [/^(?:a )?(?:dobavljaci i narudzbenice|(?:and )?suppliers and purchase orders)(?: (?:na razini organizacije|across the organization))?$/u,'catalog_and_orders']
+  ];
+  for(const [re,op] of continuation)if(re.test(folded)){
+    if(!permitted(op))return {kind:'blocked'};
+    if(!anchor||!safeReportTerm(anchor.product))return {kind:'clarify'};
+    if(anchor.location&&!reportLocationOps.has(op)&&!/(?:na razini organizacije|across the organization)$/u.test(folded))return {kind:'clarify',pending:{operation:op,product:anchor.product,reply:'organization'}};
+    return result(op,anchor.product,reportLocationOps.has(op)?anchor.location:undefined);
+  }
+  for(const [re,op] of reportHead){const m=raw.match(re);if(!m)continue;
+    const explicit=m[1].match(/^(.*?)\s+(?:in warehouse|in location|u skladištu|u skladistu|na lokaciji)\s+(.+)$/iu);
+    const clean=(v:string)=>v.trim().replace(/^"([^"\r\n]+)"$/u,'$1');
+    const term=clean(explicit?explicit[1]:m[1]),location=explicit?clean(explicit[2]):undefined;
+    // Existing explicit filter grammar stays available. Do not silently drop
+    // dates, suppliers, directions, or other unsupported modifiers.
+    if(!safeReportTerm(term)||location!==undefined&&!safeReportTerm(location)||location&&!reportLocationOps.has(op))return null;
+    return op==='read_warehouse_replenishment'?result(op,undefined,term):result(op,term,location);
+  }
+  // Reuse the already validated exact, unfiltered canonical lookup grammar.
+  const plan=naturalStockAgentPlan(question,allowed);
+  if(plan.kind!=='lookup'||plan.filters.kind!=='none'||!Object.hasOwn(reportTopics,plan.operation)||!safeReportTerm(plan.lookup.term))return null;
+  const op=plan.operation as OperationalRead;
+  return op==='read_warehouse_replenishment'?result(op,undefined,plan.lookup.term):result(op,plan.lookup.term,plan.locationTerm);
+}
+
+// The only retained clarification is a specific pending read in the current UI session.
+export type OperationalClarification={operation:OperationalRead;product:string;reply:'organization'|'location'};
+export function naturalOperationalReply(question:string,allowed:readonly StockAgentReadOperation[],pending:OperationalClarification|null):OperationalPlan|null{
+  if(!pending)return null;
+  const raw=question.trim().replace(/\?$/u,'').trim();
+  let location:string|undefined;
+  if(pending.reply==='organization'){if(!/^(?:na razini organizacije|across the organization)$/u.test(foldFilter(raw)))return null;}
+  else{const m=raw.match(/^(?:u skladištu|u skladistu|na lokaciji|in warehouse|in location)\s+(.+)$/iu);if(!m)return null;location=m[1].trim().replace(/^"([^"\r\n]+)"$/u,'$1');if(!safeReportTerm(location)||!reportLocationOps.has(pending.operation))return {kind:'clarify'};}
+  if(!reportTopics[pending.operation].every(x=>allowed.includes(x)))return {kind:'blocked'};
+  if(!safeReportTerm(pending.product))return {kind:'clarify'};
+  return {kind:'report',operation:pending.operation,product:pending.product,...(location?{location}:{})};
+}
