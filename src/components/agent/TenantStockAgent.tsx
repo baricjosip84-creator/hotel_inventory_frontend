@@ -17,7 +17,7 @@ type LocalStockAnswer = {scope:'natural_stock'|'natural_replenishment';status:'n
 type OperationalSection={kind:string;columns:string[];rows:(string|number|boolean|null)[][];location:string|null;truncated:boolean;matched_rows?:number;unknown_unit_rows?:number};
 type ResolvedHistory={start_date:string;end_date_exclusive:string;as_of:string;direction:'all'|'incoming'|'outgoing';status:'all'|'draft'|'executed'|'cancelled'};
 type OperationalAnswer= ({scope:'natural_operational_read';operation:string;status:'ok';as_of:string;product:string|null;location:string|null;sections:OperationalSection[]}|{scope:'natural_operational_read';operation:string;status:'not_found'|'ambiguous_product'|'ambiguous_location'|'location_required'|'too_many_locations'|'not_found_product'|'not_found_location'|'too_many_records'|'position_missing'|'not_found_supplier'|'ambiguous_supplier'})&{history?:ResolvedHistory;commercial?:{status:CommercialFilter['commercial_status'];as_of:string;supplier?:string;from_date?:string;through_date?:string}};
-type NaturalProposal = {scope:'natural_question_proposal';operation:Operation|'location_shortages'|'catalog_and_orders'|'movement_and_transfers'|'stock_activity'|'clarify';question:string};
+type NaturalProposal = {scope:'natural_question_proposal';operation:Operation|'location_shortages'|'catalog_and_orders'|'movement_and_transfers'|'stock_activity'|'procurement_window'|'clarify';question:string};
 type Selection = { product_id: string | null; storage_location_id: string | null };
 type Position = Selection & { product_name: string; storage_location_name: string; sku?:string|null };
 type Evidence = { found: boolean; position: (Position & { quantity_on_hand: string; unit: string; reserved_quantity?: string; projected_free_quantity?: string; usable_lot_quantity?: string; usable_free_quantity?: string; effective_min_quantity?: string }) | null };
@@ -360,11 +360,11 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
   const [procurementResult,setProcurementResult]=useState<{answer:ProcurementAnswer;question:string;context:string;thread:Thread|null;identity:string}|null>(null);
   const procurementAnswer=procurementResult?.question===question.trim()&&procurementResult.context===contextKey&&procurementResult.thread===thread&&procurementResult.identity===identity?procurementResult.answer:null;
   const [naturalStockResult,setNaturalStockAnswer]=useState<{answer:LocalStockAnswer;question:string;context:string;thread:Thread|null}|null>(null);
-  const [naturalProposalResult,setNaturalProposal]=useState<{proposal:NaturalProposal;question:string;context:string;thread:Thread|null}|null>(null);
+  const [naturalProposalResult,setNaturalProposal]=useState<{proposal:NaturalProposal;question:string;context:string;thread:Thread|null;identity:string}|null>(null);
   const [operationalResult,setOperationalResult]=useState<{answer:OperationalAnswer;question:string;context:string;thread:Thread|null;identity:string}|null>(null);
   const operationalAnswer=operationalResult?.question===question.trim()&&operationalResult.context===contextKey&&operationalResult.thread===thread&&operationalResult.identity===identity?operationalResult.answer:null;
   const naturalStockAnswer=naturalStockResult?.question===question.trim()&&naturalStockResult.context===contextKey&&naturalStockResult.thread===thread?naturalStockResult.answer:null;
-  const naturalProposal=naturalProposalResult?.question===question.trim()&&naturalProposalResult.context===contextKey&&naturalProposalResult.thread===thread?naturalProposalResult.proposal:null;
+  const naturalProposal=naturalProposalResult?.question===question.trim()&&naturalProposalResult.context===contextKey&&naturalProposalResult.thread===thread&&naturalProposalResult.identity===identity?naturalProposalResult.proposal:null;
   const localAnchor=useRef<{product:string;location?:string;procurement?:ProcurementAnchor;history?:HistoryAnchor;commercial?:CommercialAnchor;context:string;thread:Thread|null;identity:string}|null>(null);
   const pendingOperational=useRef<(OperationalClarification&{context:string;thread:Thread|null;identity:string})|null>(null);
   const approvedProposal=useRef<{question:string;context:string;thread:Thread|null;identity:string}|null>(null);
@@ -1076,7 +1076,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
   }
   function requestNaturalProposal() {
     const submitted=question.trim(),context=contextKey,requestedThread=thread;
-    if(!submitted||!valid()||busyRef.current||cancelBusyRef.current||uncertain||currentQuestion.current.trim()!==submitted||currentThread.current!==requestedThread||latestScopeKey.current!==scopeKey||currentContext.current!==context||naturalStockAgentPlan(submitted,permittedReadOperations).kind!=='clarify'&&naturalOperationalPlan(submitted,permittedReadOperations,null)?.kind!=='clarify')return;
+    if(!submitted||!valid()||busyRef.current||cancelBusyRef.current||uncertain||currentQuestion.current.trim()!==submitted||currentThread.current!==requestedThread||latestScopeKey.current!==scopeKey||currentContext.current!==context||naturalStockAgentPlan(submitted,permittedReadOperations).kind!=='clarify'&&naturalOperationalPlan(submitted,permittedReadOperations,null)?.kind!=='clarify'&&naturalProcurementPlan(submitted,permittedReadOperations,null)?.kind!=='clarify')return;
     setNaturalProposal(null);
     void perform(async()=>{
       const result=await apiRequest<NaturalProposal>(`${BASE}/plan-question`,{method:'POST',idempotencyKey:privateAgentMutationKey(),headers:{'Content-Type':'application/json'},body:JSON.stringify({question:submitted,expected_session_id:getCurrentTenantSessionId(),external_question_confirmed:true}),skipMutationFeedback:true});
@@ -1087,7 +1087,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
           setNaturalMessage(tr('The AI could not propose a safe supported read. Please clarify the question.','AI nije mogao predložiti sigurno podržano čitanje. Pojasni pitanje.'));return;
         }
       }
-      setNaturalProposal({proposal:result,question:submitted,context,thread:requestedThread});
+      setNaturalProposal({proposal:result,question:submitted,context,thread:requestedThread,identity});
     });
   }
   function approveNaturalProposal() {
@@ -1114,7 +1114,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
     setSelection(null);setPositions([]);setReuse(false);setReuseReview(null);setPositionContext(null);setQuestionSource(null);setConfirmed(false);setConfirmedScope(null);setScopeReview(null);setTopicChoice(null);setDetailDraft(false);clearFollowUpFilters();setQuery('');setShortageAnswer(null);clearNaturalExtras();setNaturalMessage('');setNaturalClarification(false);
     if(procurementPlan){
       if(procurementPlan.kind==='blocked'){setNaturalMessage(tr('This procurement read requires stock, shipment and purchase order read permissions.','Za ovaj pregled nabave potrebne su dozvole čitanja zaliha, isporuka i narudžbenica.'));return;}
-      if(procurementPlan.kind!=='read'){setNaturalMessage(tr('Specify one product, warehouse if needed, and an exact period. This combined read supports end of week/month, next week or an ISO end date and all open orders.','Navedi jedan proizvod, skladište ako je potrebno i točno razdoblje. Ovaj povezani upit podržava kraj tjedna/mjeseca, sljedeći tjedan ili završni ISO datum i sve otvorene narudžbenice.'));return;}
+      if(procurementPlan.kind!=='read'){setNaturalMessage(tr('Specify one product, warehouse if needed, and an exact period. This combined read supports end of week/month, next week or an ISO end date and all open orders.','Navedi jedan proizvod, skladište ako je potrebno i točno razdoblje. Ovaj povezani upit podržava kraj tjedna/mjeseca, sljedeći tjedan ili završni ISO datum i sve otvorene narudžbenice.'));setNaturalClarification(true);return;}
       const q=procurementPlan.query;currentOperation.current='read_replenishment_need';setOperation('read_replenishment_need');
       void perform(async()=>{
         const params=new URLSearchParams({product:q.product,period:q.period,...(q.location?{location:q.location}:{}),...(q.from?{from:q.from}:{}),...(q.through?{through:q.through}:{})});
@@ -1127,7 +1127,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
       });return;
     }
     if(reportPlan?.kind==='blocked'||!reportPlan&&plan.kind==='blocked'){setNaturalMessage(tr('This question is unavailable with your current read permissions. No data was sent.','Ovo pitanje nije dostupno s trenutnim dozvolama čitanja. Podaci nisu poslani.'));return;}
-    if(reportPlan?.kind==='clarify'){if(reportPlan.pending)pendingOperational.current={...reportPlan.pending,context,thread:requestedThread,identity};setNaturalMessage(tr('Specify the exact product, location and period where needed. For organization-wide orders or suppliers, say across the organization.','Navedi točan proizvod, lokaciju i razdoblje ako je potrebno. Za narudžbenice ili dobavljače cijele organizacije napiši na razini organizacije.'));setNaturalClarification(true);return;}
+    if(reportPlan?.kind==='clarify'){if(safeAnchor&&/(?:u istom razdoblju|za isto razdoblje|in the same period|for the same period)[?!.]*$/iu.test(submitted))localAnchor.current=safeAnchor;if(reportPlan.pending)pendingOperational.current={...reportPlan.pending,context,thread:requestedThread,identity};setNaturalMessage(tr('Specify the exact product, location and period where needed. For organization-wide orders or suppliers, say across the organization.','Navedi točan proizvod, lokaciju i razdoblje ako je potrebno. Za narudžbenice ili dobavljače cijele organizacije napiši na razini organizacije.'));setNaturalClarification(true);return;}
     if(!reportPlan&&plan.kind==='clarify'){setNaturalMessage(tr('I cannot safely determine the requested scope. Rephrase with one exact product, warehouse or topic. Advanced controls are available if needed.','Ne mogu sigurno odrediti traženi opseg. Preformuliraj pitanje s jednim točnim proizvodom, skladištem ili temom. Dodatne kontrole su dostupne po potrebi.'));setNaturalClarification(true);return;}
     const stillCurrent=()=>valid()&&currentQuestion.current.trim()===submitted&&currentContext.current===context&&currentThread.current===requestedThread;
     if(reportPlan?.kind==='report'){
@@ -1465,7 +1465,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
           <label>{tr('Your question', 'Tvoje pitanje')}<textarea ref={draftInput} value={question} maxLength={2000} rows={3} disabled={busy} onChange={event => changeQuestion(event.target.value)} placeholder={tr('How many are in stock now?', 'Koliko ih sada ima na zalihi?')} /></label>
           <button type="button" className="sm-agent-send" disabled={busy||cancelBusy||uncertain||!question.trim()} onClick={prepareNaturalQuestion}>{tr('Find answer','Pronađi odgovor')}</button>
           {naturalMessage&&<p role="status" className="sm-agent-note">{naturalMessage}</p>}
-          {naturalClarification&&!naturalStockAnswer&&(naturalStockAgentPlan(question,permittedReadOperations).kind==='clarify'||naturalOperationalPlan(question,permittedReadOperations,null)?.kind==='clarify')&&!naturalProposal&&<div className="sm-agent-note">
+          {naturalClarification&&!naturalStockAnswer&&(naturalStockAgentPlan(question,permittedReadOperations).kind==='clarify'||naturalOperationalPlan(question,permittedReadOperations,null)?.kind==='clarify'||naturalProcurementPlan(question,permittedReadOperations,null)?.kind==='clarify')&&!naturalProposal&&<div className="sm-agent-note">
             <p>{tr('Optional AI interpretation: only your current question is sent to the configured provider, not inventory records or conversation history. The proposal does not execute anything.','Opcijsko AI tumačenje: vanjskom pružatelju šalje se samo trenutno pitanje, ne zapisi zaliha ni povijest razgovora. Prijedlog ništa ne izvršava.')}</p>
             <button type="button" disabled={busy||cancelBusy||uncertain} onClick={requestNaturalProposal}>{tr('Send question only for AI interpretation','Pošalji samo pitanje na AI tumačenje')}</button>
           </div>}
@@ -1812,6 +1812,9 @@ function renderOperationalAnswer(answer:OperationalAnswer,hr:boolean){
 }
 
 function proposalMatchesNatural(proposal:NaturalProposal,allowed:readonly Operation[]):boolean{
+  const procurement=naturalProcurementPlan(proposal.question,allowed,null);
+  if(procurement)return procurement.kind==='read'&&proposal.operation==='procurement_window';
+  if(proposal.operation==='procurement_window')return false;
   const report=naturalOperationalPlan(proposal.question,allowed,null);
   if(report)return report.kind==='report'&&report.operation===proposal.operation;
   const plan=naturalStockAgentPlan(proposal.question,allowed);
