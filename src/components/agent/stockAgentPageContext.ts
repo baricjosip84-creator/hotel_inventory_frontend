@@ -677,3 +677,38 @@ export function naturalOperationalReply(question:string,allowed:readonly StockAg
   if(!safeReportTerm(pending.product))return {kind:'clarify'};
   return {kind:'report',operation:pending.operation,product:pending.product,...(location?{location}:{})};
 }
+
+// 02BH: fixed procurement conversation. Preserve the resolved calendar range,
+// product and identity-scoped location hint, never a cached business result.
+export type ProcurementQuery={product:string;location?:string;period:'week_end'|'next_week'|'month_end'|'through_date'|'fixed';from?:string;through?:string};
+export type ProcurementAnchor={from:string;through:string;pending?:'product'|'location'};
+type ProcurementPlan={kind:'read';query:ProcurementQuery}|{kind:'blocked'|'clarify'};
+export function naturalProcurementPlan(question:string,allowed:readonly StockAgentReadOperation[],anchor:(NaturalReadAnchor&{procurement?:ProcurementAnchor})|null):ProcurementPlan|null{
+  const raw=question.trim().replace(/[?!.]+$/u,'').trim();
+  const allowedRead=allowed.includes('read_replenishment_need')&&allowed.includes('read_shipment_lines')&&allowed.includes('read_purchase_order_lines');
+  const finish=(query:ProcurementQuery):ProcurementPlan=>!allowedRead?{kind:'blocked'}:{kind:'read',query};
+  const fixed=anchor?.procurement;
+  const parsePeriod=(time:string):Pick<ProcurementQuery,'period'|'through'>=>{
+    const normalized=foldFilter(time),explicit=normalized.match(/\d{4}-\d{2}-\d{2}$/u)?.[0];
+    return explicit?{period:'through_date',through:explicit}:{period:/mjeseca|month/u.test(normalized)?'month_end':/sljedeci|next/u.test(normalized)?'next_week':'week_end'};
+  };
+  if(anchor&&fixed){
+    if(/^(?:a |and )?(?:na svim lokacijama|u svim skladistima|across all locations|in all warehouses)$/u.test(foldFilter(raw)))return finish({product:anchor.product,period:'fixed',from:fixed.from,through:fixed.through});
+    const time=raw.match(/^(?:(?:a|and)\s+)?(do kraja tjedna|do kraja mjeseca|sljedeći tjedan|sljedeci tjedan|by the end of (?:this )?week|by the end of (?:this )?month|next week|(?:do|through|by)\s+\d{4}-\d{2}-\d{2})$/iu);
+    if(time)return finish({product:anchor.product,...(anchor.location?{location:anchor.location}:{}),...parsePeriod(time[1])});
+    const place=raw.match(/^(?:(?:a|and)\s+)?(?:u\s+(?:skladištu\s+|skladistu\s+)?|in\s+(?:warehouse\s+)?)(.+)$/iu);
+    if(place){if(!safeReportTerm(place[1].trim()))return {kind:'clarify'};return finish({product:anchor.product,location:place[1].trim(),period:'fixed',from:fixed.from,through:fixed.through});}
+    const product=raw.match(/^(?:proizvod|product)\s*:?\s+(.+)$/iu);
+    if(fixed.pending==='product'&&product&&safeReportTerm(product[1].trim()))return finish({product:product[1].trim(),...(anchor.location?{location:anchor.location}:{}),period:'fixed',from:fixed.from,through:fixed.through});
+  }
+  // Recognize an explicit connected question rather than silently dropping a
+  // date/status/supplier qualifier into the old unfiltered report grammar.
+  const head=raw.match(/^(?:(?:što|sto) (?:nam )?(?:stiže|stize|dolazi|će stići|ce stici) za|what is arriving for|what is coming for)\s+(.+)$/iu);
+  if(!head)return null;
+  const match=head[1].match(/^(.+?)\s+(do kraja tjedna|do kraja mjeseca|sljedeći tjedan|sljedeci tjedan|by the end of (?:this )?week|by the end of (?:this )?month|next week|(?:do|through|by)\s+\d{4}-\d{2}-\d{2})\s*,?\s*(?:(?:i|and)\s+)?(koje su narudžbenice još otvorene|koje su narudzbenice jos otvorene|koje su narudžbenice otvorene|koje narudžbenice su još otvorene|koje narudzbenice su jos otvorene|which purchase orders are (?:still )?open)\s*(?:,?\s*(?:i|and)\s+)((?:trebamo|treba) li (?:ih )?još naručiti|(?:trebamo|treba) li (?:ih )?jos naruciti|(?:trebamo|treba) li (?:ih )?još nabaviti|do we need to order more)$/iu);
+  if(!match){return /(?:do kraja|sljedeci tjedan|by the end|next week|narudzbenice|purchase orders|\d{4}-\d{2}-\d{2})/u.test(foldFilter(raw))?{kind:'clarify'}:null;}
+  const target=match[1].trim(),split=target.match(/^(.+?)\s+(?:u skladištu|u skladistu|in warehouse)\s+(.+)$/iu);
+  const product=(split?split[1]:target).trim(),location=split?.[2].trim();
+  if(!safeReportTerm(product)||location&&!safeReportTerm(location))return {kind:'clarify'};
+  return finish({product,...(location?{location}:{}),...parsePeriod(match[2])});
+}
