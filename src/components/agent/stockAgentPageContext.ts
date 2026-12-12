@@ -600,7 +600,7 @@ export function naturalExactCandidates<T extends {product_name?:string;storage_l
 // 02BF: the previous successful local answer is a name/scope hint only, not
 // permission or cached evidence. Every follow-up is a fresh server read.
 export type HistoryFilter={period:FollowUpPeriod|'fixed';start_date?:string;end_date_exclusive?:string;direction?:'all'|'incoming'|'outgoing';status?:'all'|'draft'|'executed'|'cancelled'};
-export type HistoryAnchor={operation:'movement_and_transfers'|'read_stock_movements'|'read_stock_transfers';filter:HistoryFilter;pending?:boolean};
+export type HistoryAnchor={operation:'stock_activity'|'movement_and_transfers'|'read_stock_movements'|'read_stock_transfers';filter:HistoryFilter;pending?:boolean};
 export type CommercialFilter={commercial_status:'all'|'open'|'overdue'|'draft'|'submitted'|'approved'|'completed'|'cancelled';commercial_period:FollowUpPeriod|'week_end'|'month_end'|'next_week'|'fixed'|'all';supplier?:string;from_date?:string;through_date?:string};
 export type CommercialAnchor={filter:CommercialFilter};
 export type NaturalReadAnchor={product:string;location?:string;history?:HistoryAnchor;commercial?:CommercialAnchor};
@@ -618,10 +618,10 @@ export function naturalFollowUpPlan(question:string,allowed:readonly StockAgentR
 
 // 02BG: deterministic local operational reports. This is not a new model
 // tool: the fixed combined catalog/order workflow requires BOTH permissions.
-export type OperationalRead = Exclude<StockAgentReadOperation,'read_stock_position'|'read_replenishment_need'>|'catalog_and_orders'|'movement_and_transfers';
+export type OperationalRead = Exclude<StockAgentReadOperation,'read_stock_position'|'read_replenishment_need'>|'catalog_and_orders'|'movement_and_transfers'|'stock_activity';
 export type OperationalPlan = {kind:'blocked'}|{kind:'clarify';pending?:{operation:OperationalRead;product:string;reply:'organization'|'location'}}|{kind:'report';operation:OperationalRead;product?:string;location?:string;history?:HistoryFilter;commercial?:CommercialFilter};
 const reportTopics:Record<OperationalRead,readonly StockAgentReadOperation[]>={
-  movement_and_transfers:['read_stock_movements','read_stock_transfers'],read_stock_movements:['read_stock_movements'],read_shipment_lines:['read_shipment_lines'],read_purchase_order_lines:['read_purchase_order_lines'],read_stock_transfers:['read_stock_transfers'],read_product_procurement_context:['read_product_procurement_context'],read_warehouse_replenishment:['read_warehouse_replenishment'],catalog_and_orders:['read_product_procurement_context','read_purchase_order_lines']
+  stock_activity:['read_stock_position','read_stock_movements','read_stock_transfers','read_shipment_lines'],movement_and_transfers:['read_stock_movements','read_stock_transfers'],read_stock_movements:['read_stock_movements'],read_shipment_lines:['read_shipment_lines'],read_purchase_order_lines:['read_purchase_order_lines'],read_stock_transfers:['read_stock_transfers'],read_product_procurement_context:['read_product_procurement_context'],read_warehouse_replenishment:['read_warehouse_replenishment'],catalog_and_orders:['read_product_procurement_context','read_purchase_order_lines']
 };
 const reportLocationOps=new Set<OperationalRead>(['read_stock_movements','read_shipment_lines','read_stock_transfers']);
 const safeReportTerm=(v:string)=>validGuidedLookupTerm(v)&&/^[\p{L}\p{N}][\p{L}\p{N} .'-]*$/u.test(v)&&!/\b(?:and|or|i|ili|od|do|from|through|to|with|between|before|after|last|previous|next|yesterday|today|danas|jucer|prosli|zadnjih|posljednjih|in|u|at|na|only|samo|except|osim|open|otvorene|kasne|overdue|status|supplier|dobavljac|compare|usporedi)\b/u.test(foldFilter(v));
@@ -742,17 +742,19 @@ function naturalHistoryPlan(raw:string,allowed:readonly StockAgentReadOperation[
     if(t){return finish('read_stock_transfers',anchor.product,anchor.location,{period:filter.period,...(filter.start_date?{start_date:filter.start_date,end_date_exclusive:filter.end_date_exclusive}:{}),status:t[1]?statuses[t[1]]:filter.status??'all',direction:t[2]?directions[t[2]]:filter.direction??'all'});}
     if(/^(?:svi transferi|all transfers|all stock transfers)$/u.test(foldFilter(reply)))return finish('read_stock_transfers',anchor.product,anchor.location,{period:filter.period,...(filter.start_date?{start_date:filter.start_date,end_date_exclusive:filter.end_date_exclusive}:{}),status:'all',direction:'all'});
     if(/^(?:kretanja zaliha|stock movements)$/u.test(foldFilter(reply)))return finish('read_stock_movements',anchor.product,anchor.location,{period:filter.period,...(filter.start_date?{start_date:filter.start_date,end_date_exclusive:filter.end_date_exclusive}:{})});
+    if(/^(?:stanje i aktivnost zaliha|stock and activity)$/u.test(foldFilter(reply)))return finish('stock_activity',anchor.product,anchor.location,{period:filter.period,...(filter.start_date?{start_date:filter.start_date,end_date_exclusive:filter.end_date_exclusive}:{})});
     if(/^(?:kretanja zaliha i transferi|stock movements and transfers)$/u.test(foldFilter(reply)))return finish('movement_and_transfers',anchor.product,anchor.location,{period:filter.period,...(filter.start_date?{start_date:filter.start_date,end_date_exclusive:filter.end_date_exclusive}:{})});
   }
+  const activity=raw.match(/^(?:stanje i aktivnost zaliha za|stanje, kretanja, transferi i isporuke za|stock and activity for|stock, movements, transfers and shipments for)\s+(.+)$/iu);
   const combined=raw.match(/^(?:kretanja zaliha i transferi za|stock movements and transfers for|stock movements and stock transfers for)\s+(.+)$/iu);
   const movements=raw.match(/^(?:kretanja zaliha za|stock movements for|povijest kretanja zaliha za)\s+(.+)$/iu);
   const transfers=raw.match(/^(?:(izvršeni|izvrseni|otkazani|nacrti|draft|executed|cancelled)\s+)?(?:(dolazni|odlazni|incoming|outgoing)\s+)?(?:transferi(?: zaliha)? za|(?:stock )?transfers for)\s+(.+)$/iu);
-  const head=combined??movements??transfers;if(!head)return null;
-  const operation=combined?'movement_and_transfers':movements?'read_stock_movements':'read_stock_transfers';
-  const body=combined?combined[1]:movements?movements[1]:transfers![3];
+  const head=activity??combined??movements??transfers;if(!head)return null;
+  const operation=activity?'stock_activity':combined?'movement_and_transfers':movements?'read_stock_movements':'read_stock_transfers';
+  const body=activity?activity[1]:combined?combined[1]:movements?movements[1]:transfers![3];
   // The explicitly reviewed advanced semicolon filter grammar stays available.
-  if(body.includes(';'))return combined?{kind:'clarify'}:null;
-  const m=body.match(/^(.+?)\s+(prošli tjedan|prosli tjedan|prošli mjesec|prosli mjesec|zadnjih (?:7|30) dana|posljednjih (?:7|30) dana|last (?:week|month|7 days|30 days)|previous (?:week|month)|(?:od|from) \d{4}-\d{2}-\d{2} (?:do|to|through) \d{4}-\d{2}-\d{2})$/iu);if(!m)return combined||transfers&&(transfers[1]||transfers[2])?{kind:'clarify'}:null;
+  if(body.includes(';'))return activity||combined?{kind:'clarify'}:null;
+  const m=body.match(/^(.+?)\s+(prošli tjedan|prosli tjedan|prošli mjesec|prosli mjesec|zadnjih (?:7|30) dana|posljednjih (?:7|30) dana|last (?:week|month|7 days|30 days)|previous (?:week|month)|(?:od|from) \d{4}-\d{2}-\d{2} (?:do|to|through) \d{4}-\d{2}-\d{2})$/iu);if(!m)return activity||combined||transfers&&(transfers[1]||transfers[2])?{kind:'clarify'}:null;
   const filter=parseTime(m[2]);if(!filter)return {kind:'clarify'};
   const target=m[1].match(/^(.+?)\s+(?:u skladištu|u skladistu|na lokaciji|in warehouse|in location)\s+(.+)$/iu);
   return finish(operation,(target?target[1]:m[1]).trim(),target?.[2].trim(),{...filter,...(transfers?{status:transfers[1]?statuses[foldFilter(transfers[1])]:'all',direction:transfers[2]?directions[foldFilter(transfers[2])]:'all'}:{})});
