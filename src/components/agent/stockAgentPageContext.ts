@@ -824,6 +824,17 @@ function naturalHistoryPlan(raw:string,allowed:readonly StockAgentReadOperation[
   };
   const statuses:Record<string,'draft'|'executed'|'cancelled'>={izvrseni:'executed',otkazani:'cancelled',nacrti:'draft',draft:'draft',executed:'executed',cancelled:'cancelled'};
   const directions:Record<string,'incoming'|'outgoing'>={dolazni:'incoming',odlazni:'outgoing',incoming:'incoming',outgoing:'outgoing'};
+  // Classified consumption is a dated ledger report, never a forecast or
+  // an undated latest-20 answer. Reuse only a resolved historical interval.
+  const consumptionReply=/^(?:a |and )?(?:evidentirana potrosnja|potrosnja|recorded consumption|consumption)$/u.test(foldFilter(raw));
+  if(consumptionReply){
+    if(!allowed.includes('read_stock_movements'))return {kind:'blocked'};
+    if(!anchor?.history||anchor.history.pending||anchor.history.scopeUnresolved||!anchor.location)return {kind:'clarify'};
+    const h=anchor.history.filter;
+    if(h.period!=='fixed'||!h.start_date||!h.end_date_exclusive||!validMovementRange(h.start_date,h.end_date_exclusive))return {kind:'clarify'};
+    return finish('read_stock_movements',anchor.product,anchor.location,{period:'fixed',start_date:h.start_date,end_date_exclusive:h.end_date_exclusive});
+  }
+  const consumption=raw.match(/^(?:(?:evidentirana )?potrošnja za|(?:evidentirana )?potrosnja za|(?:recorded )?consumption for)\s+(.+)$/iu);
   if(anchor?.history){
     const {operation,filter}=anchor.history,reply=raw.replace(/^(?:a|and)\s+/iu,'');
     const place=reply.match(/^(?:u\s+(?:skladištu\s+|skladistu\s+)?|in\s+(?:warehouse\s+)?)(.+)$/iu);
@@ -840,14 +851,14 @@ function naturalHistoryPlan(raw:string,allowed:readonly StockAgentReadOperation[
   }
   const activity=raw.match(/^(?:stanje i aktivnost zaliha za|stanje, kretanja, transferi i isporuke za|stock and activity for|stock, movements, transfers and shipments for)\s+(.+)$/iu);
   const combined=raw.match(/^(?:kretanja zaliha i transferi za|stock movements and transfers for|stock movements and stock transfers for)\s+(.+)$/iu);
-  const movements=raw.match(/^(?:kretanja zaliha za|stock movements for|povijest kretanja zaliha za)\s+(.+)$/iu);
+  const movements=consumption??raw.match(/^(?:kretanja zaliha za|stock movements for|povijest kretanja zaliha za)\s+(.+)$/iu);
   const transfers=raw.match(/^(?:(izvršeni|izvrseni|otkazani|nacrti|draft|executed|cancelled)\s+)?(?:(dolazni|odlazni|incoming|outgoing)\s+)?(?:transferi(?: zaliha)? za|(?:stock )?transfers for)\s+(.+)$/iu);
   const head=activity??combined??movements??transfers;if(!head)return null;
   const operation=activity?'stock_activity':combined?'movement_and_transfers':movements?'read_stock_movements':'read_stock_transfers';
   const body=activity?activity[1]:combined?combined[1]:movements?movements[1]:transfers![3];
   // The explicitly reviewed advanced semicolon filter grammar stays available.
-  if(body.includes(';'))return activity||combined?{kind:'clarify'}:null;
-  const m=body.match(/^(.+?)\s+(prošli tjedan|prosli tjedan|prošli mjesec|prosli mjesec|zadnjih (?:7|30) dana|posljednjih (?:7|30) dana|last (?:week|month|7 days|30 days)|previous (?:week|month)|(?:od|from) \d{4}-\d{2}-\d{2} (?:do|to|through) \d{4}-\d{2}-\d{2})$/iu);if(!m)return activity||combined||transfers&&(transfers[1]||transfers[2])?{kind:'clarify'}:null;
+  if(body.includes(';'))return activity||combined||consumption?{kind:'clarify'}:null;
+  const m=body.match(/^(.+?)\s+(prošli tjedan|prosli tjedan|prošli mjesec|prosli mjesec|zadnjih (?:7|30) dana|posljednjih (?:7|30) dana|last (?:week|month|7 days|30 days)|previous (?:week|month)|(?:od|from) \d{4}-\d{2}-\d{2} (?:do|to|through) \d{4}-\d{2}-\d{2})$/iu);if(!m)return activity||combined||consumption||transfers&&(transfers[1]||transfers[2])?{kind:'clarify'}:null;
   const filter=parseTime(m[2]);if(!filter)return {kind:'clarify'};
   const target=m[1].match(/^(.+?)\s+(?:u skladištu|u skladistu|na lokaciji|in warehouse|in location)\s+(.+)$/iu);
   return finish(operation,(target?target[1]:m[1]).trim(),target?.[2].trim(),{...filter,...(transfers?{status:transfers[1]?statuses[foldFilter(transfers[1])]:'all',direction:transfers[2]?directions[foldFilter(transfers[2])]:'all'}:{})});
