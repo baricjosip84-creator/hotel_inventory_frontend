@@ -25,6 +25,13 @@ type SequenceRead={step:ProposalStep;path:string;kind:'report'|'stock'|'procurem
 type SequenceResult={read:SequenceRead;answer:OperationalAnswer|LocalStockAnswer|ProcurementAnswer};
 type FocusActivityOperation='read_stock_movements'|'read_stock_transfers'|'movement_and_transfers'|'stock_activity';
 type FocusActivityDraft={operation:FocusActivityOperation;start:string;end:string};
+type ConsumptionComparison={previous:PeriodConsumption;selected:PeriodConsumption;previousStart:string;start:string;end:string};
+function previousConsumptionStart(start:string,end:string):string|null{
+  if(!validMovementRange(start,end))return null;
+  const a=Date.parse(start+'T00:00:00Z'),b=Date.parse(end+'T00:00:00Z');
+  const previous=new Date(a-(b-a)).toISOString().slice(0,10);
+  return validMovementRange(previous,start)?previous:null;
+}
 type ShortageRow={product_name:string;storage_location_name:string;unit:string;quantity:string;minimum:string;shortage:string};
 type DependentProductSummary={product:string;unit:string;shortage:string;locations:{name:string;shortage:string;open:string|null}[];approved:string|null};
 type ConditionalNeed={supplier?:string;from_date?:string;through_date?:string;as_of:string;planning_free:string;minimum:string;gap_now:string;known_inbound:string;unknown_inbound_rows:number;gap_if_inbound:string|null};
@@ -381,7 +388,8 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
   const [focusActivity,setFocusActivity]=useState<FocusActivityDraft|null>(null);
   const focusActivityRef=useRef<FocusActivityDraft|null>(null);
   const [focusActivityAnswer,setFocusActivityAnswer]=useState<OperationalAnswer|null>(null);
-  const resetFocusActivity=()=>{focusActivityRef.current=null;setFocusActivity(null);setFocusActivityAnswer(null);};
+  const [consumptionComparison,setConsumptionComparison]=useState<ConsumptionComparison|null>(null);
+  const resetFocusActivity=()=>{focusActivityRef.current=null;setFocusActivity(null);setFocusActivityAnswer(null);setConsumptionComparison(null);};
   const sequenceGeneration=useRef(0);
   // Only a fully validated local result can establish a transient scope. Never retain evidence or IDs.
   const dependentAnchor=useRef<{scope:DependentScope;context:string;thread:Thread|null;identity:string;permissions:string}|null>(null);
@@ -519,20 +527,36 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
   const focusActivityCurrent=()=>!!focusedPosition&&activeDocumentFocus.current===focusedPosition&&reportCurrent()&&latestScopeKey.current===scopeKey;
   const editFocusActivity=(draft:FocusActivityDraft|null,next:FocusActivityDraft)=>{
     if(!focusActivityCurrent()||focusActivityRef.current!==draft||!activityAllowed(next.operation))return;
-    focusActivityRef.current=next;setFocusActivity(next);setFocusActivityAnswer(null);
+    focusActivityRef.current=next;setFocusActivity(next);setFocusActivityAnswer(null);setConsumptionComparison(null);
   };
-  const executeFocusActivity=()=>{
+  const executeFocusActivity=(compare=false)=>{
     const draft=focusActivity,row=focusedPosition;
     if(!row||!draft||!focusActivityCurrent()||focusActivityRef.current!==draft||!activityAllowed(draft.operation)||!validMovementRange(draft.start,draft.end))return;
+    const previousStart=compare?previousConsumptionStart(draft.start,draft.end):null;
+    if(compare&&(!previousStart||!['read_stock_movements','stock_activity'].includes(draft.operation)))return;
     // Invalidate prior consent/callbacks synchronously, including duplicate clicks.
-    const request={...draft};focusActivityRef.current=request;setFocusActivity(request);setFocusActivityAnswer(null);
-    const current=()=>valid()&&activityAllowed(request.operation)&&hasPermission(TENANT_PERMISSIONS.STOCK_READ)&&sequenceGeneration.current===reportGeneration&&activeDocumentFocus.current===row&&focusActivityRef.current===request&&currentQuestion.current.trim()===question.trim()&&currentContext.current===contextKey&&currentThread.current===thread;
+    const request={...draft};focusActivityRef.current=request;setFocusActivity(request);setFocusActivityAnswer(null);setConsumptionComparison(null);
+    const current=()=>valid()&&activityAllowed(request.operation)&&shipmentPermission()&&purchaseOrderPermission()&&hasPermission(TENANT_PERMISSIONS.STOCK_READ)&&sequenceGeneration.current===reportGeneration&&activeDocumentFocus.current===row&&focusActivityRef.current===request&&currentQuestion.current.trim()===question.trim()&&currentContext.current===contextKey&&currentThread.current===thread;
     void perform(async()=>{
       const history:HistoryFilter={period:'fixed',start_date:request.start,end_date_exclusive:request.end};
       const params=new URLSearchParams({operation:request.operation,product:row.product_name,location:row.storage_location_name,period:'fixed',start_date:request.start,end_date_exclusive:request.end});
       const result=await apiRequest<OperationalAnswer>(`${BASE}/natural-operations?${params}`);
       if(!current())return;
       if(!validOperationalAnswer(result,request.operation,history)||result.status==='ok'&&(result.product!==row.product_name||result.location!==row.storage_location_name||!validFocusedActivityRows(result,request)))throw Error('Invalid focused activity result');
+      if(compare){
+        const selected=result.status==='ok'?result.sections.find(s=>s.kind==='movement_totals')?.consumption:undefined;
+        if(!selected||!previousStart)throw Error('Complete selected period consumption unavailable');
+        const previousDraft:FocusActivityDraft={operation:'read_stock_movements',start:previousStart,end:request.start};
+        const previousHistory:HistoryFilter={period:'fixed',start_date:previousStart,end_date_exclusive:request.start};
+        const previousParams=new URLSearchParams({operation:previousDraft.operation,product:row.product_name,location:row.storage_location_name,period:'fixed',start_date:previousStart,end_date_exclusive:request.start});
+        if(!current())return;
+        const prior=await apiRequest<OperationalAnswer>(`${BASE}/natural-operations?${previousParams}`);
+        if(!current())return;
+        if(!validOperationalAnswer(prior,previousDraft.operation,previousHistory)||prior.status!=='ok'||prior.product!==row.product_name||prior.location!==row.storage_location_name||!validFocusedActivityRows(prior,previousDraft))throw Error('Invalid comparison period');
+        const previous=prior.sections.find(s=>s.kind==='movement_totals')?.consumption;
+        if(!previous)throw Error('Complete preceding period consumption unavailable');
+        setConsumptionComparison({previous,selected,previousStart,start:request.start,end:request.end});
+      }
       setFocusActivityAnswer(result);
     });
   };
@@ -1653,7 +1677,9 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
           {!focusActivity?<button type="button" disabled={busy||cancelBusy||uncertain} onClick={()=>editFocusActivity(null,{operation:activityOptions[0].operation,start:'',end:''})}>{tr('Prepare position activity','Pripremi aktivnost pozicije')}</button>:<><label>{tr('Activity read','Čitanje aktivnosti')}<select value={focusActivity.operation} disabled={busy||cancelBusy||uncertain} onChange={event=>{const op=activityOptions.find(x=>x.operation===event.target.value);if(op)editFocusActivity(focusActivity,{...focusActivity,operation:op.operation});}}>{activityOptions.map(x=><option key={x.operation} value={x.operation}>{x.label}</option>)}</select></label>
           <label>{tr('Activity from (inclusive, UTC)','Aktivnost od (uključivo, UTC)')}<input aria-label={tr('Activity from','Aktivnost od')} type="date" value={focusActivity.start} disabled={busy||cancelBusy||uncertain} onChange={event=>editFocusActivity(focusActivity,{...focusActivity,start:event.target.value})}/></label>
           <label>{tr('Activity until (exclusive, UTC)','Aktivnost do (isključivo, UTC)')}<input aria-label={tr('Activity until','Aktivnost do')} type="date" value={focusActivity.end} disabled={busy||cancelBusy||uncertain} onChange={event=>editFocusActivity(focusActivity,{...focusActivity,end:event.target.value})}/></label>
-          <button type="button" disabled={busy||cancelBusy||uncertain||!activityAllowed(focusActivity.operation)||!validMovementRange(focusActivity.start,focusActivity.end)} onClick={executeFocusActivity}>{tr('Run approved position activity','Pokreni odobrenu aktivnost pozicije')}</button>
+          <button type="button" disabled={busy||cancelBusy||uncertain||!activityAllowed(focusActivity.operation)||!validMovementRange(focusActivity.start,focusActivity.end)} onClick={()=>executeFocusActivity()}>{tr('Run approved position activity','Pokreni odobrenu aktivnost pozicije')}</button>
+          {['read_stock_movements','stock_activity'].includes(focusActivity.operation)&&<div><p>{tr('Compare with the immediately preceding UTC period of equal duration. Both periods will be read afresh; separate snapshots. Missing unit groups are not zero.','Usporedi s neposredno prethodnim UTC razdobljem jednakog trajanja. Oba se razdoblja ponovno čitaju iz zasebnih snimki. Nedostajuća skupina jedinice nije nula.')}</p>{previousConsumptionStart(focusActivity.start,focusActivity.end)&&<p>{tr('Previous period (end exclusive)','Prethodno razdoblje (kraj isključiv)')}: {previousConsumptionStart(focusActivity.start,focusActivity.end)} — {focusActivity.start}</p>}<button type="button" disabled={busy||cancelBusy||uncertain||!activityAllowed(focusActivity.operation)||!previousConsumptionStart(focusActivity.start,focusActivity.end)} onClick={()=>executeFocusActivity(true)}>{tr('Run approved consumption comparison','Pokreni odobrenu usporedbu potrošnje')}</button></div>}
+          {focusActivityAnswer&&consumptionComparison&&activityAllowed(focusActivity.operation)&&valid()&&renderConsumptionComparison(consumptionComparison,hr)}
           {focusActivityAnswer&&activityAllowed(focusActivity.operation)&&valid()&&<div><p>{tr('Fresh activity result — separate snapshot','Svježi rezultat aktivnosti — zasebna snimka')}</p>{renderOperationalAnswer(focusActivityAnswer,hr)}{renderFocusedConsumption(focusActivityAnswer,hr)}</div>}</> }</div>}
           </div>}{sequenceResult?.dependentScope&&reportPager('documents',visibleDocumentAnswers.length,tr('Documents','Dokumenti'))}{(sequenceResult?.dependentScope?pageSlice(visibleDocumentAnswers,'documents'):sequenceAnswers).map(({read,answer},i)=><div key={i}><p><strong>{(sequenceResult?.dependentScope?reportPages.documents*pageSize:0)+i+1}. {focusedPosition?(read.step.operation==='read_shipment_lines'?tr('Warehouse shipments: ','Isporuke skladišta: '):tr('Organization purchase orders and receipts: ','Narudžbenice i primitci organizacije: ')):''}{read.step.question}</strong></p>{answer.scope==='natural_operational_read'?renderOperationalAnswer(answer,hr):answer.scope==='natural_procurement'?renderProcurementAnswer(answer,hr):answer.status==='ok'?<><p>{answer.product_name} — {answer.location??tr('all recorded locations','sve evidentirane lokacije')}</p><p>{tr('On hand','Fizička zaliha')}: {answer.totals.quantity} {answer.totals.unit} · {tr('Reserved','Rezervirano')}: {answer.totals.reserved} · {tr('Usable free','Iskoristivo slobodno')}: {answer.totals.usable_free}</p><ul>{answer.rows.map((row,j)=><li key={j}>{row.storage_location_name}: {row.quantity} {row.unit}; {tr('Reserved','Rezervirano')} {row.reserved}; {tr('Usable free','Iskoristivo slobodno')} {row.usable_free}; {tr('Minimum','Minimum')} {row.minimum}</li>)}</ul></>:null}</div>)}</div>}
           {operationalAnswer&&valid()&&renderOperationalAnswer(operationalAnswer,hr)}
@@ -2020,6 +2046,15 @@ function validPeriodConsumption(total:OperationalSection,movement:OperationalSec
     for(const [part,whole] of [[incoming,g.inbound],[outgoing,g.outbound]]){const diff=recordedDelta(part,whole);if(diff.startsWith('-')||!movement.truncated&&diff!=='0')return false;}
   }
   return true;
+}
+function renderConsumptionComparison(c:ConsumptionComparison,hr:boolean){
+  const tr=(en:string,cro:string)=>hr?cro:en;
+  const key=(g:PeriodConsumption['by_unit'][number])=>JSON.stringify([g.unit,g.unit_source]);
+  const groups=new Map([...c.previous.by_unit,...c.selected.by_unit].map(g=>[key(g),g]));
+  const net=(g:PeriodConsumption['by_unit'][number]|undefined)=>g?recordedDelta(g.inbound,g.outbound).replace(/^\+/,''):null;
+  return <div><p><strong>{tr('Recorded consumption comparison','Usporedba evidentirane potrošnje')}</strong></p><p>{tr('Previous','Prethodno')}: {c.previousStart} — {c.start} · {tr('Selected','Odabrano')}: {c.start} — {c.end} ({tr('end exclusive, UTC','kraj isključiv, UTC')})</p><p>{tr('Classified records (previous / selected)','Klasificirani zapisi (prethodno / odabrano)')}: {c.previous.matched_rows} / {c.selected.matched_rows} · {tr('Excluded unclassified','Isključeni neklasificirani')}: {c.previous.unclassified_rows} / {c.selected.unclassified_rows} · {tr('Separate reversal records','Zasebni storno zapisi')}: {c.previous.reversal_rows} / {c.selected.reversal_rows}</p>
+    {groups.size?<ul>{[...groups].map(([k,g])=>{const before=net(c.previous.by_unit.find(x=>key(x)===k)),after=net(c.selected.by_unit.find(x=>key(x)===k));return <li key={k}>{g.unit} · {g.unit_source==='historical_snapshot'?tr('Historical unit','Povijesna jedinica'):tr('Current catalog fallback','Zamjenska jedinica aktualnog kataloga')} · {tr('Net previous','Neto prethodno')}: {before??tr('unavailable','nedostupno')} · {tr('Net selected','Neto odabrano')}: {after??tr('unavailable','nedostupno')} · {tr('Change','Promjena')}: {before!==null&&after!==null&&g.unit_source==='historical_snapshot'?recordedDelta(before,after):tr('not comparable','nije usporedivo')}</li>;})}</ul>:<p>{tr('No classified groups in either period; actual use is unknown.','Nema klasificiranih skupina ni u jednom razdoblju; stvarna potrošnja nije poznata.')}</p>}
+    <p>{tr('Recorded net consumption only; separate usage reversals are not deducted. Historical activity is context for the separate current stock and procurement review, not a forecast or purchase quantity.','Samo neto evidentirana potrošnja; zasebni storno zapisi se ne oduzimaju. Povijesna aktivnost služi kao kontekst zasebnog pregleda aktualne zalihe i nabave, ne kao prognoza ili količina za nabavu.')}</p></div>;
 }
 function renderPeriodConsumption(c:PeriodConsumption,hr:boolean){
   const tr=(en:string,cro:string)=>hr?cro:en;
