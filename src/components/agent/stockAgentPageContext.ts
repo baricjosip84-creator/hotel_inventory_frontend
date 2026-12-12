@@ -529,6 +529,16 @@ export function naturalStockAgentPlan(question:string, allowed:readonly StockAge
   if(/^(?:koji proizvodi (?:trenutno )?imaju zalih[eu] ispod minimalne kolicine|koji su proizvodi ispod minimuma|koje (?:su )?zalihe (?:trenutno )?ispod minimuma|(?:which|what) products (?:are|have stock) below (?:the )?minimum(?: stock(?: level)?)?|(?:show|list) (?:me )?(?:all )?products below (?:the )?minimum)$/u.test(folded))return allowed.includes('read_stock_position')?{kind:'shortages'}:{kind:'blocked'};
   if(suggestion.ambiguous)return {kind:'clarify'};
   const op=suggestion.options[0]?.id;
+  // One existing combined evidence operation covers current stock, minimum gap,
+  // incoming shipments and approved commitments for an exact product/location.
+  const need=question.trim().replace(/\?$/u,'').match(/^(?:replenishment need for|potreba za nabavom(?: proizvoda)?)\s+(.+?)\s+(?:in warehouse|in location|u skladištu|u skladistu|na lokaciji)\s+(.+)$/iu);
+  if(need&&op==='read_replenishment_need'){
+    const clean=(v:string)=>v.trim().replace(/^"([^"\r\n]+)"$/u,'$1');
+    const term=clean(need[1]),locationTerm=clean(need[2]);
+    if(!allowed.includes(op))return {kind:'blocked'};
+    if([term,locationTerm].some(v=>!validGuidedLookupTerm(v)||!/^[\p{L}\p{N}][\p{L}\p{N} .'-]*$/u.test(v)||/\b(?:and|or|i|ili|od|do|from|through|last|yesterday|danas|jucer|prosli|in|u|at|na)\b/u.test(foldFilter(v))))return {kind:'clarify'};
+    return {kind:'lookup',operation:op,lookup:{term,route:'positions?q=',kind:'position',supplierFilter:false},filters:{kind:'none'},locationTerm};
+  }
   // Croatian and English everyday stock questions, with an optional exact
   // warehouse. Parse the entire target, including the location: a missing
   // requested warehouse must never become a different warehouse's balance.
