@@ -40,8 +40,10 @@ class ApiError extends Error{constructor(message,status,code){super(message);thi
 const supplierId=randomUUID(),supplierId2=randomUUID();
 const calls=[], results=new Map();let lastBody, responseThread=thread;let responseMode='commit-lost', lastId, scope, recoveryDenied=false, heldSend=null, cancelResult='not_confirmed', cancelCalls=[];
 let guidedLookupFixture=null, followHistoryFixture=null, historyError=null, recoveryError=null;
+let shortageFixture={scope:"location_minimum_shortages",rows:[],truncated:false};
 async function apiRequest(url,opts={}){
   const method=opts.method||'GET';calls.push({url,method});
+  if(url==='/stock-agent/location-shortages')return shortageFixture;
   if(url==='/stock-agent/capabilities?pilot_setup=1'){if(pilotError)throw pilotError;return pilotResponse;}
   if(guidedLookupFixture && url.startsWith(guidedLookupFixture.prefix))return guidedLookupFixture.result;
   if(url.startsWith('/stock-agent/positions?q='))return {positions:[position],truncated:false};
@@ -960,6 +962,35 @@ async function test(name,fn){await fn();console.log('PASS '+name);count++;}
   });
   await test('02AX Croatian comparison labels and no API call during reading',async()=>{
     const a=needTurn(thread.turns[0]);const b=needTurn(thread.turns[1]);let tree=await followStart('Current stock','read_stock_position',stockPair(a,b));fixtureLocale='hr-HR';try{const before=calls.length;tree=render();assert.ok(textOf(tree).includes('Usporedi evidentirane scenarije nabave'));assert.ok(textOf(tree).includes('Povijesni scenariji'));assert.equal(calls.length,before);}finally{fixtureLocale='en-US';}
+  });
+  async function naturalStart(q){H.clearStockAgentRecovery();remount();let tree=await open();node(tree,n=>n.type==='textarea').props.onChange({target:{value:q}});tree=render();button(tree,'Find answer').props.onClick();return settle();}
+  await test('02BD ordinary question prepares exact current stock without manual operation or target selection',async()=>{
+    responseMode='success';guidedLookupFixture=null;const before=sendCount();let tree=await naturalStart('How many Fixture towels are in stock?');assert.ok(textOf(tree).includes('I found the matching record'));assert.ok(textOf(tree).includes('Fixture store'));assert.ok(button(tree,'Ask assistant').props.disabled);assert.equal(sendCount(),before);tree=agree(tree);assert.ok(!button(tree,'Ask assistant').props.disabled);await filterSend(tree);assert.deepEqual(lastBody.selection,{product_id:position.product_id,storage_location_id:position.storage_location_id});assert.equal(lastBody.external_processing_confirmed,true);assert.equal(lastBody.history_confirmed,true);
+  });
+  await test('02BD Croatian shortage question gives local zero answer without selection, consent or provider POST',async()=>{
+    const before=sendCount();let tree=await naturalStart('Koji proizvodi trenutno imaju zalihe ispod minimalne količine?');assert.ok(textOf(tree).includes('No positions are currently below'));assert.ok(!flatten(tree).some(n=>n.type==='button'&&textOf(n)==='Ask assistant'));assert.equal(sendCount(),before);
+  });
+  await test('02BD shortage data and explicit truncation rendered; editing clears prior local result',async()=>{
+    shortageFixture={scope:'location_minimum_shortages',truncated:true,rows:[{product_name:'Fixture towels',storage_location_name:'Fixture store',unit:'pcs',quantity:'1',minimum:'2',shortage:'1'}]};try{let tree=await naturalStart('Which products are below the minimum?');assert.ok(textOf(tree).includes('Fixture towels'));assert.ok(textOf(tree).includes('not the complete list'));node(tree,n=>n.type==='textarea').props.onChange({target:{value:'Other question'}});tree=render();assert.ok(!textOf(tree).includes('not the complete list'));}finally{shortageFixture={scope:'location_minimum_shortages',rows:[],truncated:false};}
+  });
+  await test('02BD two matching locations require clarification; missing named location never falls back',async()=>{
+    guidedLookupFixture={prefix:'/stock-agent/positions?q=',result:{positions:[position,{...position,storage_location_id:randomUUID(),storage_location_name:'Other store'}],truncated:false}};try{let tree=await naturalStart('How many Fixture towels are in stock?');assert.ok(textOf(tree).includes('several possible records'));assert.ok(button(tree,'Ask assistant').props.disabled);tree=await naturalStart('Koliko imamo Fixture towels u skladištu Missing store?');assert.ok(textOf(tree).includes('No exact match'));assert.ok(button(tree,'Ask assistant').props.disabled);}finally{guidedLookupFixture=null;}
+  });
+  await test('02BD automatic movement selection preserves exact date filter and requires consent',async()=>{
+    movementPermission=true;const before=sendCount();let tree=await naturalStart('Stock movements for Fixture towels from 2026-12-01 to 2026-12-10');assert.ok(textOf(tree).includes('I found the matching record'));assert.ok(button(tree,'Ask assistant').props.disabled);assert.equal(sendCount(),before);tree=agree(tree);assert.ok(!button(tree,'Ask assistant').props.disabled);await filterSend(tree);assert.equal(lastBody.operation,'read_stock_movements');assert.deepEqual(lastBody.movement_range,{start_date:'2026-12-01',end_date_exclusive:'2026-12-11'});
+  });
+  await test('02BD permission denied before natural lookup and no provider call',async()=>{
+    movementPermission=false;H.clearStockAgentRecovery();remount();let tree=await open();node(tree,n=>n.type==='textarea').props.onChange({target:{value:'Stock movements for Fixture towels'}});tree=render();const before=calls.length;button(tree,'Find answer').props.onClick();tree=render();assert.equal(calls.length,before);assert.ok(textOf(tree).includes('unavailable with your current read permissions'));
+  });
+  for(const [q,op,target,filter] of [
+    ['Shipments for Fixture towels','read_shipment_lines',{product_id:position.product_id,storage_location_id:position.storage_location_id},null],
+    ['Purchase orders for Fixture towels; as of: 2026-12-12','read_purchase_order_lines',{product_id:position.product_id,storage_location_id:null},{purchase_order_filter:{status:'open',as_of:'2026-12-12'}}],
+    ['Replenishment need for Fixture towels','read_replenishment_need',{product_id:position.product_id,storage_location_id:position.storage_location_id},null],
+    ['Warehouse shortages in Fixture store','read_warehouse_replenishment',{product_id:null,storage_location_id:position.storage_location_id},{warehouse_filter:{page:1,search:'',include_planning:false}}],
+    ['Stock transfers for Fixture towels','read_stock_transfers',{product_id:position.product_id,storage_location_id:position.storage_location_id},{transfer_filter:{direction:'all',status:'all'}}],
+    ['Product catalog for Fixture towels','read_product_procurement_context',{product_id:position.product_id,storage_location_id:null},null],
+  ])await test('02BD natural composer executes existing permissioned operation '+op,async()=>{
+    movementPermission=shipmentPermission=purchasePermission=transferPermission=catalogPermission=true;responseMode='success';guidedLookupFixture=null;const before=sendCount();let tree=await naturalStart(q);assert.ok(textOf(tree).includes('I found the matching record'));assert.equal(sendCount(),before);tree=op==='read_warehouse_replenishment'?agreeWarehouse(tree):agree(tree);assert.ok(!button(tree,'Ask assistant').props.disabled,op+' blocked after consent');await filterSend(tree);assert.equal(lastBody.operation,op);assert.deepEqual(lastBody.selection,target);if(filter)for(const [k,v] of Object.entries(filter))assert.deepEqual(lastBody[k],v);
   });
   const pilotUser=randomUUID(),pilotTenant=randomUUID(),pilotIdentity=`${pilotTenant}:${pilotUser}:${sid}`,pilotKey=`${pilotTenant}:${pilotUser}`;
   function setupRender(){cursor=0;effects=[];const tree=StockAgentPilotSetup({identity:pilotIdentity});effects.forEach(f=>f());return tree;}

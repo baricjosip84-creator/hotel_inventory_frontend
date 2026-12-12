@@ -22,3 +22,10 @@
 .sm-agent-root .sm-agent-history { display: flex; flex-direction: column; gap: 8px; max-height: 230px; overflow: auto; }
 .sm-agent-root .sm-agent-turn, .sm-agent-root .sm-agent-confirm { background: #f1f5f9; border: 1px solid #cbd5e1; padding: 8px; border-radius: 7px; }
 .sm-agent-root .sm-agent-question { font-weight: 600; white-space: pre-wrap; }
+
+/* 02BD: keep optional technical controls out of the default composer. */
+.sm-agent-root .sm-agent-advanced { border: 1px solid #cbd5e1; border-radius: 7px; padding: 8px; background: #f1f5f9; }
+.sm-agent-root .sm-agent-advanced summary { cursor: pointer; font-weight: 600; color: #334155; }
+.sm-agent-root .sm-agent-advanced[open] > :not(summary) { margin-top: 6px; }
+.sm-agent-root .sm-agent-consent:not([hidden]) { display: flex; flex-direction: column; gap: 8px; }
+.sm-agent-root [hidden] { display: none !important; }

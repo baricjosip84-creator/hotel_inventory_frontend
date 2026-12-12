@@ -279,5 +279,23 @@ for(const op of all)cases.push(['fresh target shapes '+op,()=>{
  assert.equal(exactTarget(op,{product_id:id,storage_location_id:'invalid'}),false);
  assert.equal(exactTarget(op,undefined),false);
 }]);
+const natural=mod.exports.naturalStockAgentPlan, exact=mod.exports.naturalExactCandidates;
+for(const q of ['Koji proizvodi trenutno imaju zalihe ispod minimalne količine?','Koji su proizvodi ispod minimuma?','Which products are below the minimum stock level?'])cases.push(['02BD local shortage '+q,()=>assert.equal(natural(q,all).kind,'shortages')]);
+for(const [q,operation,route] of [
+ ['Koliko imam na zalihi proizvoda Fixture towels?', 'read_stock_position','positions?q='],
+ ['How many Fixture towels are in stock?', 'read_stock_position','positions?q='],
+ ['Stock movements for Fixture towels','read_stock_movements','historical-positions?q='],
+ ['Kretanja zaliha za Fixture towels','read_stock_movements','historical-positions?q='],
+ ['Shipments for Fixture towels','read_shipment_lines','shipment-positions?q='],
+ ['Purchase orders for Fixture towels; as of: 2026-12-12','read_purchase_order_lines','purchase-order-products?q='],
+ ['Replenishment need for Fixture towels','read_replenishment_need','positions?q='],
+ ['Warehouse shortages in Fixture store','read_warehouse_replenishment','entities?kind=warehouse&q='],
+ ['Stock transfers for Fixture towels','read_stock_transfers','positions?q='],
+ ['Product catalog for Fixture towels','read_product_procurement_context','entities?kind=product&q=']
+])cases.push(['02BD automatic operation/lookup '+q,()=>{const p=natural(q,all);assert.equal(p.kind,'lookup');assert.equal(p.operation,operation);assert.equal(p.lookup.route,route);assert.equal(p.lookup.term,operation==='read_warehouse_replenishment'?'Fixture store':'Fixture towels');}]);
+cases.push(['02BD exact requested warehouse retained',()=>{const p=natural('Koliko imam na zalihi proizvoda Fixture towels u skladištu Fixture store?',all);assert.equal(p.kind,'lookup');assert.equal(p.locationTerm,'Fixture store');assert.equal(p.lookup.term,'Fixture towels');}]);
+for(const q of ['Koji proizvodi trenutno imaju zalihe ispod minimalne količine u skladištu A?','How many Fixture towels yesterday?','How many Fixture towels and Soap?','Current stock for "Fixture towels" yesterday','Current stock for "Fixture towels" at Unknown warehouse','Shipments and purchase orders for Fixture towels','Stock movements for Fixture towels last month'])cases.push(['02BD no silent scope widening '+q,()=>assert.equal(natural(q,all).kind,'clarify')]);
+cases.push(['02BD write and unavailable read blocked',()=>{assert.equal(natural('Create purchase order for Fixture towels',all).kind,'blocked');assert.equal(natural('Stock movements for Fixture towels',['read_stock_position']).kind,'blocked');assert.equal(natural('Koji su proizvodi ispod minimuma?',[]).kind,'blocked');}]);
+cases.push(['02BD no partial/truncated auto-match or wrong warehouse',()=>{const rows=[{product_name:'Fixture towels',storage_location_name:'Fixture store'},{product_name:'Fixture towels',storage_location_name:'Second store'},{product_name:'Fixture towels extra',storage_location_name:'Fixture store'}];assert.equal(exact(rows,'Fixture towels','position',false).length,2);assert.equal(exact(rows,'Fixture towels','position',false,'Fixture store').length,1);assert.equal(exact(rows,'Fixture towels','position',false,'Unknown store').length,0);assert.equal(exact(rows,'Fixture','position',false).length,0);assert.equal(exact(rows,'Fixture towels','position',true).length,0);}]);
 for(const [name,fn] of cases) {fn();console.log('PASS '+name);}
 console.log(`${cases.length}/${cases.length} frontend context/transpile checks PASS`);

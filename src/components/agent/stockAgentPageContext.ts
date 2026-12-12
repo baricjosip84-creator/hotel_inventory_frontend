@@ -515,3 +515,68 @@ export function stockAgentExactReadTarget(operation:StockAgentReadOperation,targ
     return stockAgentFollowUpTarget('read_stock_position',target);
   return stockAgentFollowUpTarget(operation,target);
 }
+
+
+// 02BD: bounded natural-question preparation. This is a local parser, not a
+// model with permission to invent tools, IDs or filters. Unsupported or mixed
+// questions must not be silently reduced to an unrelated read.
+type NaturalPlan = {kind:'blocked'} | {kind:'clarify'} | {kind:'shortages'} | {kind:'lookup';operation:StockAgentReadOperation;lookup:GuidedAgentLookup;filters:Exclude<FilterHint,{kind:'manual'}>;locationTerm?:string};
+export function naturalStockAgentPlan(question:string, allowed:readonly StockAgentReadOperation[]):NaturalPlan {
+  const folded=foldFilter(question).replace(/[?!.]+$/u,'').trim();
+  const suggestion=suggestStockAgentRead(question,allowed);
+  if(suggestion.writeLike||suggestion.unavailableTopic)return {kind:'blocked'};
+  // Match whole questions only; never ignore a requested warehouse or date.
+  if(/^(?:koji proizvodi (?:trenutno )?imaju zalih[eu] ispod minimalne kolicine|koji su proizvodi ispod minimuma|koje (?:su )?zalihe (?:trenutno )?ispod minimuma|(?:which|what) products (?:are|have stock) below (?:the )?minimum(?: stock(?: level)?)?|(?:show|list) (?:me )?(?:all )?products below (?:the )?minimum)$/u.test(folded))return allowed.includes('read_stock_position')?{kind:'shortages'}:{kind:'blocked'};
+  if(suggestion.ambiguous)return {kind:'clarify'};
+  const op=suggestion.options[0]?.id;
+  // Croatian and English everyday stock questions, with an optional exact
+  // warehouse. Parse the entire target, including the location: a missing
+  // requested warehouse must never become a different warehouse's balance.
+  const basic=question.trim().replace(/\?$/u,'').match(/^(?:koliko\s+(?:imam|imamo|ima|je|ih ima)(?:\s+trenutno)?(?:\s+na zalihi)?(?:\s+proizvoda)?|koliko\s+(?:je\s+)?na zalihi|how many|how much (?:stock|inventory)(?: is there)?(?: of)?|what is the (?:current )?stock (?:of|for))\s+(.+)$/iu);
+  if((!op||op==='read_stock_position')&&basic){
+    const remainder=basic[1].trim();
+    const location=remainder.match(/^(.*?)\s+(?:u skladištu|u skladistu|na lokaciji|at|in warehouse|in location)\s+(.+)$/iu);
+    const productRaw=(location?location[1]:remainder).replace(/\s+(?:na zalihi|are in stock|is in stock)$/iu,'').trim();
+    const clean=(v:string)=>v.trim().replace(/^(?:"([^"\r\n]+)"|“([^”\r\n]+)”|„([^“”\r\n]+)[“”])$/u,(_m,a,b,c)=>a??b??c);
+    const product=clean(productRaw),place=location?clean(location[2]):undefined;
+    const safe=(term:string)=>validGuidedLookupTerm(term)&&/^[\p{L}\p{N}][\p{L}\p{N} .'-]*$/u.test(term)&&!/\b(?:ispod|iznad|minimum\w*|sv[ei]|ukupno|zbroj|total|all|below|above|minimum|compare|usporedi|jucer|yesterday|prosli|last|between|izmedu|od|do|ili|or|and|i|u|at|in|na|today|danas|trenutno)\b/u.test(foldFilter(term));
+    if(!allowed.includes('read_stock_position'))return {kind:'blocked'};
+    if(!safe(product)||place!==undefined&&!safe(place))return {kind:'clarify'};
+    return {kind:'lookup',operation:'read_stock_position',lookup:{term:product,route:'positions?q=',kind:'position',supplierFilter:false},filters:{kind:'none'},...(place?{locationTerm:place}:{})};
+  }
+  if(!op)return {kind:'clarify'};
+  const operation=op;
+  const filters=suggestStockAgentFilters(question,operation);
+  if(filters.kind==='manual'||stockAgentNewTargetPeriod(question,operation)||stockAgentFollowUpClarification(question,operation)||explicitCommercialSupplier(question,operation))return {kind:'clarify'};
+  let lookup=guidedStockAgentLookup(question,operation);
+  if(!lookup){
+    const source=(filters.kind==='suggested'?filters.targetQuestion:question).trim().replace(/\?$/u,'').trim();
+    const match=source.match(/^(?:kretanja zaliha|povijest kretanja zaliha|pošiljke|posiljke|isporuke|narudžbenice|narudzbenice|potreba za nabavom|transferi zaliha|katalog proizvoda|katalog dobavljača|katalog dobavljaca|manjak u skladištu|manjak u skladistu)\s+(?:za\s+)?(.+)$/iu);
+    if(match){const term=match[1].replace(/^"([^"\r\n]+)"$/u,'$1').trim();if(validGuidedLookupTerm(term)&&/^[\p{L}\p{N}][\p{L}\p{N} .'-]*$/u.test(term)&&!/\b(?:i|ili|od|do|u|danas|jucer|prosli|kasne|otvorene)\b/u.test(foldFilter(term))){
+      const route=operation==='read_warehouse_replenishment'?'entities?kind=warehouse&q=':operation==='read_product_procurement_context'?'entities?kind=product&q=':operation==='read_purchase_order_lines'?'purchase-order-products?q=':operation==='read_shipment_lines'?'shipment-positions?q=':operation==='read_stock_movements'?'historical-positions?q=':'positions?q=';
+      lookup={term,route,kind:operation==='read_warehouse_replenishment'?'warehouse':operation==='read_product_procurement_context'?'product':'position',supplierFilter:false};
+    }}
+  }
+  if(!lookup||lookup.supplierFilter||lookup.kind==='supplier')return {kind:'clarify'};
+  // The advisory grammar accepts quoted names even in free-form sentences.
+  // For automatic preparation accept only a complete supported topic + name;
+  // do not drop arbitrary words before/after a quoted target.
+  const base=(filters.kind==='suggested'?filters.targetQuestion:question).trim().replace(/\?$/u,'').trim();
+  const topic=stockAgentReadSuggestions.find(x=>x.id===operation)!;
+  const quoted=[...base.matchAll(/"([^"\r\n]+)"|“([^”\r\n]+)”|„([^“”\r\n]+)[“”]/gu)];
+  let head:string;
+  if(quoted.length===1){const q=quoted[0];if(base.slice(q.index!+q[0].length).trim())return {kind:'clarify'};head=base.slice(0,q.index!).trim();}
+  else {if(!foldFilter(base).endsWith(foldFilter(lookup.term)))return {kind:'clarify'};head=base.slice(0,base.length-lookup.term.length).trim();}
+  head=foldFilter(head).replace(/(?:\s+(?:for|of|in|za|u))?\s*(?:(?:product|proizvod|warehouse|skladiste|location|lokacija)\s*:\s*)?$/u,'').trim();
+  const match=head.match(topic.pattern);
+  if(!match||match[0]!==head)return {kind:'clarify'};
+  return {kind:'lookup',operation,lookup,filters};
+}
+
+// A lookup is not authority. Never guess a unique partial name or choose from
+// a truncated result. Exact name/SKU matches can still have multiple locations.
+export function naturalExactCandidates<T extends {product_name?:string;storage_location_name?:string;sku?:string|null}>(rows:readonly T[],term:string,kind:'position'|'product'|'warehouse',truncated:boolean,locationTerm?:string):T[] {
+  if(truncated)return [];
+  const key=foldFilter(term);
+  return rows.filter(row=>(kind==='warehouse'?[row.storage_location_name]:[row.product_name,row.sku]).some(v=>typeof v==='string'&&foldFilter(v)===key)&&(!locationTerm||typeof row.storage_location_name==='string'&&foldFilter(row.storage_location_name)===foldFilter(locationTerm)));
+}
