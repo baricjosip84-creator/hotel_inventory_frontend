@@ -600,9 +600,9 @@ export function naturalExactCandidates<T extends {product_name?:string;storage_l
 // 02BF: the previous successful local answer is a name/scope hint only, not
 // permission or cached evidence. Every follow-up is a fresh server read.
 export type HistoryFilter={period:FollowUpPeriod|'fixed';start_date?:string;end_date_exclusive?:string;direction?:'all'|'incoming'|'outgoing';status?:'all'|'draft'|'executed'|'cancelled'};
-export type HistoryAnchor={operation:'stock_activity'|'movement_and_transfers'|'read_stock_movements'|'read_stock_transfers';filter:HistoryFilter;pending?:boolean};
+export type HistoryAnchor={operation:'stock_activity'|'movement_and_transfers'|'read_stock_movements'|'read_stock_transfers';filter:HistoryFilter;pending?:boolean;scopeUnresolved?:boolean};
 export type CommercialFilter={commercial_status:'all'|'open'|'overdue'|'draft'|'submitted'|'approved'|'completed'|'cancelled';commercial_period:FollowUpPeriod|'week_end'|'month_end'|'next_week'|'fixed'|'all';supplier?:string;from_date?:string;through_date?:string};
-export type CommercialAnchor={filter:CommercialFilter};
+export type CommercialAnchor={filter:CommercialFilter;pending?:boolean};
 export type NaturalReadAnchor={product:string;location?:string;history?:HistoryAnchor;commercial?:CommercialAnchor;procurement?:ProcurementAnchor};
 export function naturalFollowUpPlan(question:string,allowed:readonly StockAgentReadOperation[],anchor:NaturalReadAnchor|null):NaturalPlan|null {
   const q=foldFilter(question).replace(/[?!.]+$/u,'').trim();
@@ -637,20 +637,25 @@ const reportHead:readonly [RegExp,OperationalRead][]=[
 // 02BL: an explicit topic change can carry the resolved calendar interval,
 // never silently convert a warehouse report into an organization report or
 // transfer an unrelated status/supplier filter. Existing readers do fresh reads.
-function naturalCrossTopicPlan(raw:string,allowed:readonly StockAgentReadOperation[],anchor:NaturalReadAnchor|null):OperationalPlan|null {
-  const reply=raw.replace(/^(?:a|and)\s+/iu,'');
-  const same=reply.match(/^(.+?)\s+(?:u istom razdoblju|za isto razdoblje|in the same period|for the same period)$/iu);
-  if(!same)return null;
-  const topic=same[1].trim();
-  if(!anchor||!safeReportTerm(anchor.product)||anchor.history?.pending||anchor.procurement?.pending)return {kind:'clarify'};
-  // Exactly one resolved period is available from the active topic.
+// Only a resolved target can supply a prior calendar interval. Use inclusive
+// dates for commercial/procurement queries and convert the historical end once.
+function resolvedNaturalInterval(anchor:NaturalReadAnchor|null):{from:string;through:string}|null {
+  if(!anchor||!safeReportTerm(anchor.product)||anchor.history?.pending||anchor.commercial?.pending||anchor.procurement?.pending)return null;
   const h=anchor.history?.filter,c=anchor.commercial?.filter;
   let from:string|undefined,through:string|undefined;
   if(h?.period==='fixed'&&h.start_date&&h.end_date_exclusive&&validMovementRange(h.start_date,h.end_date_exclusive)){
     from=h.start_date;through=new Date(Date.parse(h.end_date_exclusive+'T00:00:00Z')-86400000).toISOString().slice(0,10);
   }else if(c?.commercial_period==='fixed'){from=c.from_date;through=c.through_date;}
   else if(anchor.procurement){from=anchor.procurement.from;through=anchor.procurement.through;}
-  if(!from||!through||!explicitFilterDate(from)||!explicitFilterDate(through)||from>through)return {kind:'clarify'};
+  return from&&through&&explicitFilterDate(from)&&explicitFilterDate(through)&&from<=through?{from,through}:null;
+}
+function naturalCrossTopicPlan(raw:string,allowed:readonly StockAgentReadOperation[],anchor:NaturalReadAnchor|null):OperationalPlan|null {
+  const reply=raw.replace(/^(?:a|and)\s+/iu,'');
+  const same=reply.match(/^(.+?)\s+(?:u istom razdoblju|za isto razdoblje|in the same period|for the same period)$/iu);
+  if(!same)return null;
+  const topic=same[1].trim(),interval=resolvedNaturalInterval(anchor);
+  if(!anchor||!interval)return {kind:'clarify'};
+  const {from,through}=interval,c=anchor.commercial?.filter;
   const orders=foldFilter(topic).match(/^(?:(samo |only )?(otvorene|open|odobrene|approved|sve|all) )?(?:narudzbenice i povezani primitci|narudzbenice i primitci|purchase orders and linked receipts|dobavljaci,? narudzbenice i primitci|suppliers,? purchase orders and linked receipts) (?:na razini organizacije|across the organization)$/u);
   if(orders){
     if(!reportTopics.catalog_and_orders.every(x=>allowed.includes(x)))return {kind:'blocked'};
@@ -729,26 +734,42 @@ type ProcurementPlan={kind:'read';query:ProcurementQuery}|{kind:'blocked'|'clari
 export function naturalProcurementPlan(question:string,allowed:readonly StockAgentReadOperation[],anchor:(NaturalReadAnchor&{procurement?:ProcurementAnchor})|null):ProcurementPlan|null{
   const raw=question.trim().replace(/[?!.]+$/u,'').trim();
   const allowedRead=allowed.includes('read_replenishment_need')&&allowed.includes('read_shipment_lines')&&allowed.includes('read_purchase_order_lines');
-  const finish=(query:ProcurementQuery):ProcurementPlan=>!allowedRead?{kind:'blocked'}:query.through!==undefined&&!explicitFilterDate(query.through)||query.from!==undefined&&!explicitFilterDate(query.from)||query.from!==undefined&&query.through!==undefined&&query.from>query.through?{kind:'clarify'}:{kind:'read',query};
+  const finish=(query:ProcurementQuery):ProcurementPlan=>!allowedRead?{kind:'blocked'}:!safeReportTerm(query.product)||query.location!==undefined&&!safeReportTerm(query.location)||query.through!==undefined&&!explicitFilterDate(query.through)||query.from!==undefined&&!explicitFilterDate(query.from)||query.from!==undefined&&query.through!==undefined&&(query.from>query.through||Date.parse(query.through)-Date.parse(query.from)>366*86400000)?{kind:'clarify'}:{kind:'read',query};
   const fixed=anchor?.procurement;
-  const parsePeriod=(time:string):Pick<ProcurementQuery,'period'|'through'>=>{
-    const normalized=foldFilter(time),explicit=normalized.match(/\d{4}-\d{2}-\d{2}$/u)?.[0];
-    return explicit?{period:'through_date',through:explicit}:{period:/mjeseca|month/u.test(normalized)?'month_end':/sljedeci|next/u.test(normalized)?'next_week':'week_end'};
+  const parsePeriod=(time:string):Pick<ProcurementQuery,'period'|'from'|'through'>=>{
+    const normalized=foldFilter(time),range=normalized.match(/^(?:od|from) (\d{4}-\d{2}-\d{2}) (?:do|to|through) (\d{4}-\d{2}-\d{2})$/u),explicit=normalized.match(/\d{4}-\d{2}-\d{2}$/u)?.[0];
+    return range?{period:'fixed',from:range[1],through:range[2]}:explicit?{period:'through_date',through:explicit}:{period:/mjeseca|month/u.test(normalized)?'month_end':/sljedeci|next/u.test(normalized)?'next_week':'week_end'};
   };
+  // Transition back to the full arrivals/open-orders/minimum-gap workflow.
+  // Reuse a resolved warehouse, or require an explicit new warehouse/all
+  // scope. A supplier or restrictive order-status filter may only be dropped
+  // with an explicit request for all open orders from all suppliers.
+  const same=raw.match(/^(?:(?:a|and)\s+)?(?:pregled nabave|procurement overview)(?:\s+(?:(?:u skladištu|u skladistu|in warehouse)\s+(.+?)|(na svim lokacijama|u svim skladištima|across all locations|in all warehouses)))?\s+(?:u istom razdoblju|za isto razdoblje|in the same period|for the same period)(?:\s*,?\s+(za sve otvorene narudžbenice svih dobavljača|za sve otvorene narudzbenice svih dobavljaca|for all open orders from all suppliers))?$/iu);
+  if(same){
+    if(!allowedRead)return {kind:'blocked'};
+    const interval=resolvedNaturalInterval(anchor);
+    if(!anchor||!interval)return {kind:'clarify'};
+    const commercial=anchor.commercial?.filter;
+    if(commercial&&(commercial.supplier||!['all','open'].includes(commercial.commercial_status))&&!same[3])return {kind:'clarify'};
+    const location=same[1]?.trim()??(!same[2]&&!anchor.history?.scopeUnresolved?anchor.location:undefined);
+    if(!same[1]&&!same[2]&&!location&&!anchor.procurement)return {kind:'clarify'};
+    return finish({product:anchor.product,...(location?{location}:{}),period:'fixed',...interval});
+  }
+  if(/^(?:(?:a|and)\s+)?(?:pregled nabave|procurement overview).*?(?:u istom razdoblju|za isto razdoblje|in the same period|for the same period)/iu.test(raw))return {kind:allowedRead?'clarify':'blocked'};
   if(anchor&&fixed){
     if(/^(?:a |and )?(?:na svim lokacijama|u svim skladistima|across all locations|in all warehouses)$/u.test(foldFilter(raw)))return finish({product:anchor.product,period:'fixed',from:fixed.from,through:fixed.through});
-    const time=raw.match(/^(?:(?:a|and)\s+)?(do kraja tjedna|do kraja mjeseca|sljedeći tjedan|sljedeci tjedan|by the end of (?:this )?week|by the end of (?:this )?month|next week|(?:do|through|by)\s+\d{4}-\d{2}-\d{2})$/iu);
+    const time=raw.match(/^(?:(?:a|and)\s+)?(do kraja tjedna|do kraja mjeseca|sljedeći tjedan|sljedeci tjedan|by the end of (?:this )?week|by the end of (?:this )?month|next week|(?:od|from)\s+\d{4}-\d{2}-\d{2}\s+(?:do|to|through)\s+\d{4}-\d{2}-\d{2}|(?:do|through|by)\s+\d{4}-\d{2}-\d{2})$/iu);
     if(time)return finish({product:anchor.product,...(anchor.location?{location:anchor.location}:{}),...parsePeriod(time[1])});
     const place=raw.match(/^(?:(?:a|and)\s+)?(?:u\s+(?:skladištu\s+|skladistu\s+)?|in\s+(?:warehouse\s+)?)(.+)$/iu);
     if(place){if(!safeReportTerm(place[1].trim()))return {kind:'clarify'};return finish({product:anchor.product,location:place[1].trim(),period:'fixed',from:fixed.from,through:fixed.through});}
     const product=raw.match(/^(?:proizvod|product)\s*:?\s+(.+)$/iu);
-    if(fixed.pending==='product'&&product&&safeReportTerm(product[1].trim()))return finish({product:product[1].trim(),...(anchor.location?{location:anchor.location}:{}),period:'fixed',from:fixed.from,through:fixed.through});
+    if(product&&safeReportTerm(product[1].trim()))return finish({product:product[1].trim(),...(anchor.location?{location:anchor.location}:{}),period:'fixed',from:fixed.from,through:fixed.through});
   }
   // Recognize an explicit connected question rather than silently dropping a
   // date/status/supplier qualifier into the old unfiltered report grammar.
   const head=raw.match(/^(?:(?:što|sto) (?:nam )?(?:stiže|stize|dolazi|će stići|ce stici) za|what is arriving for|what is coming for)\s+(.+)$/iu);
   if(!head)return null;
-  const match=head[1].match(/^(.+?)\s+(do kraja tjedna|do kraja mjeseca|sljedeći tjedan|sljedeci tjedan|by the end of (?:this )?week|by the end of (?:this )?month|next week|(?:do|through|by)\s+\d{4}-\d{2}-\d{2})\s*,?\s*(?:(?:i|and)\s+)?(koje su narudžbenice još otvorene|koje su narudzbenice jos otvorene|koje su narudžbenice otvorene|koje narudžbenice su još otvorene|koje narudzbenice su jos otvorene|which purchase orders are (?:still )?open)\s*(?:,?\s*(?:i|and)\s+)((?:trebamo|treba) li (?:ih )?još naručiti|(?:trebamo|treba) li (?:ih )?jos naruciti|(?:trebamo|treba) li (?:ih )?još nabaviti|do we need to order more)$/iu);
+  const match=head[1].match(/^(.+?)\s+(do kraja tjedna|do kraja mjeseca|sljedeći tjedan|sljedeci tjedan|by the end of (?:this )?week|by the end of (?:this )?month|next week|(?:od|from)\s+\d{4}-\d{2}-\d{2}\s+(?:do|to|through)\s+\d{4}-\d{2}-\d{2}|(?:do|through|by)\s+\d{4}-\d{2}-\d{2})\s*,?\s*(?:(?:i|and)\s+)?(koje su narudžbenice još otvorene|koje su narudzbenice jos otvorene|koje su narudžbenice otvorene|koje narudžbenice su još otvorene|koje narudzbenice su jos otvorene|which purchase orders are (?:still )?open)\s*(?:,?\s*(?:i|and)\s+)((?:trebamo|treba) li (?:ih )?još naručiti|(?:trebamo|treba) li (?:ih )?jos naruciti|(?:trebamo|treba) li (?:ih )?još nabaviti|do we need to order more)$/iu);
   if(!match){return /(?:do kraja|sljedeci tjedan|by the end|next week|narudzbenice|purchase orders|\d{4}-\d{2}-\d{2})/u.test(foldFilter(raw))?{kind:'clarify'}:null;}
   const target=match[1].trim(),split=target.match(/^(.+?)\s+(?:u skladištu|u skladistu|in warehouse)\s+(.+)$/iu);
   const product=(split?split[1]:target).trim(),location=split?.[2].trim();
