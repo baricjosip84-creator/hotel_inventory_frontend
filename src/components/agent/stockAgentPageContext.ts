@@ -524,7 +524,13 @@ type NaturalPlan = {kind:'blocked'} | {kind:'clarify'} | {kind:'shortages'} | {k
 export function naturalStockAgentPlan(question:string, allowed:readonly StockAgentReadOperation[]):NaturalPlan {
   const folded=foldFilter(question).replace(/[?!.]+$/u,'').trim();
   const suggestion=suggestStockAgentRead(question,allowed);
-  if(suggestion.writeLike||suggestion.unavailableTopic)return {kind:'blocked'};
+  if(suggestion.writeLike)return {kind:'blocked'};
+  const compound=question.trim().replace(/\?$/u,'').match(/^(?:stock and replenishment(?: need)? for|zaliha i potreba za nabavom(?: proizvoda)?|trebamo li (?:nabaviti|naručiti|naruciti) još(?: proizvoda)?|trebamo li (?:nabaviti|naručiti|naruciti) jos(?: proizvoda)?|do we need to order more)\s+(.+)$/iu);
+  if(compound){
+    if(!allowed.includes('read_stock_position')||!allowed.includes('read_replenishment_need'))return {kind:'blocked'};
+    return naturalStockAgentPlan(`Replenishment need for ${compound[1]}`,allowed);
+  }
+  if(suggestion.unavailableTopic)return {kind:'blocked'};
   // Match whole questions only; never ignore a requested warehouse or date.
   if(/^(?:koji proizvodi (?:trenutno )?imaju zalih[eu] ispod minimalne kolicine|koji su proizvodi ispod minimuma|koje (?:su )?zalihe (?:trenutno )?ispod minimuma|(?:which|what) products (?:are|have stock) below (?:the )?minimum(?: stock(?: level)?)?|(?:show|list) (?:me )?(?:all )?products below (?:the )?minimum)$/u.test(folded))return allowed.includes('read_stock_position')?{kind:'shortages'}:{kind:'blocked'};
   if(suggestion.ambiguous)return {kind:'clarify'};
@@ -589,4 +595,19 @@ export function naturalExactCandidates<T extends {product_name?:string;storage_l
   if(truncated)return [];
   const key=foldFilter(term);
   return rows.filter(row=>(kind==='warehouse'?[row.storage_location_name]:[row.product_name,row.sku]).some(v=>typeof v==='string'&&foldFilter(v)===key)&&(!locationTerm||typeof row.storage_location_name==='string'&&foldFilter(row.storage_location_name)===foldFilter(locationTerm)));
+}
+
+// 02BF: the previous successful local answer is a name/scope hint only, not
+// permission or cached evidence. Every follow-up is a fresh server read.
+export type NaturalReadAnchor={product:string;location?:string};
+export function naturalFollowUpPlan(question:string,allowed:readonly StockAgentReadOperation[],anchor:NaturalReadAnchor|null):NaturalPlan|null {
+  const q=foldFilter(question).replace(/[?!.]+$/u,'').trim();
+  const stock=/^(?:a )?(?:koliko (?:ih )?je (?:raspolozivo|rezervirano|na zalihi)|koliko ih (?:imamo|ima)(?: sada)?|koliko (?:je )?slobodno|koliko ih je slobodno|koliko ih imamo na zalihi|(?:and )?how many (?:are )?(?:available|reserved|in stock)(?: now)?|(?:and )?how much is (?:available|reserved))(?: (?:na svim lokacijama|u svim skladistima|across all locations|in all warehouses))?$/u;
+  const need=/^(?:a )?(?:sto (?:jos )?stize|koliko (?:ih )?stize|koliko (?:je )?naruceno|trebamo li (?:ga|ih|to) (?:jos )?(?:naruciti|nabaviti)|kolika je potreba za nabavom|(?:and )?what is (?:coming|on order)|(?:and )?how many are (?:incoming|on order)|(?:and )?do we need to order more)(?: (?:na svim lokacijama|u svim skladistima|across all locations|in all warehouses))?$/u;
+  const op=stock.test(q)?'read_stock_position':need.test(q)?'read_replenishment_need':null;
+  if(!op)return null;
+  if(!allowed.includes(op))return {kind:'blocked'};
+  if(!anchor||!validGuidedLookupTerm(anchor.product))return {kind:'clarify'};
+  const all=/(?:na svim lokacijama|u svim skladistima|across all locations|in all warehouses)$/u.test(q);
+  return {kind:'lookup',operation:op,lookup:{term:anchor.product,route:'positions?q=',kind:'position',supplierFilter:false},filters:{kind:'none'},...(!all&&anchor.location?{locationTerm:anchor.location}:{})};
 }

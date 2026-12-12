@@ -7,9 +7,9 @@ import { hasPermission, TENANT_PERMISSIONS, TENANT_PERMISSION_SNAPSHOT_EVENT } f
 import { useAppTranslation } from '../../i18n/I18nContext';
 import './TenantStockAgent.css';
 import { recoveryScope, readRecoveryPointers, rememberPending, markRecoverySaved, forgetRecovery, forgetSavedRecovery, clearStockAgentRecovery } from '../../lib/stockAgentRecovery';
-import { stockAgentPageContext, uniquePagePosition, stockAgentProductLink, questionPositionIsStale, stockAgentContextKey, privateAgentMutationKey, freshAgentRequestKey, stockEvidenceMetrics, stockAgentMovementLink, validMovementRange, suggestStockAgentRead, guidedStockAgentLookup, validGuidedLookupTerm, suggestStockAgentFilters, explicitCommercialSupplier, stockAgentClarification, stockAgentFollowUpHint, stockAgentFollowUpTarget, stockAgentFollowUpClarification, stockAgentRelativeRange, stockAgentCompoundCommercial, stockAgentNewTargetPeriod, stockAgentExactReadTarget, naturalStockAgentPlan, naturalExactCandidates } from './stockAgentPageContext';
+import { stockAgentPageContext, uniquePagePosition, stockAgentProductLink, questionPositionIsStale, stockAgentContextKey, privateAgentMutationKey, freshAgentRequestKey, stockEvidenceMetrics, stockAgentMovementLink, validMovementRange, suggestStockAgentRead, guidedStockAgentLookup, validGuidedLookupTerm, suggestStockAgentFilters, explicitCommercialSupplier, stockAgentClarification, stockAgentFollowUpHint, stockAgentFollowUpTarget, stockAgentFollowUpClarification, stockAgentRelativeRange, stockAgentCompoundCommercial, stockAgentNewTargetPeriod, stockAgentExactReadTarget, naturalStockAgentPlan, naturalExactCandidates, naturalFollowUpPlan } from './stockAgentPageContext';
 
-type LocalStockAnswer = {scope:'natural_stock'|'natural_replenishment';status:'not_found'|'ambiguous_product'|'ambiguous_location'|'no_position'|'too_many_locations';locations?:string[]} | {scope:'natural_stock'|'natural_replenishment';status:'ok';product_name:string;location:string|null;rows:{storage_location_name:string;unit:string;quantity:string;reserved:string;usable_free:string;minimum:string}[];totals:{unit:string;quantity:string;reserved:string;usable_free:string};need?:ReplenishmentEvidence['summary']&{as_of:string}};
+type LocalStockAnswer = {scope:'natural_stock'|'natural_replenishment';status:'not_found'|'ambiguous_product'|'ambiguous_location'|'no_position'|'too_many_locations'|'too_many_replenishment_locations';locations?:string[]} | {scope:'natural_stock'|'natural_replenishment';status:'ok';product_name:string;location:string|null;rows:{storage_location_name:string;unit:string;quantity:string;reserved:string;usable_free:string;minimum:string}[];totals:{unit:string;quantity:string;reserved:string;usable_free:string};need?:ReplenishmentEvidence['summary']&{as_of:string};multi_need?:{as_of:string;organization_known_approved_commitment:string;organization_incomparable_order_rows:number;locations:(Omit<ReplenishmentEvidence['summary'],'organization_known_approved_commitment'|'organization_incomparable_order_rows'>&{storage_location_name:string})[]}};
 type NaturalProposal = {scope:'natural_question_proposal';operation:Operation|'location_shortages'|'clarify';question:string};
 type Selection = { product_id: string | null; storage_location_id: string | null };
 type Position = Selection & { product_name: string; storage_location_name: string; sku?:string|null };
@@ -354,9 +354,9 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
   const [naturalProposalResult,setNaturalProposal]=useState<{proposal:NaturalProposal;question:string;context:string;thread:Thread|null}|null>(null);
   const naturalStockAnswer=naturalStockResult?.question===question.trim()&&naturalStockResult.context===contextKey&&naturalStockResult.thread===thread?naturalStockResult.answer:null;
   const naturalProposal=naturalProposalResult?.question===question.trim()&&naturalProposalResult.context===contextKey&&naturalProposalResult.thread===thread?naturalProposalResult.proposal:null;
+  const localAnchor=useRef<{product:string;location?:string;context:string;thread:Thread|null;identity:string}|null>(null);
   const approvedProposal=useRef<{question:string;context:string;thread:Thread|null;identity:string}|null>(null);
   const clearNaturalExtras=()=>{setNaturalStockAnswer(null);setNaturalProposal(null);};
-  useEffect(()=>{setShortageAnswer(null);clearNaturalExtras();setNaturalMessage('');setNaturalClarification(false);},[contextKey,thread?.id,thread?.version]);
   const currentQuestion = useRef(question);
   currentQuestion.current = question;
   const [questionSource, setQuestionSource] = useState<string | null>(null);
@@ -429,6 +429,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
   const transferRange=transfer&&!!(rangeStart||rangeEnd);
   const transferInvalid=transfer&&(!transferAllowed||(transferRange&&!validMovementRange(rangeStart,rangeEnd)));
   const planningAllowed=hasPermission(TENANT_PERMISSIONS.INSIGHTS_READ);
+  useEffect(()=>{localAnchor.current=null;setShortageAnswer(null);clearNaturalExtras();setNaturalMessage('');setNaturalClarification(false);},[contextKey,thread?.id,thread?.version,identity,movementAllowed,shipmentAllowed,purchaseAllowed,transferAllowed,catalogAllowed,planningAllowed]);
   const permittedReadOperations: Operation[] = ['read_stock_position'];
   if (movementAllowed) permittedReadOperations.push('read_stock_movements');
   if (shipmentAllowed) permittedReadOperations.push('read_shipment_lines','read_warehouse_replenishment');
@@ -824,6 +825,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
     if (valid()) setList(result.conversations);
   }
   function resetThread() {
+    localAnchor.current=null;
     currentThread.current=null;latestScopeKey.current='';setDetailDraft(false);setNaturalMessage('');setShortageAnswer(null);clearNaturalExtras();setNaturalClarification(false);
     setThread(null); setCatalogSuppliers([]);setCatalogSupplier('');setSelection(null); setPositions([]); setPositionContext(null); setQuestionSource(null); setQuestion(''); setQuery(''); setReuse(false);
     setConfirmed(false); setOperation('read_stock_position'); setRangeStart(''); setRangeEnd(''); clearDeleteReview(); setError(''); setNotice(''); setRecoveredTurnIndex(null);
@@ -929,6 +931,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
     setOpened(false); clearDeleteReview(); setRecoveryUnavailable(false);
   }
   function reload() {
+    localAnchor.current=null;
     void perform(async () => {
       if (await reconcile(!thread)) { if (valid()) await refreshList(); return; }
       await refreshList();
@@ -1089,7 +1092,9 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
   function prepareNaturalQuestion() {
     const submitted=question.trim(),context=contextKey,requestedThread=thread;
     if(!submitted||!valid()||busyRef.current||cancelBusyRef.current||uncertain||currentQuestion.current.trim()!==submitted||currentThread.current!==requestedThread||latestScopeKey.current!==scopeKey||currentContext.current!==context)return;
-    const plan=naturalStockAgentPlan(submitted,permittedReadOperations);
+    const anchor=localAnchor.current;localAnchor.current=null;
+    const follow=naturalFollowUpPlan(submitted,permittedReadOperations,anchor&&anchor.context===context&&anchor.thread===requestedThread&&anchor.identity===identity?anchor:null);
+    const plan=follow??naturalStockAgentPlan(submitted,permittedReadOperations);
     // Clear the previous draft before resolving the new question; old consent
     // or a previous target must never attach to a different prompt.
     setSelection(null);setPositions([]);setReuse(false);setReuseReview(null);setPositionContext(null);setQuestionSource(null);setConfirmed(false);setConfirmedScope(null);setScopeReview(null);setTopicChoice(null);setDetailDraft(false);clearFollowUpFilters();setQuery('');setShortageAnswer(null);clearNaturalExtras();setNaturalMessage('');setNaturalClarification(false);
@@ -1112,8 +1117,18 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
         const need=next==='read_replenishment_need';
         const result=await apiRequest<LocalStockAnswer>(`${BASE}/${need?'natural-replenishment':'natural-stock'}?${params}`);
         if(!stillCurrent()||currentOperation.current!==next)return;
-        if(result.scope!==(need?'natural_replenishment':'natural_stock')||!['ok','not_found','ambiguous_product','ambiguous_location','no_position','too_many_locations'].includes(result.status)||result.status==='ok'&&(!Array.isArray(result.rows)||result.rows.length<1||result.rows.length>50||!result.totals||(need&&!result.need)))throw Error('Invalid natural stock response');
+        if(result.scope!==(need?'natural_replenishment':'natural_stock')||!['ok','not_found','ambiguous_product','ambiguous_location','no_position','too_many_locations','too_many_replenishment_locations'].includes(result.status))throw Error('Invalid natural stock response');
+        if(result.status==='ok'){
+          if(!Array.isArray(result.rows)||result.rows.length<1||result.rows.length>50||!result.totals)throw Error('Invalid natural stock response');
+          if(need&&(!result.need&&!result.multi_need||!!result.need&&!!result.multi_need))throw Error('Invalid replenishment response');
+          if(result.multi_need){
+            const multi=result.multi_need;
+            const count=(v:unknown)=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0;
+            if(!need||result.rows.length<2||result.rows.length>5||result.location!==null||!Array.isArray(multi.locations)||multi.locations.length!==result.rows.length||!validRecordedDecimal(multi.organization_known_approved_commitment)||!count(multi.organization_incomparable_order_rows)||typeof multi.as_of!=='string'||!/^\d{4}-\d{2}-\d{2}$/u.test(multi.as_of)||multi.locations.some((n,i)=>!n||n.storage_location_name!==result.rows[i].storage_location_name||!validRecordedDecimal(n.planning_free_quantity)||!validRecordedDecimal(n.minimum_gap_now)||!validRecordedDecimal(n.known_location_open_inbound)||n.minimum_gap_if_inbound_arrives!==null&&!validRecordedDecimal(n.minimum_gap_if_inbound_arrives)||!count(n.incomparable_inbound_rows)))throw Error('Invalid multi-location response');
+          }
+        }
         setNaturalStockAnswer({answer:result,question:submitted,context,thread:requestedThread});
+        if(result.status==='ok'){localAnchor.current={product:plan.lookup.term,...(plan.locationTerm?{location:plan.locationTerm}:{}),context,thread:requestedThread,identity};if(follow)setNaturalMessage(tr('Fresh read for the previous product and requested location scope.','Novo čitanje za prethodni proizvod i traženi opseg lokacija.'));}
       });return;
     }
     void perform(async()=>{
@@ -1232,7 +1247,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
     }
   }
   function send(event: FormEvent) {
-    event.preventDefault();
+    event.preventDefault();localAnchor.current=null;
     if (shortageAnswer || naturalStockAnswer || issues.length || latestSupplierSearch.current!==supplierSearch || latestScopeKey.current!==scopeKey || !valid() || busyRef.current || cancelBusyRef.current || (thread?.version??0)>=20 || filterReviewRequired || filterStale || currentQuestion.current.trim()!==question.trim() || currentOperation.current!==operation || (catalog&&!catalogAllowed) || transferInvalid || warehouseFilterInvalid || wrongTarget || ((purchase||replenishment)&&!purchaseAllowed) || rangeInvalid || shipmentFilterInvalid || (operation === 'read_stock_movements' && !movementAllowed) || ((operation === 'read_shipment_lines'||warehouse) && !shipmentAllowed) || pageSelectionStale || questionSelectionStale || !consentCurrent || !question.trim() || (!selection && !reuseActive) || uncertain) return;
     const body = {
       ...(thread ? { conversation_id: thread.id, expected_version: thread.version } : {}),
@@ -1416,7 +1431,12 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
                 <ul><li>{tr('Planning free stock','Slobodna zaliha za planiranje')}: {naturalStockAnswer.need.planning_free_quantity}</li><li>{tr('Current minimum gap','Trenutni manjak do minimuma')}: {naturalStockAnswer.need.minimum_gap_now}</li><li>{tr('Known open incoming quantity at this location','Poznata otvorena količina isporuke na ovoj lokaciji')}: {naturalStockAnswer.need.known_location_open_inbound}</li><li>{tr('Gap if known inbound arrives','Manjak ako poznate isporuke stignu')}: {naturalStockAnswer.need.minimum_gap_if_inbound_arrives??tr('Unknown','Nepoznato')}</li><li>{tr('Known approved commitments across the organization (not additional inbound)','Poznate odobrene obveze nabave na razini organizacije (nisu dodatna isporuka)')}: {naturalStockAnswer.need.organization_known_approved_commitment}</li></ul>
                 {(naturalStockAnswer.need.incomparable_inbound_rows>0||naturalStockAnswer.need.organization_incomparable_order_rows>0)&&<p>{tr('Some lines have unknown or incompatible units/balances and are not included in comparable quantities.','Neke stavke imaju nepoznate ili neusporedive jedinice/stanja i nisu uključene u usporedive količine.')}</p>}
                 <small>{tr('Conditional calculation, not a purchase recommendation or confirmed arrival.','Uvjetni obračun, nije preporuka narudžbe niti potvrda dolaska.')}</small></div>}
-              </>:<p>{({not_found:tr('No exact product or location found. Specify its exact name or product code.','Nema točnog proizvoda ili lokacije. Navedi točan naziv ili šifru proizvoda.'),ambiguous_product:tr('Several products share this name or code. Which exact product do you mean?','Više proizvoda ima taj naziv ili šifru. Na koji točan proizvod misliš?'),ambiguous_location:tr('Which exact location do you mean?','Na koju točnu lokaciju misliš?'),no_position:tr('No recorded stock position for that product and scope; this does not establish zero stock.','Nema evidentirane pozicije zalihe za taj proizvod i opseg; to ne znači potvrđenu nultu zalihu.'),too_many_locations:tr('More than 50 positions match. Specify a location; no incomplete total is shown.','Odgovara više od 50 pozicija. Navedi lokaciju; nepotpuni zbroj nije prikazan.')})[naturalStockAnswer.status]}{naturalStockAnswer.locations?.length?` ${naturalStockAnswer.locations.join(' · ')}`:''}</p>}
+              {naturalStockAnswer.multi_need&&<div><strong>{tr('Replenishment by recorded location','Potreba za nabavom po evidentiranim lokacijama')} · {naturalStockAnswer.multi_need.as_of}</strong>
+                <ul>{naturalStockAnswer.multi_need.locations.map(n=><li key={n.storage_location_name}>{n.storage_location_name}: {tr('Current minimum gap','Trenutni manjak do minimuma')} {n.minimum_gap_now}; {tr('Known open incoming','Poznata otvorena isporuka')} {n.known_location_open_inbound}; {tr('Gap if known inbound arrives','Manjak ako poznate isporuke stignu')} {n.minimum_gap_if_inbound_arrives??tr('Unknown','Nepoznato')}{n.incomparable_inbound_rows>0&&<small> · {tr('unknown or incompatible lines','nepoznate ili neusporedive stavke')}</small>}</li>)}</ul>
+                <p>{tr('Known approved commitments across the organization (counted once, not additional inbound)','Poznate odobrene obveze nabave na razini organizacije (jednom, nisu dodatna isporuka)')}: {naturalStockAnswer.multi_need.organization_known_approved_commitment} {naturalStockAnswer.totals.unit}</p>
+                {naturalStockAnswer.multi_need.organization_incomparable_order_rows>0&&<p>{tr('Some order lines have unknown or incompatible units/balances.','Neke stavke narudžbenica imaju nepoznate ili neusporedive jedinice/stanja.')}</p>}
+                <small>{tr('Conditional calculation, not a purchase recommendation or confirmed arrival.','Uvjetni obračun, nije preporuka narudžbe niti potvrda dolaska.')}</small></div>}
+              </>:<p>{({not_found:tr('No exact product or location found. Specify its exact name or product code.','Nema točnog proizvoda ili lokacije. Navedi točan naziv ili šifru proizvoda.'),ambiguous_product:tr('Several products share this name or code. Which exact product do you mean?','Više proizvoda ima taj naziv ili šifru. Na koji točan proizvod misliš?'),ambiguous_location:tr('Which exact location do you mean?','Na koju točnu lokaciju misliš?'),no_position:tr('No recorded stock position for that product and scope; this does not establish zero stock.','Nema evidentirane pozicije zalihe za taj proizvod i opseg; to ne znači potvrđenu nultu zalihu.'),too_many_locations:tr('More than 50 positions match. Specify a location; no incomplete total is shown.','Odgovara više od 50 pozicija. Navedi lokaciju; nepotpuni zbroj nije prikazan.'),too_many_replenishment_locations:tr('More than five locations match. Specify a location; no partial replenishment calculation is shown.','Odgovara više od pet lokacija. Navedi lokaciju; nepotpuni obračun nabave nije prikazan.')})[naturalStockAnswer.status]}{naturalStockAnswer.locations?.length?` ${naturalStockAnswer.locations.join(' · ')}`:''}</p>}
             <small>{tr('Current stock calculation. Local result; not sent to AI or saved in history.','Aktualni obračun zalihe. Lokalni rezultat, nije poslan AI modelu ni spremljen u povijest.')}</small>
           </div>}
 
