@@ -370,6 +370,10 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
   const [naturalProposalResult,setNaturalProposal]=useState<{proposal:NaturalProposal;question:string;context:string;thread:Thread|null;identity:string;generation:number;local?:boolean}|null>(null);
   const [sequenceResult,setSequenceResult]=useState<{answers:SequenceResult[];shortages?:ShortageRow[];dependentScope?:DependentScope;question:string;context:string;thread:Thread|null;identity:string;permissions:string}|null>(null);
   const sequenceGeneration=useRef(0);
+  // Only a fully validated local result can establish a transient scope. Never retain evidence or IDs.
+  const dependentAnchor=useRef<{scope:DependentScope;context:string;thread:Thread|null;identity:string;permissions:string}|null>(null);
+  const dependentIntent=useRef<string|null>(null);
+  const dependentOnly=dependentIntent.current===question.trim()||dependentShortageQuestion(question.trim())!==null||dependentShortageFollowUp(question.trim(),null)!==null;
   const [dependentReviewState,setDependentReview]=useState<{question:string;context:string;thread:Thread|null;identity:string;generation:number}&DependentScope|null>(null);
   const dependentReview=dependentReviewState?.question===question.trim()&&dependentReviewState.context===contextKey&&dependentReviewState.thread===thread&&dependentReviewState.identity===identity&&dependentReviewState.generation===sequenceGeneration.current?dependentReviewState:null;
   const [operationalResult,setOperationalResult]=useState<{answer:OperationalAnswer;question:string;context:string;thread:Thread|null;identity:string}|null>(null);
@@ -452,7 +456,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
   const transferRange=transfer&&!!(rangeStart||rangeEnd);
   const transferInvalid=transfer&&(!transferAllowed||(transferRange&&!validMovementRange(rangeStart,rangeEnd)));
   const planningAllowed=hasPermission(TENANT_PERMISSIONS.INSIGHTS_READ);
-  useEffect(()=>{localAnchor.current=null;pendingOperational.current=null;setShortageAnswer(null);clearNaturalExtras();setNaturalMessage('');setNaturalClarification(false);},[contextKey,thread?.id,thread?.version,identity,movementAllowed,shipmentAllowed,purchaseAllowed,transferAllowed,catalogAllowed,planningAllowed]);
+  useEffect(()=>{localAnchor.current=null;pendingOperational.current=null;dependentAnchor.current=null;setShortageAnswer(null);clearNaturalExtras();setNaturalMessage('');setNaturalClarification(false);},[contextKey,thread?.id,thread?.version,identity,movementAllowed,shipmentAllowed,purchaseAllowed,transferAllowed,catalogAllowed,planningAllowed]);
   const permittedReadOperations: Operation[] = ['read_stock_position'];
   if (movementAllowed) permittedReadOperations.push('read_stock_movements');
   if (shipmentAllowed) permittedReadOperations.push('read_shipment_lines','read_warehouse_replenishment');
@@ -724,11 +728,13 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
     setNotice(tr('Current filters cleared; the exact previous target stays selected. Review and confirm the revised scope.','Trenutni filtri su uklonjeni; prethodni točan zapis ostaje odabran. Provjeri i potvrdi izmijenjeni opseg.'));
   }
   function chooseNewTarget(){
+    dependentAnchor.current=null;
     if(!canReuse||!valid()||busyRef.current||cancelBusyRef.current||uncertain||latestReuseKey.current!==reuseKey||latestScopeKey.current!==scopeKey||currentQuestion.current.trim()!==question.trim()||currentOperation.current!==operation)return;
     setReuse(false);setReuseReview(null);setSelection(null);setPositions([]);setPositionContext(null);setQuestionSource(null);setQuery('');currentQuery.current='';
     clearFollowUpFilters();setNotice(tr('Choose a new exact record using the search. No previous target or filters retained.','Pretraži i odaberi novi točan zapis. Prethodni zapis i filtri nisu zadržani.'));
   }
   function chooseFollowUp(){
+    dependentAnchor.current=null;
     if(!canReuse||!valid()||busyRef.current||cancelBusyRef.current||uncertain||latestReuseKey.current!==reuseKey||latestScopeKey.current!==scopeKey||currentQuestion.current.trim()!==question.trim()||currentOperation.current!==operation)return;
     if(reuseActive){setReuse(false);setReuseReview(null);clearFollowUpFilters();return;}
     setReuse(true);setReuseReview(reuseKey);setSelection(null);setPositions([]);setPositionContext(null);setQuestionSource(null);setQuery('');
@@ -844,14 +850,14 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
     clearDeleteReview();
     busyRef.current = true; setBusy(true); setError(''); setNotice('');
     try { await task(); } catch (reason) { showError(reason, mutation); }
-    finally { busyRef.current = false; if (valid()) setBusy(false); }
+    finally { busyRef.current = false; if (active.current && actorKey() === identity) setBusy(false); }
   }
   async function refreshList() {
     const result = await apiRequest<{ conversations: Summary[] }>(`${BASE}/conversations`);
     if (valid()) setList(result.conversations);
   }
   function resetThread() {
-    localAnchor.current=null;pendingOperational.current=null;
+    localAnchor.current=null;pendingOperational.current=null;dependentAnchor.current=null;
     currentThread.current=null;latestScopeKey.current='';setDetailDraft(false);setNaturalMessage('');setShortageAnswer(null);clearNaturalExtras();setNaturalClarification(false);
     setThread(null); setCatalogSuppliers([]);setCatalogSupplier('');setSelection(null); setPositions([]); setPositionContext(null); setQuestionSource(null); setQuestion(''); setQuery(''); setReuse(false);
     setConfirmed(false); setOperation('read_stock_position'); setRangeStart(''); setRangeEnd(''); clearDeleteReview(); setError(''); setNotice(''); setRecoveredTurnIndex(null);
@@ -957,7 +963,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
     setOpened(false); clearDeleteReview(); setRecoveryUnavailable(false);
   }
   function reload() {
-    localAnchor.current=null;pendingOperational.current=null;
+    localAnchor.current=null;pendingOperational.current=null;dependentAnchor.current=null;clearNaturalExtras();
     void perform(async () => {
       if (await reconcile(!thread)) { if (valid()) await refreshList(); return; }
       await refreshList();
@@ -990,6 +996,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
     });
   }
   function load(id: string) {
+    dependentAnchor.current=null;
     setShortageAnswer(null);clearNaturalExtras();setNaturalMessage('');setNaturalClarification(false);
     if (uncertain && !recoveryUnavailable) return;
     void perform(async () => {
@@ -1013,6 +1020,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
     });
   }
   function searchEntities(kind:'product'|'supplier'|'warehouse') {
+    dependentAnchor.current=null;
     void perform(async()=>{
       const filter=kind==='product'&&catalogSupplier?`&supplier_id=${encodeURIComponent(catalogSupplier)}`:'';
       const result=await apiRequest<{entities:(Partial<Position>&Partial<SupplierOption>)[];truncated:boolean}>(`${BASE}/entities?kind=${kind}&q=${encodeURIComponent(query.trim())}${filter}`);
@@ -1025,6 +1033,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
     });
   }
   function search(event: FormEvent) {
+    dependentAnchor.current=null;
     event.preventDefault();
     void perform(async () => {
       const result = await apiRequest<{ positions: Position[]; truncated: boolean }>(`${BASE}/positions?q=${encodeURIComponent(query.trim())}`);
@@ -1035,6 +1044,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
     });
   }
   function searchHistorical() {
+    dependentAnchor.current=null;
     if(!movementAllowed||query.trim().length<2) return;
     void perform(async()=>{
       const result=await apiRequest<{positions:Position[];truncated:boolean}>(`${BASE}/historical-positions?q=${encodeURIComponent(query.trim())}`);
@@ -1057,6 +1067,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
     });
   }
   function searchPurchaseOrders(){
+    dependentAnchor.current=null;
     if(!purchaseAllowed||query.trim().length<2)return;
     void perform(async()=>{
       const result=await apiRequest<{positions:Position[];truncated:boolean}>(`${BASE}/purchase-order-products?q=${encodeURIComponent(query.trim())}`);
@@ -1066,6 +1077,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
     });
   }
   function searchShipments() {
+    dependentAnchor.current=null;
     if(!shipmentAllowed||query.trim().length<2)return;
     void perform(async()=>{
       const result=await apiRequest<{positions:Position[];truncated:boolean}>(`${BASE}/shipment-positions?q=${encodeURIComponent(query.trim())}`);
@@ -1075,6 +1087,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
     });
   }
   function usePagePosition() {
+    dependentAnchor.current=null;
     if (!pageContext) return;
     const requestedContext = contextKey;
     void perform(async () => {
@@ -1088,8 +1101,9 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
     });
   }
   function requestNaturalProposal() {
+    dependentAnchor.current=null;
     const submitted=question.trim(),context=contextKey,requestedThread=thread;
-    if(!submitted||!valid()||busyRef.current||cancelBusyRef.current||uncertain||currentQuestion.current.trim()!==submitted||currentThread.current!==requestedThread||latestScopeKey.current!==scopeKey||currentContext.current!==context||naturalStockAgentPlan(submitted,permittedReadOperations).kind!=='clarify'&&naturalOperationalPlan(submitted,permittedReadOperations,null)?.kind!=='clarify'&&naturalProcurementPlan(submitted,permittedReadOperations,null)?.kind!=='clarify')return;
+    if(dependentOnly||dependentIntent.current===submitted||!submitted||!valid()||busyRef.current||cancelBusyRef.current||uncertain||currentQuestion.current.trim()!==submitted||currentThread.current!==requestedThread||latestScopeKey.current!==scopeKey||currentContext.current!==context||naturalStockAgentPlan(submitted,permittedReadOperations).kind!=='clarify'&&naturalOperationalPlan(submitted,permittedReadOperations,null)?.kind!=='clarify'&&naturalProcurementPlan(submitted,permittedReadOperations,null)?.kind!=='clarify')return;
     setNaturalProposal(null);
     const generation=++sequenceGeneration.current;
     void perform(async()=>{
@@ -1108,7 +1122,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
     const submitted=question.trim(),context=contextKey,requestedThread=thread;
     const scopeCurrent=()=>valid()&&currentQuestion.current.trim()===submitted&&currentContext.current===context&&currentThread.current===requestedThread;
     if(!scopeCurrent()||busyRef.current||cancelBusyRef.current||uncertain)return;
-    localAnchor.current=null;pendingOperational.current=null;setConfirmed(false);setConfirmedScope(null);setSelection(null);setReuse(false);setNaturalClarification(false);setNaturalMessage('');clearNaturalExtras();
+    localAnchor.current=null;pendingOperational.current=null;dependentAnchor.current=null;setConfirmed(false);setConfirmedScope(null);setSelection(null);setReuse(false);setNaturalClarification(false);setNaturalMessage('');clearNaturalExtras();
     const generation=sequenceGeneration.current;const current=()=>scopeCurrent()&&generation===sequenceGeneration.current;
     void perform(async()=>{
       const answers:SequenceResult[]=[];
@@ -1126,9 +1140,9 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
   }
   function executeDependentRead(){
     const review=dependentReview,submitted=question.trim(),context=contextKey,requestedThread=thread;
-    if(!review||review.generation!==sequenceGeneration.current||!dependentShortageQuestion(submitted)||!shipmentAllowed||!purchaseAllowed||!valid()||busyRef.current||cancelBusyRef.current||uncertain||currentQuestion.current.trim()!==submitted||currentThread.current!==requestedThread||currentContext.current!==context||latestScopeKey.current!==scopeKey)return;
+    if(!review||review.generation!==sequenceGeneration.current||!hasPermission(TENANT_PERMISSIONS.STOCK_READ)||!shipmentAllowed||!purchaseAllowed||!valid()||busyRef.current||cancelBusyRef.current||uncertain||currentQuestion.current.trim()!==submitted||currentThread.current!==requestedThread||currentContext.current!==context||latestScopeKey.current!==scopeKey)return;
     clearNaturalExtras();const generation=sequenceGeneration.current;
-    const current=()=>valid()&&generation===sequenceGeneration.current&&currentQuestion.current.trim()===submitted&&currentContext.current===context&&currentThread.current===requestedThread;
+    const current=()=>valid()&&hasPermission(TENANT_PERMISSIONS.STOCK_READ)&&generation===sequenceGeneration.current&&currentQuestion.current.trim()===submitted&&currentContext.current===context&&currentThread.current===requestedThread;
     void perform(async()=>{
       const params=new URLSearchParams({order_scope:'organization',...(review.warehouse?{warehouse:review.warehouse}:{}),...(review.product?{product:review.product}:{}),...(review.supplier?{supplier:review.supplier}:{}),...(review.from_date&&review.through_date?{from_date:review.from_date,through_date:review.through_date}:{})});
       const result=await apiRequest<DependentAnswer>(`${BASE}/shortage-procurement?${params}`);
@@ -1140,7 +1154,9 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
       if(result?.scope==='shortage_procurement'&&(result.status==='product_unresolved'||result.status==='supplier_unresolved')){setNaturalMessage(result.status==='product_unresolved'?tr('No unique exact product found.','Nije pronađen jedinstveni točan proizvod.'):tr('No unique exact supplier found.','Nije pronađen jedinstveni točan dobavljač.'));return;}
       const validated=validateDependentAnswer(result,review);
       if(!validated){setNaturalMessage(tr('The dependent read did not return complete, comparable evidence. No combined answer is shown.','Ovisno čitanje nije vratilo potpune usporedive podatke. Objedinjeni odgovor nije prikazan.'));return;}
-      setSequenceResult({...validated,dependentScope:{warehouse:review.warehouse,product:review.product,supplier:review.supplier,from_date:review.from_date,through_date:review.through_date},question:submitted,context,thread:requestedThread,identity,permissions:sequencePermissions});
+      const approvedScope:DependentScope={warehouse:review.warehouse,product:review.product,supplier:review.supplier,from_date:review.from_date,through_date:review.through_date};
+      dependentAnchor.current={scope:approvedScope,context,thread:requestedThread,identity,permissions:sequencePermissions};
+      setSequenceResult({...validated,dependentScope:approvedScope,question:submitted,context,thread:requestedThread,identity,permissions:sequencePermissions});
     });
   }
   function approveNaturalProposal() {
@@ -1160,7 +1176,8 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
   function prepareNaturalQuestion() {
     const submitted=question.trim(),context=contextKey,requestedThread=thread;
     if(!submitted||!valid()||busyRef.current||cancelBusyRef.current||uncertain||currentQuestion.current.trim()!==submitted||currentThread.current!==requestedThread||latestScopeKey.current!==scopeKey||currentContext.current!==context)return;
-    const anchor=localAnchor.current,pending=pendingOperational.current;localAnchor.current=null;pendingOperational.current=null;
+    const anchor=localAnchor.current,pending=pendingOperational.current,previousDependent=dependentAnchor.current;localAnchor.current=null;pendingOperational.current=null;dependentAnchor.current=null;
+    const safeDependent=previousDependent&&previousDependent.context===context&&previousDependent.thread===requestedThread&&previousDependent.identity===identity&&previousDependent.permissions===sequencePermissions?previousDependent.scope:null;
     const safeAnchor=anchor&&anchor.context===context&&anchor.thread===requestedThread&&anchor.identity===identity?anchor:null;
     const procurementPlan=naturalProcurementPlan(submitted,permittedReadOperations,safeAnchor);
     const reportPlan=naturalOperationalReply(submitted,permittedReadOperations,pending&&pending.context===context&&pending.thread===requestedThread&&pending.identity===identity?pending:null)??naturalOperationalPlan(submitted,permittedReadOperations,safeAnchor);
@@ -1169,9 +1186,12 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
     // Clear the previous draft before resolving the new question; old consent
     // or a previous target must never attach to a different prompt.
     setSelection(null);setPositions([]);setReuse(false);setReuseReview(null);setPositionContext(null);setQuestionSource(null);setConfirmed(false);setConfirmedScope(null);setScopeReview(null);setTopicChoice(null);setDetailDraft(false);clearFollowUpFilters();setQuery('');setShortageAnswer(null);clearNaturalExtras();setNaturalMessage('');setNaturalClarification(false);
-    const dependentPlan=dependentShortageQuestion(submitted);
+    const continuation=dependentShortageFollowUp(submitted,safeDependent);
+    dependentIntent.current=continuation||dependentShortageQuestion(submitted)?submitted:null;
+    if(continuation?.kind==='clarify'){setNaturalMessage(tr('No safe previous shortage report or valid filter change. Ask the full shortage question again, or use explicit product, warehouse, supplier or expected-date changes.','Nema sigurnog prethodnog pregleda manjka ili valjane izmjene filtra. Ponovi cijelo pitanje o manjku ili izričito navedi promjenu proizvoda, skladišta, dobavljača ili očekivanog razdoblja.'));return;}
+    const dependentPlan=continuation?.scope??dependentShortageQuestion(submitted);
     if(dependentPlan){
-      if(!shipmentAllowed||!purchaseAllowed){setNaturalMessage(tr('This question requires stock, shipment and purchase order read permissions.','Za ovo pitanje potrebne su dozvole čitanja zaliha, isporuka i narudžbenica.'));return;}
+      if(!hasPermission(TENANT_PERMISSIONS.STOCK_READ)||!shipmentAllowed||!purchaseAllowed){setNaturalMessage(tr('This question requires stock, shipment and purchase order read permissions.','Za ovo pitanje potrebne su dozvole čitanja zaliha, isporuka i narudžbenica.'));return;}
       setDependentReview({question:submitted,context,thread:requestedThread,identity,generation:sequenceGeneration.current,...dependentPlan});return;
     }
     const directSequence=explicitSequenceReads(submitted,permittedReadOperations);
@@ -1315,6 +1335,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
     setNotice(target ? tr('Search the suggested target above, select the exact record, then review filters and confirm.', 'Pretraži predloženi zapis iznad, odaberi točan rezultat, zatim provjeri filtre i potvrdi.') : tr('Enter one exact name in the search above, select the record, then review filters and confirm.', 'Unesi jedan točan naziv u pretragu iznad, odaberi zapis, zatim provjeri filtre i potvrdi.'));
   }
   function searchGuidedTarget() {
+    dependentAnchor.current=null;
     if (!guidedReady || !guidedLookup || blockedQuestion || !singleTopicChosen || !valid() || busyRef.current || uncertain || currentQuestion.current.trim()!==question.trim() || currentOperation.current!==operation || latestScopeKey.current!==scopeKey) return;
     const target = guidedLookup;
     const term = query.trim();
@@ -1347,13 +1368,14 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
     });
   }
   function changeQuery(value: string) {
+    dependentAnchor.current=null;
     currentQuery.current=value;
     setQuery(value);
     if(reuse){setReuse(false);setReuseReview(null);clearFollowUpFilters();}
     if (questionSource!==null) { setPositions([]); setSelection(null); setReuse(false); setConfirmed(false); }
   }
   function changeQuestion(value: string) {
-    currentQuestion.current=value;approvedProposal.current=null;
+    currentQuestion.current=value;approvedProposal.current=null;if(dependentIntent.current!==value.trim())dependentIntent.current=null;
     setNaturalMessage('');setShortageAnswer(null);clearNaturalExtras();setNaturalClarification(false);
     setQuestion(value); setConfirmed(false);setScopeReview(null);if(question.trim()!==value.trim()){setTopicChoice(null);if(supplierSearch){setSupplierSearch('');latestSupplierSearch.current='';setSupplierOptions(null);setShipmentSupplier('');}}
     if(question.trim()!==value.trim()&&(explicitCommercialSupplier(question,operation)||explicitCommercialSupplier(value,operation))){setShipmentSupplier('');setSupplierOptions(null);setFilterSource(null);}
@@ -1366,8 +1388,8 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
     }
   }
   function send(event: FormEvent) {
-    event.preventDefault();localAnchor.current=null;pendingOperational.current=null;
-    if (shortageAnswer || procurementAnswer || naturalStockAnswer || operationalAnswer || sequenceAnswers || dependentReview || issues.length || latestSupplierSearch.current!==supplierSearch || latestScopeKey.current!==scopeKey || !valid() || busyRef.current || cancelBusyRef.current || (thread?.version??0)>=20 || filterReviewRequired || filterStale || currentQuestion.current.trim()!==question.trim() || currentOperation.current!==operation || (catalog&&!catalogAllowed) || transferInvalid || warehouseFilterInvalid || wrongTarget || ((purchase||replenishment)&&!purchaseAllowed) || rangeInvalid || shipmentFilterInvalid || (operation === 'read_stock_movements' && !movementAllowed) || ((operation === 'read_shipment_lines'||warehouse) && !shipmentAllowed) || pageSelectionStale || questionSelectionStale || !consentCurrent || !question.trim() || (!selection && !reuseActive) || uncertain) return;
+    event.preventDefault();localAnchor.current=null;pendingOperational.current=null;dependentAnchor.current=null;
+    if (dependentOnly || dependentIntent.current===currentQuestion.current.trim() || shortageAnswer || procurementAnswer || naturalStockAnswer || operationalAnswer || sequenceAnswers || dependentReview || issues.length || latestSupplierSearch.current!==supplierSearch || latestScopeKey.current!==scopeKey || !valid() || busyRef.current || cancelBusyRef.current || (thread?.version??0)>=20 || filterReviewRequired || filterStale || currentQuestion.current.trim()!==question.trim() || currentOperation.current!==operation || (catalog&&!catalogAllowed) || transferInvalid || warehouseFilterInvalid || wrongTarget || ((purchase||replenishment)&&!purchaseAllowed) || rangeInvalid || shipmentFilterInvalid || (operation === 'read_stock_movements' && !movementAllowed) || ((operation === 'read_shipment_lines'||warehouse) && !shipmentAllowed) || pageSelectionStale || questionSelectionStale || !consentCurrent || !question.trim() || (!selection && !reuseActive) || uncertain) return;
     const body = {
       ...(thread ? { conversation_id: thread.id, expected_version: thread.version } : {}),
       ...(reuseActive ? { reuse_last_position: true } : { selection: selectedIds(selection!) }),
@@ -1537,13 +1559,13 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
           <label>{tr('Your question', 'Tvoje pitanje')}<textarea ref={draftInput} value={question} maxLength={2000} rows={3} disabled={busy} onChange={event => changeQuestion(event.target.value)} placeholder={tr('How many are in stock now?', 'Koliko ih sada ima na zalihi?')} /></label>
           <button type="button" className="sm-agent-send" disabled={busy||cancelBusy||uncertain||!question.trim()} onClick={prepareNaturalQuestion}>{tr('Find answer','Pronađi odgovor')}</button>
           {naturalMessage&&<p role="status" className="sm-agent-note">{naturalMessage}</p>}
-          {naturalClarification&&!naturalStockAnswer&&(naturalStockAgentPlan(question,permittedReadOperations).kind==='clarify'||naturalOperationalPlan(question,permittedReadOperations,null)?.kind==='clarify'||naturalProcurementPlan(question,permittedReadOperations,null)?.kind==='clarify')&&!naturalProposal&&<div className="sm-agent-note">
+          {!dependentOnly&&naturalClarification&&!naturalStockAnswer&&(naturalStockAgentPlan(question,permittedReadOperations).kind==='clarify'||naturalOperationalPlan(question,permittedReadOperations,null)?.kind==='clarify'||naturalProcurementPlan(question,permittedReadOperations,null)?.kind==='clarify')&&!naturalProposal&&<div className="sm-agent-note">
             <p>{tr('Optional AI interpretation: only your current question is sent to the configured provider, not inventory records or conversation history. The proposal does not execute anything.','Opcijsko AI tumačenje: vanjskom pružatelju šalje se samo trenutno pitanje, ne zapisi zaliha ni povijest razgovora. Prijedlog ništa ne izvršava.')}</p>
             <button type="button" disabled={busy||cancelBusy||uncertain} onClick={requestNaturalProposal}>{tr('Send question only for AI interpretation','Pošalji samo pitanje na AI tumačenje')}</button>
           </div>}
           {naturalProposal&&<div className="sm-agent-note" role="status"><strong>{naturalProposalResult?.local?tr('Review local read scopes','Provjeri opseg lokalnih čitanja'):naturalProposal.operation==='clarify'?tr('AI asks for clarification','AI traži pojašnjenje'):tr('AI suggests this read','AI predlaže ovo čitanje')}</strong>{naturalProposal.operation==='read_sequence'?<><p>{tr('Review each independent read below. Orders cover the organization; stock without a warehouse covers recorded locations. Results use separate fresh reads, not a common snapshot.','Provjeri svako zasebno čitanje. Narudžbenice obuhvaćaju organizaciju; zalihe bez skladišta obuhvaćaju evidentirane lokacije. Rezultati su zasebna svježa čitanja, ne zajednički snapshot.')}</p><ol>{naturalProposal.steps?.map((step,i)=><li key={i}>{step.question}</li>)}</ol></>:<p>{naturalProposal.question}</p>}{naturalProposal.operation!=='clarify'&&<button type="button" disabled={busy||uncertain} onClick={approveNaturalProposal}>{naturalProposal.operation==='read_sequence'?tr('Run approved reads','Izvrši odobrena čitanja'):tr('Use proposed question','Koristi predloženo pitanje')}</button>}</div>}
-          {dependentReview&&valid()&&shipmentAllowed&&purchaseAllowed&&<div className="sm-agent-note" role="status"><strong>{tr('Review dependent read scopes','Provjeri opseg ovisnih čitanja')}</strong>{dependentReview.warehouse&&<p>{tr('Exact warehouse','Točno skladište')}: {dependentReview.warehouse}</p>}{dependentReview.product&&<p>{tr('Exact product','Točan proizvod')}: {dependentReview.product}</p>}<p>{tr('Supplier','Dobavljač')}: {dependentReview.supplier??tr('All','Svi')}</p><p>{tr('Expected dates','Očekivani datumi')}: {dependentReview.from_date?`${dependentReview.from_date} – ${dependentReview.through_date}`:tr('All','Svi')}</p><p>{tr('First find current shortages (up to twelve positions), then check open shipments at each discovered warehouse and open purchase orders across the organization for each discovered product, once per product. Current shortages are not historical; dates and supplier filter only the downstream documents. No changes or external AI.','Najprije pronađi trenutačne manjkove (do dvanaest pozicija), zatim provjeri otvorene isporuke u svakom pronađenom skladištu i otvorene narudžbenice na razini organizacije za svaki pronađeni proizvod, jednom po proizvodu. Manjkovi su trenutačni; datumi i dobavljač filtriraju samo povezane dokumente. Bez izmjena ili vanjskog AI-ja.')}</p><button type="button" disabled={busy||cancelBusy||uncertain} onClick={executeDependentRead}>{tr('Run approved dependent reads','Izvrši odobrena ovisna čitanja')}</button></div>}
-          {sequenceAnswers&&valid()&&<div className="sm-agent-turn" role="status"><strong>{tr('Completed read plan','Dovršeni plan čitanja')}</strong>{sequenceResult?.shortages&&<><p><strong>{tr('Initial shortage discovery','Početno otkrivanje manjkova')}</strong></p>{sequenceResult.dependentScope&&<p>{tr('Product','Proizvod')}: {sequenceResult.dependentScope.product??tr('All','Svi')} · {tr('Warehouse','Skladište')}: {sequenceResult.dependentScope.warehouse??tr('All','Sva')} · {tr('Document supplier','Dobavljač dokumenata')}: {sequenceResult.dependentScope.supplier??tr('All','Svi')} · {tr('Expected dates','Očekivani datumi')}: {sequenceResult.dependentScope.from_date?`${sequenceResult.dependentScope.from_date} – ${sequenceResult.dependentScope.through_date}`:tr('All','Svi')}</p>}{sequenceResult.shortages.length===0?<p>{tr('No positions in the approved scope are currently below their location minimum. No later reads were needed.','Trenutno nema pozicija ispod minimalne količine lokacije u odobrenom opsegu. Daljnja čitanja nisu potrebna.')}</p>:<ul>{sequenceResult.shortages.map((row,i)=><li key={i}>{row.product_name} — {row.storage_location_name}: {row.quantity} / {row.minimum} {row.unit} ({tr('shortage','manjak')}: {row.shortage})</li>)}</ul>}</>}<p>{tr('Separate fresh reads; do not add overlapping quantities. Name the product and scope for a follow-up.','Zasebna svježa čitanja; ne zbrajaj preklapajuće količine. Za nastavak navedi proizvod i opseg.')}</p>{sequenceAnswers.map(({read,answer},i)=><div key={i}><p><strong>{i+1}. {read.step.question}</strong></p>{answer.scope==='natural_operational_read'?renderOperationalAnswer(answer,hr):answer.scope==='natural_procurement'?renderProcurementAnswer(answer,hr):answer.status==='ok'?<><p>{answer.product_name} — {answer.location??tr('all recorded locations','sve evidentirane lokacije')}</p><p>{tr('On hand','Fizička zaliha')}: {answer.totals.quantity} {answer.totals.unit} · {tr('Reserved','Rezervirano')}: {answer.totals.reserved} · {tr('Usable free','Iskoristivo slobodno')}: {answer.totals.usable_free}</p><ul>{answer.rows.map((row,j)=><li key={j}>{row.storage_location_name}: {row.quantity} {row.unit}; {tr('Reserved','Rezervirano')} {row.reserved}; {tr('Usable free','Iskoristivo slobodno')} {row.usable_free}; {tr('Minimum','Minimum')} {row.minimum}</li>)}</ul></>:null}</div>)}</div>}
+          {dependentReview&&valid()&&shipmentAllowed&&purchaseAllowed&&<div className="sm-agent-note" role="status"><strong>{tr('Review dependent read scopes','Provjeri opseg ovisnih čitanja')}</strong><p>{tr('Exact warehouse','Točno skladište')}: {dependentReview.warehouse??tr('All','Sva')}</p><p>{tr('Exact product','Točan proizvod')}: {dependentReview.product??tr('All','Svi')}</p><p>{tr('Supplier','Dobavljač')}: {dependentReview.supplier??tr('All','Svi')}</p><p>{tr('Expected dates','Očekivani datumi')}: {dependentReview.from_date?`${dependentReview.from_date} – ${dependentReview.through_date}`:tr('All','Svi')}</p><p>{tr('First find current shortages (up to twelve positions), then check open shipments at each discovered warehouse and open purchase orders across the organization for each discovered product, once per product. Current shortages are not historical; dates and supplier filter only the downstream documents. No changes or external AI.','Najprije pronađi trenutačne manjkove (do dvanaest pozicija), zatim provjeri otvorene isporuke u svakom pronađenom skladištu i otvorene narudžbenice na razini organizacije za svaki pronađeni proizvod, jednom po proizvodu. Manjkovi su trenutačni; datumi i dobavljač filtriraju samo povezane dokumente. Bez izmjena ili vanjskog AI-ja.')}</p><button type="button" disabled={busy||cancelBusy||uncertain} onClick={executeDependentRead}>{tr('Run approved dependent reads','Izvrši odobrena ovisna čitanja')}</button></div>}
+          {sequenceAnswers&&valid()&&<div className="sm-agent-turn" role="status"><strong>{tr('Completed read plan','Dovršeni plan čitanja')}</strong>{sequenceResult?.shortages&&<><p><strong>{tr('Initial shortage discovery','Početno otkrivanje manjkova')}</strong></p><small>{tr('For a fresh read with these filters, ask Same shortage report; for a change, add for warehouse NAME, from supplier NAME or from YYYY-MM-DD to YYYY-MM-DD. Separate multiple changes with semicolons.','Za novo čitanje s ovim filtrima napiši Isti pregled manjka; za izmjenu dodaj u skladištu NAZIV, od dobavljača NAZIV ili od GGGG-MM-DD do GGGG-MM-DD. Više izmjena odvoji točkom sa zarezom.')}</small>{sequenceResult.dependentScope&&<p>{tr('Product','Proizvod')}: {sequenceResult.dependentScope.product??tr('All','Svi')} · {tr('Warehouse','Skladište')}: {sequenceResult.dependentScope.warehouse??tr('All','Sva')} · {tr('Document supplier','Dobavljač dokumenata')}: {sequenceResult.dependentScope.supplier??tr('All','Svi')} · {tr('Expected dates','Očekivani datumi')}: {sequenceResult.dependentScope.from_date?`${sequenceResult.dependentScope.from_date} – ${sequenceResult.dependentScope.through_date}`:tr('All','Svi')}</p>}{sequenceResult.shortages.length===0?<p>{tr('No positions in the approved scope are currently below their location minimum. No later reads were needed.','Trenutno nema pozicija ispod minimalne količine lokacije u odobrenom opsegu. Daljnja čitanja nisu potrebna.')}</p>:<ul>{sequenceResult.shortages.map((row,i)=><li key={i}>{row.product_name} — {row.storage_location_name}: {row.quantity} / {row.minimum} {row.unit} ({tr('shortage','manjak')}: {row.shortage})</li>)}</ul>}</>}<p>{tr('Separate fresh reads; do not add overlapping quantities. Name the product and scope for a follow-up.','Zasebna svježa čitanja; ne zbrajaj preklapajuće količine. Za nastavak navedi proizvod i opseg.')}</p>{sequenceAnswers.map(({read,answer},i)=><div key={i}><p><strong>{i+1}. {read.step.question}</strong></p>{answer.scope==='natural_operational_read'?renderOperationalAnswer(answer,hr):answer.scope==='natural_procurement'?renderProcurementAnswer(answer,hr):answer.status==='ok'?<><p>{answer.product_name} — {answer.location??tr('all recorded locations','sve evidentirane lokacije')}</p><p>{tr('On hand','Fizička zaliha')}: {answer.totals.quantity} {answer.totals.unit} · {tr('Reserved','Rezervirano')}: {answer.totals.reserved} · {tr('Usable free','Iskoristivo slobodno')}: {answer.totals.usable_free}</p><ul>{answer.rows.map((row,j)=><li key={j}>{row.storage_location_name}: {row.quantity} {row.unit}; {tr('Reserved','Rezervirano')} {row.reserved}; {tr('Usable free','Iskoristivo slobodno')} {row.usable_free}; {tr('Minimum','Minimum')} {row.minimum}</li>)}</ul></>:null}</div>)}</div>}
           {operationalAnswer&&valid()&&renderOperationalAnswer(operationalAnswer,hr)}
           {procurementAnswer&&valid()&&purchaseAllowed&&renderProcurementAnswer(procurementAnswer,hr)}
           {naturalStockAnswer&&<div className="sm-agent-turn" role="status">
@@ -1585,7 +1607,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
             <summary>{tr('Advanced question controls (optional)','Dodatne kontrole upita (po potrebi)')}</summary>
 
           {(movementAllowed||shipmentAllowed||purchaseAllowed||transferAllowed||catalogAllowed) && <label>{tr('Read operation', 'Operacija čitanja')}
-            <select value={operation} disabled={busy || uncertain} onChange={event => { const next=event.target.value as Operation; if((next==='read_purchase_order_lines')!==purchase||(next!==operation&&questionSource!==null)){setSelection(null);setPositions([]);setReuse(false);setPositionContext(null);setQuestionSource(null);setShipmentStatus(next==='read_purchase_order_lines'?'open':'all');}if(next!==operation){setTopicChoice(null);setReuse(false);setReuseReview(null);setScopeReview(null);if(reuse)clearFollowUpFilters();else if(filterSource)resetSuggestedFilters();}currentOperation.current=next;setOperation(next); setConfirmed(false); }}>
+            <select value={operation} disabled={busy || uncertain} onChange={event => { dependentAnchor.current=null;const next=event.target.value as Operation; if((next==='read_purchase_order_lines')!==purchase||(next!==operation&&questionSource!==null)){setSelection(null);setPositions([]);setReuse(false);setPositionContext(null);setQuestionSource(null);setShipmentStatus(next==='read_purchase_order_lines'?'open':'all');}if(next!==operation){setTopicChoice(null);setReuse(false);setReuseReview(null);setScopeReview(null);if(reuse)clearFollowUpFilters();else if(filterSource)resetSuggestedFilters();}currentOperation.current=next;setOperation(next); setConfirmed(false); }}>
               <option value="read_stock_position">{tr('Current stock', 'Trenutna zaliha')}</option>
               {movementAllowed && <option value="read_stock_movements">{tr('Latest stock movements (up to 20)', 'Zadnja kretanja zaliha (do 20)')}</option>}
               {catalogAllowed&&<option value="read_product_procurement_context">{tr('Product and supplier catalog','Katalog proizvoda i dobavljača')}</option>}
@@ -1687,7 +1709,7 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
             <small>{tr('Only the selected operation, record and visible filters will be used. Blank optional filters can include a wider set of records. If that is not your intended scope, change the filters or split the question.','Koriste se samo odabrana operacija, zapis i vidljivi filtri. Prazni opcijski filtri mogu obuhvatiti širi skup zapisa. Ako to nije željeni opseg, promijeni filtre ili razdvoji pitanje.')}</small>
             <button type="button" disabled={busy||uncertain||issues.some(issue=>issue!=='scope')} onClick={acknowledgeScope}>{tr('Confirm clarified scope','Potvrdi razjašnjeni opseg')}</button>
           </div>}
-          {!shortageAnswer&&!procurementAnswer&&!naturalStockAnswer&&!operationalAnswer&&!sequenceAnswers&&!dependentReview&&<div className="sm-agent-consent" hidden={!shipmentTarget||wrongTarget}><label className="sm-agent-check"><input type="checkbox" checked={consentCurrent} disabled={busy} onChange={event => confirmCurrentScope(event.target.checked)} />{catalog?tr('Send question, selected product and optional location, current free stock and minimum if selected, product and up to 30 related catalog records (IDs, names, SKUs, units, categories), up to 50 supplier catalog records (IDs, names, status, preference, lead time and minimum order quantity) and legacy relationship to the external AI provider and save in private history.','Pošalji pitanje, proizvod i opcijsku lokaciju, raspoloživu i minimalnu zalihu ako je lokacija odabrana, proizvod i do 30 povezanih proizvoda (ID, nazivi, SKU, jedinice, kategorije), do 50 stavki kataloga dobavljača (ID, nazivi, status, preferencija, rok i minimalna količina narudžbe) i staru vezu vanjskom AI pružatelju i spremi u privatnu povijest.'):transfer?tr('Send question, confirmed product and location, current free stock and minimum, transfer filters and up to 50 recorded transfer lines (IDs, location names, dates, status, quantity and historical unit) to the external AI provider and save in private history.','Pošalji pitanje, potvrđeni proizvod i lokaciju, raspoloživu i minimalnu zalihu, filtre i do 50 evidentiranih stavki transfera (ID, nazivi lokacija, datumi, status, količina i povijesna jedinica) vanjskom AI pružatelju i spremi u privatnu povijest.'):warehouse?tr('Send question, confirmed warehouse, confirmed page/search, up to 15 product names and stock, reservation, minimum and inbound quantities, and up to 100 shipment line, shipment and supplier IDs to the external AI provider and save in private history. If selected, also send saved planning run/item IDs, status, date, snapshot units, recommended/final purchase and transfer-covered quantities.','Pošalji pitanje, potvrdu skladišta, stranicu/pretragu, do 15 naziva proizvoda i količine zaliha, rezervacija, minimuma i isporuka te do 100 ID-eva stavki pošiljki, pošiljki i dobavljača vanjskom AI pružatelju i spremi u privatnu povijest. Ako je odabrano, pošalji i ID-eve plana/stavki, status, datum, povijesne jedinice, preporučene i konačne količine nabave te pokriće transferom.'):replenishment?tr('Send question, exact product and warehouse, stock and reservation quantities, up to 50 open shipment lines and 50 approved order lines with up to 200 linked receipts (IDs, suppliers, order numbers, dates, locations, units and quantities) to the external AI provider and save in private history.','Pošalji pitanje, točan proizvod i skladište, količine zaliha i rezervacija, do 50 otvorenih stavki pošiljki i 50 odobrenih stavki narudžbenica s do 200 povezanih primitaka (ID, dobavljači, brojevi narudžbenica, datumi, lokacije, jedinice i količine) vanjskom AI pružatelju i spremi u privatnu povijest.'):purchase?tr('Send question, confirmed product and filters, up to 50 order lines and 200 linked shipment receipt lines (IDs, order numbers, suppliers, statuses, dates, locations, units and quantities) to the external AI provider and save in private history.','Pošalji pitanje, potvrđeni proizvod i filtre, do 50 stavki narudžbenica i 200 povezanih stavki primitaka (ID, brojevi narudžbenica, dobavljači, statusi, datumi, lokacije, jedinice i količine) vanjskom AI pružatelju i spremi u privatnu povijest.'):filteredShipment ? tr('Send this question, confirmed shipment filters, up to 50 matching shipment lines (IDs, supplier names, statuses, dates and quantities) and recorded-unit totals to the external AI provider and save in my private history.','Pošalji pitanje, potvrđene filtre, do 50 odgovarajućih stavki pošiljki (ID, dobavljači, statusi, datumi i količine) i zbrojeve po evidentiranim jedinicama vanjskom AI pružatelju i spremi u privatnu povijest.') : operation==='read_shipment_lines' ? tr('Send this question and up to 20 shipment lines (IDs, supplier names, statuses, dates and quantities) to the external AI provider and save in my private history. All suppliers for the selected position.','Pošalji pitanje i do 20 stavki pošiljki (ID, nazivi dobavljača, statusi, datumi i količine) vanjskom AI pružatelju i spremi u privatnu povijest. Svi dobavljači za odabranu poziciju.') : hasRange ? tr('Send this question, up to 20 movement details and grouped totals for the confirmed range to the configured external AI provider and save this turn in my private history.','Pošalji pitanje, do 20 detalja kretanja i grupirane zbrojeve potvrđenog razdoblja vanjskom AI pružatelju te spremi ovaj dio razgovora u moju privatnu povijest.') : operation === 'read_stock_movements' ? tr('Send this question and up to 20 recorded movements (IDs, timestamps, signed quantities, units, classifications and product/location names) to the configured external AI provider and save this turn in my private history.', 'Pošalji ovo pitanje i do 20 evidentiranih kretanja (identifikatore, vremena, predznake količina, jedinice, klasifikacije i nazive proizvoda/lokacije) vanjskom AI pružatelju te spremi ovaj dio razgovora u moju privatnu povijest.') : tr('Send this question and limited stock evidence (quantities, reservations and minimum) to the configured external AI provider and save this turn in my private history.', 'Pošalji ovo pitanje i ograničene podatke o zalihi (količine, rezervacije i minimum) vanjskom AI pružatelju te spremi ovaj dio razgovora u moju privatnu povijest.')}</label>
+          {!dependentOnly&&!shortageAnswer&&!procurementAnswer&&!naturalStockAnswer&&!operationalAnswer&&!sequenceAnswers&&!dependentReview&&<div className="sm-agent-consent" hidden={!shipmentTarget||wrongTarget}><label className="sm-agent-check"><input type="checkbox" checked={consentCurrent} disabled={busy} onChange={event => confirmCurrentScope(event.target.checked)} />{catalog?tr('Send question, selected product and optional location, current free stock and minimum if selected, product and up to 30 related catalog records (IDs, names, SKUs, units, categories), up to 50 supplier catalog records (IDs, names, status, preference, lead time and minimum order quantity) and legacy relationship to the external AI provider and save in private history.','Pošalji pitanje, proizvod i opcijsku lokaciju, raspoloživu i minimalnu zalihu ako je lokacija odabrana, proizvod i do 30 povezanih proizvoda (ID, nazivi, SKU, jedinice, kategorije), do 50 stavki kataloga dobavljača (ID, nazivi, status, preferencija, rok i minimalna količina narudžbe) i staru vezu vanjskom AI pružatelju i spremi u privatnu povijest.'):transfer?tr('Send question, confirmed product and location, current free stock and minimum, transfer filters and up to 50 recorded transfer lines (IDs, location names, dates, status, quantity and historical unit) to the external AI provider and save in private history.','Pošalji pitanje, potvrđeni proizvod i lokaciju, raspoloživu i minimalnu zalihu, filtre i do 50 evidentiranih stavki transfera (ID, nazivi lokacija, datumi, status, količina i povijesna jedinica) vanjskom AI pružatelju i spremi u privatnu povijest.'):warehouse?tr('Send question, confirmed warehouse, confirmed page/search, up to 15 product names and stock, reservation, minimum and inbound quantities, and up to 100 shipment line, shipment and supplier IDs to the external AI provider and save in private history. If selected, also send saved planning run/item IDs, status, date, snapshot units, recommended/final purchase and transfer-covered quantities.','Pošalji pitanje, potvrdu skladišta, stranicu/pretragu, do 15 naziva proizvoda i količine zaliha, rezervacija, minimuma i isporuka te do 100 ID-eva stavki pošiljki, pošiljki i dobavljača vanjskom AI pružatelju i spremi u privatnu povijest. Ako je odabrano, pošalji i ID-eve plana/stavki, status, datum, povijesne jedinice, preporučene i konačne količine nabave te pokriće transferom.'):replenishment?tr('Send question, exact product and warehouse, stock and reservation quantities, up to 50 open shipment lines and 50 approved order lines with up to 200 linked receipts (IDs, suppliers, order numbers, dates, locations, units and quantities) to the external AI provider and save in private history.','Pošalji pitanje, točan proizvod i skladište, količine zaliha i rezervacija, do 50 otvorenih stavki pošiljki i 50 odobrenih stavki narudžbenica s do 200 povezanih primitaka (ID, dobavljači, brojevi narudžbenica, datumi, lokacije, jedinice i količine) vanjskom AI pružatelju i spremi u privatnu povijest.'):purchase?tr('Send question, confirmed product and filters, up to 50 order lines and 200 linked shipment receipt lines (IDs, order numbers, suppliers, statuses, dates, locations, units and quantities) to the external AI provider and save in private history.','Pošalji pitanje, potvrđeni proizvod i filtre, do 50 stavki narudžbenica i 200 povezanih stavki primitaka (ID, brojevi narudžbenica, dobavljači, statusi, datumi, lokacije, jedinice i količine) vanjskom AI pružatelju i spremi u privatnu povijest.'):filteredShipment ? tr('Send this question, confirmed shipment filters, up to 50 matching shipment lines (IDs, supplier names, statuses, dates and quantities) and recorded-unit totals to the external AI provider and save in my private history.','Pošalji pitanje, potvrđene filtre, do 50 odgovarajućih stavki pošiljki (ID, dobavljači, statusi, datumi i količine) i zbrojeve po evidentiranim jedinicama vanjskom AI pružatelju i spremi u privatnu povijest.') : operation==='read_shipment_lines' ? tr('Send this question and up to 20 shipment lines (IDs, supplier names, statuses, dates and quantities) to the external AI provider and save in my private history. All suppliers for the selected position.','Pošalji pitanje i do 20 stavki pošiljki (ID, nazivi dobavljača, statusi, datumi i količine) vanjskom AI pružatelju i spremi u privatnu povijest. Svi dobavljači za odabranu poziciju.') : hasRange ? tr('Send this question, up to 20 movement details and grouped totals for the confirmed range to the configured external AI provider and save this turn in my private history.','Pošalji pitanje, do 20 detalja kretanja i grupirane zbrojeve potvrđenog razdoblja vanjskom AI pružatelju te spremi ovaj dio razgovora u moju privatnu povijest.') : operation === 'read_stock_movements' ? tr('Send this question and up to 20 recorded movements (IDs, timestamps, signed quantities, units, classifications and product/location names) to the configured external AI provider and save this turn in my private history.', 'Pošalji ovo pitanje i do 20 evidentiranih kretanja (identifikatore, vremena, predznake količina, jedinice, klasifikacije i nazive proizvoda/lokacije) vanjskom AI pružatelju te spremi ovaj dio razgovora u moju privatnu povijest.') : tr('Send this question and limited stock evidence (quantities, reservations and minimum) to the configured external AI provider and save this turn in my private history.', 'Pošalji ovo pitanje i ograničene podatke o zalihi (količine, rezervacije i minimum) vanjskom AI pružatelju te spremi ovaj dio razgovora u moju privatnu povijest.')}</label>
           <button className="sm-agent-send" type="submit" disabled={!!sequenceAnswers || issues.length>0 || filterReviewRequired || filterStale || (catalog&&!catalogAllowed) || transferInvalid || warehouseFilterInvalid || wrongTarget || ((purchase||replenishment)&&!purchaseAllowed) || rangeInvalid || shipmentFilterInvalid || (operation === 'read_stock_movements' && !movementAllowed) || ((operation === 'read_shipment_lines'||warehouse) && !shipmentAllowed) || busy || cancelBusy || uncertain || pageSelectionStale || questionSelectionStale || !consentCurrent || !question.trim() || (!selection && !reuseActive) || (thread?.version ?? 0) >= 20}>{busy ? tr('Working…', 'Obrađujem…') : tr('Ask assistant', 'Pitaj asistenta')}</button></div>}
         </form>
         {error && <p className="sm-agent-error" role="alert">{error}</p>}
@@ -1907,6 +1929,34 @@ function dependentShortageQuestion(question:string):DependentScope|null{
   const name=(v:string)=>v.trim()===v&&v.length>=2&&v.length<=100&&!/[%_\\\p{Cc}]/u.test(v);
   if([product,warehouse,filters.supplier].some(v=>v!==undefined&&!name(v)))return null;
   return {...filters,...(product?{product}:{}),...(warehouse?{warehouse}:{})};
+}
+// Scope-only continuation of the last completed dependent report. Explicit removal
+// is the only way to widen a filter; unsupported clauses never fall through to AI.
+function dependentShortageFollowUp(question:string,previous:DependentScope|null):{kind:'clarify';scope?:undefined}|{kind:'read';scope:DependentScope}|null{
+  const q=question.trim().normalize('NFC').replace(/\s+/g,' ').replace(/[?!.]+$/,'');
+  const match=q.match(/^(?:same shortage report|isti pregled manjka|ponovi pregled manjka|repeat shortage report)(?=$|[ ;])(?:[ ;]+(.*))?$/iu);
+  const shorthand=q.match(/^(?:same report|isti pregled|repeat report|ponovi pregled)(?=$|[ ;])(?:[ ;]+(.*))?$/iu);
+  const direct=previous?q.match(/^(?:and|a|i|sada|now) ((?:for product|za proizvod|for warehouse|in warehouse|u skladi[šs]tu|za skladi[šs]te|from supplier|od dobavlja[čc]a|from \d{4}-|od \d{4}-).*)$/iu):null;
+  const found=match??shorthand??direct;
+  if(!found)return null;
+  if(!previous)return {kind:'clarify'};
+  const scope={...previous};const seen=new Set<string>();
+  const claim=(key:string)=>{if(seen.has(key))return false;seen.add(key);return true;};
+  const suffix=found[1];if(!suffix)return {kind:'read',scope};
+  const name=(v:string)=>v.trim()===v&&v.length>=2&&v.length<=100&&!/[%_\\\p{Cc}]/u.test(v);
+  for(const raw of suffix.split(';')){
+    const clause=raw.trim();let m:RegExpMatchArray|null;
+    if(/^(?:all products|svi proizvodi|za sve proizvode)$/iu.test(clause)){if(!claim('product'))return {kind:'clarify'};delete scope.product;}
+    else if(/^(?:all warehouses|all locations|sva skladi[šs]ta|u svim skladi[šs]tima|sve lokacije)$/iu.test(clause)){if(!claim('warehouse'))return {kind:'clarify'};delete scope.warehouse;}
+    else if(/^(?:all suppliers|from all suppliers|svi dobavlja[čc]i|od svih dobavlja[čc]a)$/iu.test(clause)){if(!claim('supplier'))return {kind:'clarify'};delete scope.supplier;}
+    else if(/^(?:all expected dates|svi o[čc]ekivani datumi|bez datumskog filtra)$/iu.test(clause)){if(!claim('dates'))return {kind:'clarify'};delete scope.from_date;delete scope.through_date;}
+    else if((m=clause.match(/^(?:from|od) (\d{4}-\d{2}-\d{2}) (?:to|do) (\d{4}-\d{2}-\d{2})$/iu))){if(!claim('dates')||!shipmentDateValid(m[1])||!shipmentDateValid(m[2])||m[1]>m[2]||Date.parse(m[2])-Date.parse(m[1])>366*86400000)return {kind:'clarify'};scope.from_date=m[1];scope.through_date=m[2];}
+    else if((m=clause.match(/^(?:for product|za proizvod) (.+)$/iu))){if(!claim('product')||!name(m[1]))return {kind:'clarify'};scope.product=m[1];}
+    else if((m=clause.match(/^(?:for warehouse|in warehouse|u skladi[šs]tu|za skladi[šs]te) (.+)$/iu))){if(!claim('warehouse')||!name(m[1]))return {kind:'clarify'};scope.warehouse=m[1];}
+    else if((m=clause.match(/^(?:from supplier|od dobavlja[čc]a) (.+)$/iu))){if(!claim('supplier')||!name(m[1]))return {kind:'clarify'};scope.supplier=m[1];}
+    else return {kind:'clarify'};
+  }
+  return {kind:'read',scope};
 }
 function validateDependentAnswer(result:DependentAnswer,scope:DependentScope):{shortages:ShortageRow[];answers:SequenceResult[]}|null{
   if(!result||result.scope!=='shortage_procurement'||result.status!=='ok'||!Array.isArray(result.positions)||result.positions.length>12||!Array.isArray(result.orders)||result.orders.length>12)return null;
