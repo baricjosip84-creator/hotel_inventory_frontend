@@ -26,7 +26,7 @@ type ShortageRow={product_name:string;storage_location_name:string;unit:string;q
 type DependentProductSummary={product:string;unit:string;shortage:string;locations:{name:string;shortage:string;open:string|null}[];approved:string|null};
 type ConditionalNeed={supplier?:string;from_date?:string;through_date?:string;as_of:string;planning_free:string;minimum:string;gap_now:string;known_inbound:string;unknown_inbound_rows:number;gap_if_inbound:string|null};
 type DependentScope={conditional_need?:'1';warehouse?:string;product?:string;supplier?:string;from_date?:string;through_date?:string};
-type DependentAnswer={scope:'shortage_procurement';status:'too_many_positions'|'incomplete'|'warehouse_unresolved'|'product_unresolved'|'supplier_unresolved'}|{scope:'shortage_procurement';status:'ok';positions:(ShortageRow&{shipments:OperationalAnswer;conditional_need?:ConditionalNeed})[];orders:OperationalAnswer[]}&DependentScope;
+type DependentAnswer={scope:'shortage_procurement';status:'too_many_positions'|'budget_exceeded'|'incomplete'|'warehouse_unresolved'|'product_unresolved'|'supplier_unresolved'}|{scope:'shortage_procurement';status:'ok';positions:(ShortageRow&{shipments:OperationalAnswer;conditional_need?:ConditionalNeed})[];orders:OperationalAnswer[]}&DependentScope;
 type Selection = { product_id: string | null; storage_location_id: string | null };
 type Position = Selection & { product_name: string; storage_location_name: string; sku?:string|null };
 type Evidence = { found: boolean; position: (Position & { quantity_on_hand: string; unit: string; reserved_quantity?: string; projected_free_quantity?: string; usable_lot_quantity?: string; usable_free_quantity?: string; effective_min_quantity?: string }) | null };
@@ -1150,8 +1150,9 @@ function StockAgentSession({ identity, pathname, pageContext, onUnavailable, mov
       const result=await apiRequest<DependentAnswer>(`${BASE}/shortage-procurement?${params}`);
       if(!current())return;
       if(result?.scope==='shortage_procurement'&&result.status==='too_many_positions'){
-        setNaturalMessage(tr('More than twelve shortage positions: no partial plan was returned. Narrow to a named warehouse or product.','Više od dvanaest pozicija manjka: nije vraćen djelomičan plan. Suzi na točno skladište ili proizvod.'));return;
+        setNaturalMessage(tr('More than 48 shortage positions: no partial plan was returned. Narrow to a named warehouse or product.','Više od 48 pozicija manjka: nije vraćen djelomičan plan. Suzi na točno skladište ili proizvod.'));return;
       }
+      if(result?.scope==='shortage_procurement'&&result.status==='budget_exceeded'){setNaturalMessage(tr('The report exceeded its time or size budget. No combined answer is shown. Narrow to a named warehouse, product, supplier or period.','Izvještaj je prekoračio vremensko ili veličinsko ograničenje. Objedinjeni odgovor nije prikazan. Suzi na točno skladište, proizvod, dobavljača ili razdoblje.'));return;}
       if(result?.scope==='shortage_procurement'&&result.status==='warehouse_unresolved'){setNaturalMessage(tr('No unique exact warehouse found. Use its exact recorded name.','Nije pronađeno jedinstveno točno skladište. Navedi njegov točan evidentirani naziv.'));return;}
       if(result?.scope==='shortage_procurement'&&(result.status==='product_unresolved'||result.status==='supplier_unresolved')){setNaturalMessage(result.status==='product_unresolved'?tr('No unique exact product found.','Nije pronađen jedinstveni točan proizvod.'):tr('No unique exact supplier found.','Nije pronađen jedinstveni točan dobavljač.'));return;}
       const validated=validateDependentAnswer(result,review);
@@ -1967,7 +1968,8 @@ function dependentShortageFollowUp(question:string,previous:DependentScope|null)
   return {kind:'read',scope};
 }
 function validateDependentAnswer(result:DependentAnswer,scope:DependentScope):{shortages:ShortageRow[];answers:SequenceResult[];productSummary:DependentProductSummary[];conditionalNeeds:{product:string;location:string;unit:string;need:ConditionalNeed}[]}|null{
-  if(!result||result.scope!=='shortage_procurement'||result.status!=='ok'||!Array.isArray(result.positions)||result.positions.length>12||!Array.isArray(result.orders)||result.orders.length>12)return null;
+  if(!result||result.scope!=='shortage_procurement'||result.status!=='ok'||!Array.isArray(result.positions)||result.positions.length>48||!Array.isArray(result.orders)||result.orders.length>48)return null;
+  if(new TextEncoder().encode(JSON.stringify(result)).byteLength>256*1024)return null;
   const name=(v:unknown):v is string=>typeof v==='string'&&v.trim()===v&&v.length>=2&&v.length<=100&&!/[%_\\\p{Cc}]/u.test(v);
   const {warehouse,product,supplier,from_date,through_date}=scope;
   for(const key of ['warehouse','product'] as const){if(scope[key]?(!name(result[key])||result[key]!.toLocaleLowerCase()!==scope[key]!.toLocaleLowerCase()):result[key]!==undefined)return null;}
