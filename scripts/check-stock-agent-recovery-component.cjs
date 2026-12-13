@@ -30,6 +30,7 @@ const react={
 };
 const jsx=(type,props,key)=>({type,props,key});
 const jsxRuntime={jsx,jsxs:jsx,Fragment:Symbol('Fragment')};
+const Source=compile('components/agent/privateEvidenceSource.tsx',{react,'react/jsx-runtime':jsxRuntime});
 const user='fixture-user', tenant='fixture-tenant', sid='fixture-session', identity=`${tenant}:${user}:${sid}`;
 let fixtureLocale='en-US';
 let pilotResponse=null, pilotError=null, routeSearch='';
@@ -143,7 +144,9 @@ async function apiRequest(url,opts={}){
   throw Error('Unexpected request '+method+' '+url);
 }
 const {TenantStockAgent,StockAgentPilotBlocked,StockAgentPilotSetup,StockAgentSession,MovementResult,ShipmentResult,PurchaseOrderResult,ReplenishmentResult,WarehouseResult,TransferResult,CatalogResult,ResultDetailSelect,validOperationalAnswer}=compile('components/agent/TenantStockAgent.tsx',{
-  react,'react/jsx-runtime':jsxRuntime,'react-router':{Link:'Link',useLocation:()=>({pathname:'/stock',search:routeSearch})},
+  './privateEvidenceSource':Source,
+  '@tanstack/react-query':{useQueryClient:()=>({invalidateQueries:async()=>{}})},
+  react,'react/jsx-runtime':jsxRuntime,'react-router':{Link:'Link',useNavigate:()=>()=>{},useLocation:()=>({pathname:'/stock',search:routeSearch})},
   '../../lib/api':{apiRequest,ApiError},'../../lib/auth':{getAccessToken:()=> 'fixture-token',getCurrentTenantSessionId:()=>activeSid,getTenantObservabilityIdentity:()=>activeIdentity},
   '../../lib/permissions':{hasPermission:p=>['products.read','suppliers.read','supplier_catalog.read'].includes(p)?catalogPermission:p==='stock_transfers.read'?transferPermission:p==='insights.read'?insightsPermission:p==='purchase_orders.read'?purchasePermission:p==='stock_movements.read'?movementPermission:p==='shipments.read'||p==='shipment_items.read'?shipmentPermission:permission,TENANT_PERMISSIONS:{STOCK_READ:'stock.read',PRODUCTS_READ:'products.read',SUPPLIERS_READ:'suppliers.read',SUPPLIER_CATALOG_READ:'supplier_catalog.read',STOCK_TRANSFERS_READ:'stock_transfers.read',INSIGHTS_READ:'insights.read',PURCHASE_ORDERS_READ:'purchase_orders.read',STOCK_MOVEMENTS_READ:'stock_movements.read',SHIPMENTS_READ:'shipments.read',SHIPMENT_ITEMS_READ:'shipment_items.read'},TENANT_PERMISSION_SNAPSHOT_EVENT:'fixture'},
   '../../i18n/I18nContext':{useAppTranslation:()=>({locale:fixtureLocale})},'./TenantStockAgent.css':{},'../../lib/stockAgentRecovery':H,'./stockAgentPageContext':C,'./stockConsumption':Daily
@@ -281,7 +284,7 @@ async function test(name,fn){await fn();console.log('PASS '+name);count++;}
     node(tree,n=>n.type==='input'&&n.props.type==='checkbox').props.onChange({target:{checked:true}});tree=render();const before=sendCount();node(tree,n=>n.type==='form'&&flatten(n).some(x=>x.type==='textarea')).props.onSubmit({preventDefault(){}});tree=await settle();assert.equal(sendCount(),before+1);assert.equal(lastBody.operation,'read_shipment_lines');assert.equal(lastBody.selection.product_id,position.product_id);assert.ok(!('movement_range' in lastBody));assert.ok(flatten(tree).some(n=>n.type===ShipmentResult));
   });
   await test('shipment renderer distinguishes received difference and open quantity, links actual shipment and labels line cap',()=>{
-    const result=ShipmentResult({evidence:shipmentEvidence,hr:false});const txt=textOf(result);assert.ok(txt.includes('all suppliers'));assert.ok(txt.includes('not unique shipments'));assert.ok(txt.includes('Unreceived difference: 1.875 pcs'));assert.ok(txt.includes('Open quantity: 0 pcs'));assert.ok(txt.includes('Older lines omitted'));assert.equal(node(result,n=>n.type==='Link').props.to,`/shipments?shipmentId=${shipmentEvidence.rows[0].shipment_id}`);
+    const result=ShipmentResult({evidence:shipmentEvidence,hr:false});const txt=textOf(result);assert.ok(txt.includes('all suppliers'));assert.ok(txt.includes('not unique shipments'));assert.ok(txt.includes('Unreceived difference: 1.875 pcs'));assert.ok(txt.includes('Open quantity: 0 pcs'));assert.ok(txt.includes('Older lines omitted'));assert.equal(node(result,n=>n.type==='Link').props.to,`/shipments?source=stock-agent&shipmentId=${shipmentEvidence.rows[0].shipment_id}&agentLineId=${shipmentEvidence.rows[0].id}`);
   });
   await test('shipment permission revoked hides stale shipment turn and operation',()=>{shipmentPermission=false;const tree=render();assert.ok(!textOf(tree).includes('Shipment question'));assert.ok(!flatten(tree).some(n=>n.type===ShipmentResult));assert.ok(!textOf(tree).includes('Latest shipment lines (all suppliers, up to 20)'));});
   const filteredEvidence={...shipmentEvidence,scope:'filtered_shipment_lines',limit:50,truncated:false,filter:{status:'overdue',as_of:'2026-12-31',supplier_id:supplierId,from_date:'2026-12-01',through_date:'2026-12-30'},summary:{matched_rows:1,open_rows:1,overdue_rows:1,undated_open_rows:0,unknown_unit_rows:0,by_unit:[{unit:'pcs',ordered:'10.125',received:'3.25',open_quantity:'6.875',overdue_quantity:'6.875'}]},counts:{pending:0,partial:1,received:0},rows:[{...shipmentEvidence.rows[0],supplier_id:supplierId,status:'partial',received:'3.25',open_quantity:'6.875',unreceived:'6.875',overdue:true}]};
@@ -310,7 +313,50 @@ async function test(name,fn){await fn();console.log('PASS '+name);count++;}
     shipmentPermission=true;purchasePermission=true;responseMode='success';responseThread={...thread,version:1,turns:[{...thread.turns[0],operation:'read_purchase_order_lines',selection:{product_id:position.product_id,storage_location_id:null},question:'PO private question',evidence:poEvidence}]};H.clearStockAgentRecovery();remount();let tree=await open();node(tree,n=>n.type==='input'&&n.props.maxLength===100).props.onChange({target:{value:'Fixture supplier'}});tree=render();button(tree,'Search purchase order products by product, supplier or order number').props.onClick();tree=await settle();
     const choose=val=>{node(tree,n=>n.type==='select'&&flatten(n).some(x=>x.type==='option'&&x.props.value===val)).props.onChange({target:{value:val}});tree=render();};choose(`${position.product_id}:null`);button(tree,'Load purchase order suppliers').props.onClick();tree=await settle();choose(supplierId);node(tree,n=>n.type==='input'&&n.props.type==='date').props.onChange({target:{value:'2026-12-31'}});tree=render();node(tree,n=>n.type==='textarea').props.onChange({target:{value:'PO private question'}});tree=render();assert.ok(button(tree,'Ask assistant').props.disabled);assert.ok(textOf(tree).includes('no assigned warehouse'));node(tree,n=>n.type==='input'&&n.props.type==='checkbox').props.onChange({target:{checked:true}});tree=render();assert.ok(!button(tree,'Ask assistant').props.disabled);const before=sendCount();node(tree,n=>n.type==='form'&&flatten(n).some(x=>x.type==='textarea')).props.onSubmit({preventDefault(){}});tree=await settle();assert.equal(sendCount(),before+1);assert.equal(lastBody.operation,'read_purchase_order_lines');assert.deepEqual(lastBody.selection,{product_id:position.product_id,storage_location_id:null});assert.deepEqual(lastBody.purchase_order_filter,poEvidence.filter);assert.ok(!('shipment_filter' in lastBody));assert.ok(flatten(tree).some(n=>n.type===PurchaseOrderResult));
   });
-  await test('purchase order renderer shows unknown balance and actual PO and receipt links',()=>{const t=PurchaseOrderResult({evidence:poEvidence,hr:false});assert.ok(textOf(t).includes('Unknown / incomparable'));assert.ok(textOf(t).includes('Fixture store'));assert.ok(flatten(t).some(x=>x.type==='Link'&&x.props.to===`/purchase-orders?purchaseOrderId=${poEvidence.rows[0].purchase_order_id}`));assert.ok(flatten(t).some(x=>x.type==='Link'&&x.props.to===`/shipments?shipmentId=${poEvidence.rows[0].links[0].shipment_id}`));});
+  await test('purchase order renderer shows unknown balance and actual PO and receipt links',()=>{const t=PurchaseOrderResult({evidence:poEvidence,hr:false});assert.ok(textOf(t).includes('Unknown / incomparable'));assert.ok(textOf(t).includes('Fixture store'));assert.ok(flatten(t).some(x=>x.type==='Link'&&x.props.to===`/purchase-orders?purchaseOrderId=${poEvidence.rows[0].purchase_order_id}`));assert.ok(flatten(t).some(x=>x.type==='Link'&&x.props.to===`/shipments?source=stock-agent&shipmentId=${poEvidence.rows[0].links[0].shipment_id}&agentLineId=${poEvidence.rows[0].links[0].id}`));});
+  await test('02CP source answers require the exact document, line, step, filter and complete projection',()=>{
+    const p={id:threadId,kind:'order',line:randomUUID(),record:randomUUID(),version:5,index:0};
+    const filter={supplier_id:supplierId,status:'approved',as_of:'2026-12-13',from_date:'2026-12-01',through_date:'2026-12-10'};
+    const row={unit:'pcs',status:'approved',ordered:'10',received:'3',remaining:'7',open_commitment:'7'};
+    const proof={scope:'private_evidence_source',version:5,turn_index:0,kind:p.kind,line_id:p.line,record_id:p.record,filter,checked_at:'2026-12-13T10:00:00Z'};
+    const result={...proof,outcome:'matched',recorded:row,current:row};
+    const valid=patch=>Source.completeSourceAnswer(p,{...result,...patch},filter);
+    assert.ok(valid({}));
+    for(const patch of [{turn_index:4},{version:6},{line_id:randomUUID()},{record_id:randomUUID()},{kind:'shipment'},{current:null},{current:{...row,remaining:undefined}},{current:{...row,status:'completed'}},{current:{...row,received:'-1'}},{outcome:'outside_filter'},{filter:{...filter,supplier_id:supplierId2}},{filter:{...filter,through_date:'2026-12-09'}},{checked_at:''}])assert.equal(valid(patch),false);
+    assert.ok(Source.completeSourceAnswer(p,{...proof,outcome:'outside_filter'},filter));
+    assert.ok(!Source.completeSourceAnswer(p,{...proof,outcome:'outside_window'},filter));
+  });
+  await test('02CP linked receipt keeps original units apart and presents null balance as unknown',()=>{
+    const p={id:threadId,kind:'receipt',line:randomUUID(),record:randomUUID(),version:2,index:0};
+    const current={order_status:'approved',unit:'kg',received:'1.5',order_remaining:null,order_unit:'pcs'};
+    const filter={status:'open',as_of:'2026-12-13'};
+    const answer={scope:'private_evidence_source',version:2,turn_index:0,kind:p.kind,line_id:p.line,record_id:p.record,filter,checked_at:'2026-12-13T10:00:00Z',outcome:'matched',recorded:current,current};
+    assert.ok(Source.completeSourceAnswer(p,answer,filter));
+    const text=textOf(Source.SourceReview({pointer:p,hr:false,busy:false,filter,answer}));
+    assert.match(text,/1.5 kg/);assert.match(text,/Remaining on the order · Unknown/);assert.doesNotMatch(text,/0 pcs|1.5 pcs/);
+    remount();
+  });
+  await test('02CP scoped Croatian and English questions never promote unsupported filters or infer a new warehouse',()=>{
+    const f={status:'open',as_of:'2026-12-13',supplier_id:supplierId,from_date:'2026-12-01',through_date:'2026-12-10'};
+    for(const question of ['Prikaži ovu stavku samo ako je narudžbenica odobrena.', 'Show this line only if the order is approved']){
+      assert.deepEqual({...Source.lineQuestion(question,'receipt',f)},{...f,status:'approved'});
+      assert.equal(Source.lineQuestion(question,'shipment',f),'clarify');
+    }
+    assert.equal(Source.lineQuestion('Provjeri ovu stavku u novom skladištu','shipment',f),'clarify');
+    assert.equal(Source.lineQuestion('Prikaži ovu stavku samo ako je pošiljka zaprimljena.','shipment',null),'clarify');
+    assert.equal(Source.lineQuestion('How much was received on this line?','transfer',{status:'draft',direction:'outgoing'}),'clarify');
+    assert.equal(Source.lineQuestion('Provjeri ovu stavku','shipment',null),null);
+    assert.equal(Source.lineQuestion('Current stock for a new product','shipment',f),undefined);
+  });
+  await test('02CP document handoff has no private thread or scanner fields and the server request has no overridable document',()=>{
+    const p={id:threadId,kind:'receipt',line:randomUUID(),record:randomUUID(),version:2,index:0};
+    const path=Source.documentPath(p.kind,p.record,p.line),params=new URLSearchParams(path.split('?')[1]);
+    assert.deepEqual([...params.keys()],['source','shipmentId','agentLineId']);
+    assert.equal(params.get('source'),'stock-agent');assert.equal(params.get('shipmentId'),p.record);assert.equal(params.get('agentLineId'),p.line);
+    assert.ok(!path.includes(threadId));
+    const read=Source.sourcePath(p,'read',{status:'approved'});
+    assert.ok(!read.includes(p.record)&&!read.includes(position.product_id)&&!read.includes(position.storage_location_id));
+  });
   await test('02CO private legacy order subtotal with no comparable lines hides preinitialized zeros',()=>{
     const g={unit:'pcs',ordered:'10',known_received:'0',known_remaining:'0',known_open_commitment:'0',unknown_balance_rows:1};
     const show=e=>textOf(PurchaseOrderResult({evidence:{...e,summary:{...e.summary,by_unit:[g]}},hr:false}));

@@ -9,6 +9,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useAppTranslation } from '../i18n/I18nContext';
 import { formatLocalizedCurrency, formatLocalizedDate, formatLocalizedNumber } from '../i18n/formatters';
+import { getCurrentTenantSessionId } from '../lib/auth';
 import { apiRequest, ApiError } from '../lib/api';
 import { showTenantActionError, showTenantActionSuccess } from '../lib/actionFeedback';
 import { fetchTenantSubscriptionAccess, getTenantFeatureEntitlement } from '../lib/tenantSubscriptionAccess';
@@ -630,10 +631,11 @@ export default function ShipmentsPage() {
   const accessRoleLabel = getCurrentAccessRoleLabel();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const purchaseOrderHandoffShipmentId = searchParams.get('source') === 'purchase-order'
+  const agentHandoff = searchParams.getAll('source').includes('stock-agent');
+  const purchaseOrderHandoffShipmentId = !agentHandoff && searchParams.get('source') === 'purchase-order'
     ? (searchParams.get('shipmentId') || '')
     : '';
-  const dashboardHandoffShipmentId = searchParams.get('source') === 'dashboard'
+  const dashboardHandoffShipmentId = !agentHandoff && searchParams.get('source') === 'dashboard'
     ? (searchParams.get('shipmentId') || '')
     : '';
   const uiRef = useRef(ui);
@@ -1305,6 +1307,52 @@ export default function ShipmentsPage() {
     }
   }, [shipmentPage, shipmentPageCount]);
 
+  // Private history and local results open an exact read-only source.
+  // Never feed an assistant link (even a malformed one) to scanner logic.
+  useEffect(() => {
+    if (!agentHandoff) return;
+    let cancelled = false;
+    const session = getCurrentTenantSessionId();
+    const shipmentId = searchParams.get('shipmentId') ?? '';
+    const lineId = searchParams.get('agentLineId') ?? '';
+    const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+    const current = () => !cancelled && session === getCurrentTenantSessionId();
+    setPendingAutoReceive(null);
+    setSelectedScannerLocationId('');
+    autoReceiveAttemptKeyRef.current = '';
+    setPageMessage(null);
+    setPageError(null);
+    setSelectedShipmentId('');
+    setHighlightedItemId('');
+    const openSource = async () => {
+      try {
+        if (!session || !canViewShipmentItems || !uuid.test(shipmentId) || !uuid.test(lineId)) throw new Error();
+        const [shipment, items] = await Promise.all([fetchShipmentById(shipmentId), fetchShipmentItems(shipmentId)]);
+        if (!current()) return;
+        if (shipment.id !== shipmentId || !Array.isArray(items) ||
+          items.some(item => item.shipment_id !== shipmentId) || items.filter(item => item.id === lineId).length !== 1) throw new Error();
+        queryClient.setQueryData<ShipmentSummary[]>(['shipments'], list =>
+          [shipment, ...(list ?? []).filter(item => item.id !== shipmentId)]);
+        queryClient.setQueryData(['shipment-items', shipmentId], items);
+        setWorkspaceSection('receiving');
+        setReceiveDrafts({});
+        setSelectedShipmentId(shipmentId);
+        // The scanner highlight also pre-fills a receiving draft. Only focus the source here.
+        // Consume all handoff fields together. No residual scanner parameters.
+        setSearchParams({}, { replace: true });
+        window.requestAnimationFrame(() => {
+          if (getCurrentTenantSessionId() !== session) return;
+          const item = document.getElementById('shipment-line-' + lineId);
+          (item ?? document.getElementById('shipments-detail'))?.scrollIntoView({ behavior: 'auto', block: 'start' });
+        });
+      } catch {
+        if (current()) setPageError(uiRef.current('Failed to open shipment.'));
+      }
+    };
+    void openSource();
+    return () => { cancelled = true; };
+  }, [agentHandoff, searchParams, canViewShipmentItems, queryClient, setSearchParams]);
+
   useEffect(() => {
     if (!purchaseOrderHandoffShipmentId) {
       return;
@@ -1423,7 +1471,7 @@ export default function ShipmentsPage() {
   useEffect(() => {
     const shipmentId = searchParams.get('shipmentId');
     const source = searchParams.get('source');
-    if (!shipmentId || source === 'purchase-order' || source === 'dashboard') return;
+    if (agentHandoff || !shipmentId || source === 'purchase-order' || source === 'dashboard') return;
     if (shipments.some((shipment) => shipment.id === shipmentId)) return;
     // Let the ordinary registry request complete first to avoid an extra read.
     if (shipmentsQuery.isPending) return;
@@ -1445,14 +1493,14 @@ export default function ShipmentsPage() {
         setPageError(error instanceof ApiError ? error.message : uiRef.current('Failed to open shipment.'));
       });
     return () => { cancelled = true; };
-  }, [shipments, shipmentsQuery.isPending, searchParams, queryClient]);
+  }, [agentHandoff, shipments, shipmentsQuery.isPending, searchParams, queryClient]);
 
   useEffect(() => {
     const shipmentIdFromQuery = searchParams.get('shipmentId');
 
     // Purchase-order and Dashboard handoffs have their own source-aware direct-open paths above.
     // This effect is reserved for scanner/barcode navigation only.
-    if (searchParams.get('source') === 'purchase-order' || searchParams.get('source') === 'dashboard') {
+    if (agentHandoff || searchParams.get('source') === 'purchase-order' || searchParams.get('source') === 'dashboard') {
       return;
     }
 
@@ -1589,7 +1637,7 @@ export default function ShipmentsPage() {
     nextParams.delete('requiresSerialOnReceipt');
     setSearchParams(nextParams, { replace: true });
     focusShipmentDetail('smooth');
-  }, [shipments, searchParams, setSearchParams, locale, ui, focusShipmentDetail]);
+  }, [agentHandoff, shipments, searchParams, setSearchParams, locale, ui, focusShipmentDetail]);
 
   useEffect(() => {
     if (!highlightedItemId || shipmentItems.length === 0) {
@@ -1666,7 +1714,7 @@ export default function ShipmentsPage() {
   }, [receiveDrafts, selectedScannerLocationId]);
 
   useEffect(() => {
-    if (!pendingAutoReceive) {
+    if (agentHandoff || !pendingAutoReceive) {
       return;
     }
 
@@ -1833,6 +1881,7 @@ export default function ShipmentsPage() {
           }
     });
   }, [
+    agentHandoff,
     pendingAutoReceive,
     selectedShipment,
     shipmentItems,
@@ -3583,6 +3632,7 @@ export default function ShipmentsPage() {
                     return (
                       <div
                         key={item.id}
+                        id={'shipment-line-' + item.id}
                         style={{
                           ...styles.mobileItemCard,
                           ...(isHighlighted ? styles.mobileItemCardHighlighted : {})

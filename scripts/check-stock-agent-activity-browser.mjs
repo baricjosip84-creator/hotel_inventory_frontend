@@ -34,7 +34,9 @@ export async function checkBrowser({base,token,locale,revoke,productId,annexId})
         localStorage.setItem('inventory_locale',hr?'hr-HR':'en-GB');
       },{token,hr});
       try{
-        await page.goto(origin+'/stock',{waitUntil:'domcontentloaded'});
+        // Initial cold Vite module compilation only. Keep the existing interaction,
+        // HTTP, and all subsequent navigation deadlines unchanged.
+        await page.goto(origin+'/stock',{waitUntil:'domcontentloaded',timeout:60000});
         const panel=page.locator('.sm-agent-panel');
         const ask=async text=>{
           await panel.locator('textarea').fill(text);
