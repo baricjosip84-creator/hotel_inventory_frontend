@@ -13,7 +13,7 @@ root = Path(__file__).resolve().parents[1]
 tsc = shutil.which('tsc') or str(root / 'node_modules/.bin/tsc')
 with TemporaryDirectory() as work:
     directory = Path(work)
-    subprocess.run([tsc, '--target', 'es2022', '--module', 'es2022', '--lib', 'es2023,dom',
+    subprocess.run([tsc, '--ignoreConfig', '--target', 'es2022', '--module', 'es2022', '--lib', 'es2023,dom',
                     '--outDir', str(directory), str(root / 'src/lib/stockAgentRecovery.ts')], check=True)
     (directory / 'index.html').write_text('<!doctype html><title>Recovery storage test</title>', encoding='utf-8')
     # Fulfill a reserved test origin entirely inside Playwright. No live server,

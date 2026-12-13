@@ -21,6 +21,7 @@ function compile(file, dependencies={}, suffix='') {
 }
 const H=compile('lib/stockAgentRecovery.ts');
 const C=compile('components/agent/stockAgentPageContext.ts');
+const Daily=compile('components/agent/stockConsumption.ts',{'./stockAgentPageContext':C});
 let slots=[], cursor=0, effects=[], mounted=true;
 const react={
   useState(initial){const i=cursor++; if(!slots[i])slots[i]={value:typeof initial==='function'?initial():initial};return [slots[i].value,v=>{if(mounted)slots[i].value=typeof v==='function'?v(slots[i].value):v;}];},
@@ -70,13 +71,14 @@ async function apiRequest(url,opts={}){
   if(url.startsWith('/stock-agent/natural-stock?')){if(sequenceAfterRead)sequenceAfterRead();return naturalStockFixture;}
   if(url.startsWith('/stock-agent/natural-replenishment?')){const p=new URLSearchParams(url.split('?')[1]);if(!p.has('period'))return needFixture;if(procurementOverride)return procurementOverride;return p.has('location')?{...procurementBase,location:'Glavno skladište',locations:[procurementLocation]}:procurementBase;}
   if(url.startsWith('/stock-agent/natural-operations?')&&new URLSearchParams(url.split('?')[1]).has('locations')&&new URLSearchParams(url.split('?')[1]).has('reference_start_date')){
-    const p=new URLSearchParams(url.split('?')[1]),locations=JSON.parse(p.get('locations')),start=p.get('reference_start_date'),end=p.get('reference_end_date_exclusive');for(const k of ['locations','reference_start_date','reference_end_date_exclusive'])p.delete(k);const reports=[];
+    const p=new URLSearchParams(url.split('?')[1]),all=p.get('locations')==='all_active',locations=all?['Fixture store','Fixture annex']:JSON.parse(p.get('locations')),start=p.get('reference_start_date'),end=p.get('reference_end_date_exclusive');for(const k of ['locations','reference_start_date','reference_end_date_exclusive'])p.delete(k);const reports=[];
     for(const [index,location] of locations.entries())for(let i=0;i<2;i++){
       const leg=new URLSearchParams(p);leg.set('location',location);if(i){leg.set('operation','read_stock_movements');leg.set('start_date',start);leg.set('end_date_exclusive',end);}
       const before=calls.length;const report=await apiRequest('/stock-agent/natural-operations?'+leg);calls.splice(before);
-      const id=n=>`10000000-0000-4000-8000-${String(n).padStart(12,'0')}`;reports.push({...report,target_identity:{product_id:id(90),storage_location_id:id(index+1)}});
+      const id=n=>`10000000-0000-4000-8000-${String(n).padStart(12,'0')}`;const identity={product_id:id(90),storage_location_id:id(index+1)};
+      reports.push({...report,target_identity:identity,...(!i?{current_minimum:{...identity,unit:'pcs',usable:'15',minimum:'18',shortage:'3'}}:{})});
     }
-    const answer={scope:'warehouse_period_activity_snapshot',status:'ok',reports};return snapshotOverride?snapshotOverride(answer):answer;
+    const answer={scope:'warehouse_period_activity_snapshot',status:'ok',reports,requested_product:p.get('product'),warehouse_scope:all?'all_active':'named',warehouse_count:locations.length};return snapshotOverride?snapshotOverride(answer):answer;
   }
   if(url.startsWith('/stock-agent/natural-operations?')&&new URLSearchParams(url.split('?')[1]).has('reference_start_date')){
     const p=new URLSearchParams(url.split('?')[1]),start=p.get('reference_start_date'),end=p.get('reference_end_date_exclusive');p.delete('reference_start_date');p.delete('reference_end_date_exclusive');const reports=[];
@@ -96,7 +98,11 @@ async function apiRequest(url,opts={}){
     }
     const answer={scope:'warehouse_activity_snapshot',status:'ok',reports};return snapshotOverride?snapshotOverride(answer):answer;
   }
-  if(url.startsWith('/stock-agent/natural-operations?')){const p=new URLSearchParams(url.split('?')[1]),operation=p.get('operation');if(p.has('period')&&activityAfterRead)activityAfterRead();if(reportOverride)return typeof reportOverride==='function'?reportOverride(p):reportOverride;if(p.has('commercial_status')){const commercial={status:p.get('commercial_status'),as_of:'2026-12-12',...(p.has('supplier')?{supplier:p.get('supplier')}:{}),...(p.get('commercial_period')==='all'?{}:{from_date:p.get('from_date')??'2026-11-30',through_date:p.get('through_date')??'2026-12-06'})};if(operation==='read_shipment_lines'){if(!p.get('location'))return {scope:'natural_operational_read',operation,status:'location_required',commercial};const supplier=p.get('supplier')??'Fixture supplier',date=commercial.from_date??'2026-12-12',status=commercial.status==='received'?'received':'partial',remaining=status==='received'?'0':'6';return {scope:'natural_operational_read',operation,status:'ok',as_of:commercial.as_of,product:p.get('product'),location:p.get('location'),commercial,sections:[{kind:'shipments',columns:['supplier_name','status','delivery_date','ordered','received','open_quantity','unit'],rows:[[supplier,status,date,'10','4',remaining,'pcs']],location:p.get('location'),truncated:false},{kind:'shipment_totals',columns:['unit','ordered','received','open_quantity','overdue_quantity'],rows:[['pcs','10','4',remaining,'0']],location:p.get('location'),truncated:false,matched_rows:1,unknown_unit_rows:0}]};}return {scope:'natural_operational_read',operation,status:'ok',as_of:commercial.as_of,product:p.get('product'),location:null,commercial,sections:[...(operation==='read_purchase_order_lines'?[]:[reportSections.read_product_procurement_context[0],reportSections.read_product_procurement_context[2]]),reportSections.read_purchase_order_lines[0],{kind:'linked_receipts',columns:['po_number','supplier_name','storage_location_name','unit','received'],rows:[['PO-1','Fixture supplier','Fixture store','pcs','4']],location:null,truncated:false},{kind:'order_totals',columns:['unit','ordered','known_received','known_remaining','known_open_commitment','unknown_balance_rows'],rows:[['pcs','10','4','6','6',0]],location:null,truncated:false,matched_rows:1,unknown_unit_rows:0}]};}if(p.has('period')){const history={start_date:p.get('start_date')??'2026-11-30',end_date_exclusive:p.get('end_date_exclusive')??'2026-12-07',as_of:'2026-12-12',direction:p.get('direction')??'all',status:p.get('status')??'all'};if(!p.get('location'))return {scope:'natural_operational_read',operation,status:'location_required',history};const move=[{...reportSections.read_stock_movements[0],truncated:false},biTotals],trans=[...reportSections.read_stock_transfers,biTransferTotals];return {scope:'natural_operational_read',operation,status:'ok',as_of:history.as_of,product:p.get('product'),location:p.get('location'),history,sections:(operation==='stock_activity'?[{kind:'current_stock',columns:['unit','quantity','reserved','usable_free','minimum'],rows:[['pcs','20','4','11','18']],truncated:false},...move,...trans,{...reportSections.read_shipment_lines[0],rows:[['Fixture supplier','partial',history.start_date,'10','4','6','pcs']]},{kind:'shipment_totals',columns:['unit','ordered','received','open_quantity','overdue_quantity'],rows:[['pcs','10','4','6','6']],truncated:false,matched_rows:1,unknown_unit_rows:0}]:operation==='movement_and_transfers'?[...move,...trans]:operation==='read_stock_transfers'?trans:move).map(x=>({...x,location:p.get('location')}))};}if(operation==='read_stock_transfers'&&!p.get('location'))return {scope:'natural_operational_read',operation,status:'location_required'};return {scope:'natural_operational_read',operation,status:'ok',as_of:'2026-12-12',product:p.get('product'),location:p.get('location'),sections:reportSections[operation]};}
+  if(url.startsWith('/stock-agent/natural-operations?')){const p=new URLSearchParams(url.split('?')[1]),operation=p.get('operation');if(p.has('period')&&activityAfterRead)activityAfterRead();if(reportOverride)return typeof reportOverride==='function'?reportOverride(p):reportOverride;if(p.has('commercial_status')){const commercial={status:p.get('commercial_status'),as_of:'2026-12-12',...(p.has('supplier')?{supplier:p.get('supplier')}:{}),...(p.get('commercial_period')==='all'?{}:{from_date:p.get('from_date')??'2026-11-30',through_date:p.get('through_date')??'2026-12-06'})};if(operation==='read_shipment_lines'){if(!p.get('location'))return {scope:'natural_operational_read',operation,status:'location_required',commercial};const supplier=p.get('supplier')??'Fixture supplier',date=commercial.from_date??(commercial.status==='overdue'?'2026-12-11':'2026-12-12'),status=['pending','received'].includes(commercial.status)?commercial.status:'partial',remaining=status==='received'?'0':'6';return {scope:'natural_operational_read',operation,status:'ok',as_of:commercial.as_of,product:p.get('product'),location:p.get('location'),commercial,sections:[{kind:'shipments',columns:['supplier_name','status','delivery_date','ordered','received','open_quantity','unit'],rows:[[supplier,status,date,'10','4',remaining,'pcs']],location:p.get('location'),truncated:false},{kind:'shipment_totals',columns:['unit','ordered','received','open_quantity','overdue_quantity'],rows:[['pcs','10','4',remaining,date<commercial.as_of?remaining:'0']],location:p.get('location'),truncated:false,matched_rows:1,unknown_unit_rows:0}]};}
+    const supplier=commercial.supplier??'Fixture supplier',orderDate=commercial.from_date??(commercial.status==='overdue'?'2026-12-11':null);
+    const orderStatus=['all','open','overdue'].includes(commercial.status)?'approved':commercial.status;
+    const commitment=orderStatus==='approved'?'6':'0';
+    return {scope:'natural_operational_read',operation,status:'ok',as_of:commercial.as_of,product:p.get('product'),location:null,commercial,sections:[...(operation==='read_purchase_order_lines'?[]:[reportSections.read_product_procurement_context[0],reportSections.read_product_procurement_context[2]]),{...reportSections.read_purchase_order_lines[0],rows:[['PO-1',supplier,orderStatus,orderDate,'10','4','6',commitment,'pcs']]},{kind:'linked_receipts',columns:['po_number','supplier_name','storage_location_name','unit','received'],rows:[['PO-1',supplier,'Fixture store','pcs','4']],location:null,truncated:false},{kind:'order_totals',columns:['unit','ordered','known_received','known_remaining','known_open_commitment','unknown_balance_rows'],rows:[['pcs','10','4','6',commitment,0]],location:null,truncated:false,matched_rows:1,unknown_unit_rows:0}]};}if(p.has('period')){const history={start_date:p.get('start_date')??'2026-11-30',end_date_exclusive:p.get('end_date_exclusive')??'2026-12-07',as_of:'2026-12-12',direction:p.get('direction')??'all',status:p.get('status')??'all'};if(!p.get('location'))return {scope:'natural_operational_read',operation,status:'location_required',history};const move=[{...reportSections.read_stock_movements[0],truncated:false},biTotals],trans=[...reportSections.read_stock_transfers,biTransferTotals];return {scope:'natural_operational_read',operation,status:'ok',as_of:history.as_of,product:p.get('product'),location:p.get('location'),history,sections:(operation==='stock_activity'?[{kind:'current_stock',columns:['unit','quantity','reserved','usable_free','minimum'],rows:[['pcs','20','4','11','18']],truncated:false},...move,...trans,{...reportSections.read_shipment_lines[0],rows:[['Fixture supplier','partial',history.start_date,'10','4','6','pcs']]},{kind:'shipment_totals',columns:['unit','ordered','received','open_quantity','overdue_quantity'],rows:[['pcs','10','4','6','6']],truncated:false,matched_rows:1,unknown_unit_rows:0}]:operation==='movement_and_transfers'?[...move,...trans]:operation==='read_stock_transfers'?trans:move).map(x=>({...x,location:p.get('location')}))};}if(operation==='read_stock_transfers'&&!p.get('location'))return {scope:'natural_operational_read',operation,status:'location_required'};return {scope:'natural_operational_read',operation,status:'ok',as_of:'2026-12-12',product:p.get('product'),location:p.get('location'),sections:reportSections[operation]};}
   if(url==='/stock-agent/plan-question'&&method==='POST'){planBodyFixture=JSON.parse(opts.body);assert.ok(opts.idempotencyKey);return proposalFixture;}
   if(url==='/stock-agent/capabilities?pilot_setup=1'){if(pilotError)throw pilotError;return pilotResponse;}
   if(guidedLookupFixture && url.startsWith(guidedLookupFixture.prefix))return guidedLookupFixture.result;
@@ -136,12 +142,12 @@ async function apiRequest(url,opts={}){
   if(url===`/stock-agent/conversations/${threadId}?expected_version=2`&&method==='DELETE')return {deleted:true};
   throw Error('Unexpected request '+method+' '+url);
 }
-const {TenantStockAgent,StockAgentPilotBlocked,StockAgentPilotSetup,StockAgentSession,MovementResult,ShipmentResult,PurchaseOrderResult,ReplenishmentResult,WarehouseResult,TransferResult,CatalogResult,ResultDetailSelect}=compile('components/agent/TenantStockAgent.tsx',{
+const {TenantStockAgent,StockAgentPilotBlocked,StockAgentPilotSetup,StockAgentSession,MovementResult,ShipmentResult,PurchaseOrderResult,ReplenishmentResult,WarehouseResult,TransferResult,CatalogResult,ResultDetailSelect,validOperationalAnswer}=compile('components/agent/TenantStockAgent.tsx',{
   react,'react/jsx-runtime':jsxRuntime,'react-router':{Link:'Link',useLocation:()=>({pathname:'/stock',search:routeSearch})},
   '../../lib/api':{apiRequest,ApiError},'../../lib/auth':{getAccessToken:()=> 'fixture-token',getCurrentTenantSessionId:()=>activeSid,getTenantObservabilityIdentity:()=>activeIdentity},
   '../../lib/permissions':{hasPermission:p=>['products.read','suppliers.read','supplier_catalog.read'].includes(p)?catalogPermission:p==='stock_transfers.read'?transferPermission:p==='insights.read'?insightsPermission:p==='purchase_orders.read'?purchasePermission:p==='stock_movements.read'?movementPermission:p==='shipments.read'||p==='shipment_items.read'?shipmentPermission:permission,TENANT_PERMISSIONS:{STOCK_READ:'stock.read',PRODUCTS_READ:'products.read',SUPPLIERS_READ:'suppliers.read',SUPPLIER_CATALOG_READ:'supplier_catalog.read',STOCK_TRANSFERS_READ:'stock_transfers.read',INSIGHTS_READ:'insights.read',PURCHASE_ORDERS_READ:'purchase_orders.read',STOCK_MOVEMENTS_READ:'stock_movements.read',SHIPMENTS_READ:'shipments.read',SHIPMENT_ITEMS_READ:'shipment_items.read'},TENANT_PERMISSION_SNAPSHOT_EVENT:'fixture'},
-  '../../i18n/I18nContext':{useAppTranslation:()=>({locale:fixtureLocale})},'./TenantStockAgent.css':{},'../../lib/stockAgentRecovery':H,'./stockAgentPageContext':C
-},'\nexport { StockAgentPilotBlocked, StockAgentPilotSetup, StockAgentSession, MovementResult, ShipmentResult, PurchaseOrderResult, ReplenishmentResult, WarehouseResult, TransferResult, CatalogResult, ResultDetailSelect };');
+  '../../i18n/I18nContext':{useAppTranslation:()=>({locale:fixtureLocale})},'./TenantStockAgent.css':{},'../../lib/stockAgentRecovery':H,'./stockAgentPageContext':C,'./stockConsumption':Daily
+},'\nexport { StockAgentPilotBlocked, StockAgentPilotSetup, StockAgentSession, MovementResult, ShipmentResult, PurchaseOrderResult, ReplenishmentResult, WarehouseResult, TransferResult, CatalogResult, ResultDetailSelect, validOperationalAnswer };');
 function render(){cursor=0;effects=[];const tree=StockAgentSession({identity,movementAllowed:movementPermission,shipmentAllowed:shipmentPermission,purchaseAllowed:shipmentPermission&&purchasePermission,pathname:'/stock',pageContext:`product_id=${position.product_id}`,onUnavailable:()=>{unavailable++;}});effects.forEach(f=>f());return tree;}
 function flatten(tree){if(!tree||typeof tree!=='object')return [];if(Array.isArray(tree))return tree.flatMap(flatten);return [tree,...flatten(tree.props?.children)];}
 function textOf(x){if(typeof x==='string'||typeof x==='number')return String(x);if(Array.isArray(x))return x.map(textOf).join('');return x&&typeof x==='object'?textOf(x.props?.children):'';}
@@ -305,6 +311,14 @@ async function test(name,fn){await fn();console.log('PASS '+name);count++;}
     const choose=val=>{node(tree,n=>n.type==='select'&&flatten(n).some(x=>x.type==='option'&&x.props.value===val)).props.onChange({target:{value:val}});tree=render();};choose(`${position.product_id}:null`);button(tree,'Load purchase order suppliers').props.onClick();tree=await settle();choose(supplierId);node(tree,n=>n.type==='input'&&n.props.type==='date').props.onChange({target:{value:'2026-12-31'}});tree=render();node(tree,n=>n.type==='textarea').props.onChange({target:{value:'PO private question'}});tree=render();assert.ok(button(tree,'Ask assistant').props.disabled);assert.ok(textOf(tree).includes('no assigned warehouse'));node(tree,n=>n.type==='input'&&n.props.type==='checkbox').props.onChange({target:{checked:true}});tree=render();assert.ok(!button(tree,'Ask assistant').props.disabled);const before=sendCount();node(tree,n=>n.type==='form'&&flatten(n).some(x=>x.type==='textarea')).props.onSubmit({preventDefault(){}});tree=await settle();assert.equal(sendCount(),before+1);assert.equal(lastBody.operation,'read_purchase_order_lines');assert.deepEqual(lastBody.selection,{product_id:position.product_id,storage_location_id:null});assert.deepEqual(lastBody.purchase_order_filter,poEvidence.filter);assert.ok(!('shipment_filter' in lastBody));assert.ok(flatten(tree).some(n=>n.type===PurchaseOrderResult));
   });
   await test('purchase order renderer shows unknown balance and actual PO and receipt links',()=>{const t=PurchaseOrderResult({evidence:poEvidence,hr:false});assert.ok(textOf(t).includes('Unknown / incomparable'));assert.ok(textOf(t).includes('Fixture store'));assert.ok(flatten(t).some(x=>x.type==='Link'&&x.props.to===`/purchase-orders?purchaseOrderId=${poEvidence.rows[0].purchase_order_id}`));assert.ok(flatten(t).some(x=>x.type==='Link'&&x.props.to===`/shipments?shipmentId=${poEvidence.rows[0].links[0].shipment_id}`));});
+  await test('02CO private legacy order subtotal with no comparable lines hides preinitialized zeros',()=>{
+    const g={unit:'pcs',ordered:'10',known_received:'0',known_remaining:'0',known_open_commitment:'0',unknown_balance_rows:1};
+    const show=e=>textOf(PurchaseOrderResult({evidence:{...e,summary:{...e.summary,by_unit:[g]}},hr:false}));
+    const text=show(poEvidence);
+    assert.ok(text.includes('Known received Unknown / incomparable'));assert.ok(!text.includes('Known remaining 0'));
+    assert.ok(!text.includes('Known approved commitment 0'));
+    assert.ok(show({...poEvidence,rows:[{...poEvidence.rows[0],received:'0',remaining:'10',links:[]}]}).includes('Known received 0'));
+  });
   await test('purchase order permission revoked hides private prompt and result',()=>{purchasePermission=false;const t=render();assert.ok(!textOf(t).includes('PO private question'));assert.ok(!flatten(t).some(x=>x.type===PurchaseOrderResult));});
   const needEvidence={scope:'replenishment_need',as_of:'2026-12-10',stock:{...position,unit:'pcs',quantity_on_hand:'10',reserved_quantity:'4',projected_free_quantity:'6',usable_lot_quantity:'8',usable_free_quantity:'4',effective_min_quantity:'12'},inbound:{...filteredEvidence,filter:{status:'open',as_of:'2026-12-10'}},orders:poEvidence,summary:{planning_free_quantity:'4',minimum_gap_now:'8',known_location_open_inbound:'6.875',minimum_gap_if_inbound_arrives:'1.125',incomparable_inbound_rows:0,organization_known_approved_commitment:'20',organization_incomparable_order_rows:1}};
   await test('replenishment operation exact location, explicit consent and no unrelated filters',async()=>{
@@ -999,7 +1013,22 @@ async function test(name,fn){await fn();console.log('PASS '+name);count++;}
   await test('02AX exact signed replenishment deltas and separate organization commitment',async()=>{
     const a=needTurn(thread.turns[0],{planning_free_quantity:'4.25',minimum_gap_now:'7.75',known_location_open_inbound:'6.875',minimum_gap_if_inbound_arrives:'0.875',organization_known_approved_commitment:'9007199254740993.125'});
     const b=needTurn(thread.turns[1],{planning_free_quantity:'2.25',minimum_gap_now:'9.75',known_location_open_inbound:'6.875',minimum_gap_if_inbound_arrives:'2.875',organization_known_approved_commitment:'9007199254740993.250',incomparable_inbound_rows:2,organization_incomparable_order_rows:3},{as_of:'2026-12-11'});
+    // Match the source rows to these subtotals: each has a known line in
+    // addition to the stated one and three incomparable lines respectively.
+    for(const turn of [a,b]){
+      const summary=turn.evidence.summary;
+      const line=poEvidence.rows[0];
+      turn.evidence.orders={...poEvidence,rows:[...Array.from({length:summary.organization_incomparable_order_rows},()=>({...line,id:randomUUID()})),
+        {...line,id:randomUUID(),received:'0',remaining:summary.organization_known_approved_commitment,open_commitment:summary.organization_known_approved_commitment,ordered:summary.organization_known_approved_commitment,links:[]}]};
+    }
     const tree=await followStart('Current stock','read_stock_position',stockPair(a,b));const detail=needCompare(tree);const rows=flatten(detail).filter(n=>n.type==='tr').map(n=>flatten(n).filter(x=>x.type==='td').map(textOf));assert.deepEqual(rows.slice(1),[['4.25','2.25','-2'],['7.75','9.75','+2'],['6.875','6.875','0'],['0.875','2.875','+2'],['9007199254740993.125','9007199254740993.250','+0.125']]);assert.ok(textOf(detail).includes('Organization commitments are separate'));assert.ok(textOf(detail).includes('2026-12-10 → 2026-12-11'));assert.ok(textOf(detail).includes('0 → 2'));assert.ok(textOf(detail).includes('1 → 3'));
+  });
+  await test('02CO legacy empty-set initialized commitment cannot become a recorded difference',async()=>{
+    const old=needTurn(thread.turns[0],{organization_known_approved_commitment:'0',organization_incomparable_order_rows:1});
+    const fresh=needTurn(thread.turns[1],{organization_known_approved_commitment:'7',organization_incomparable_order_rows:0});
+    const panel=needCompare(await followStart('Current stock','read_stock_position',stockPair(old,fresh)));
+    assert.ok(!textOf(panel).includes('Organization approved commitment (separate subtotal)'));
+    assert.ok(textOf(panel).includes('Minimum gap now'));
   });
   await test('02AX unknown conditional gap or malformed decimal omitted, unknown count not zero',async()=>{
     const a=needTurn(thread.turns[0]);const b=needTurn(thread.turns[1],{minimum_gap_if_inbound_arrives:null,known_location_open_inbound:'1e3',organization_incomparable_order_rows:null});const detail=needCompare(await followStart('Current stock','read_stock_position',stockPair(a,b)));assert.ok(!textOf(detail).includes('Conditional gap if inbound arrives'));assert.ok(!textOf(detail).includes('Known assigned open inbound'));assert.ok(textOf(detail).includes('Incomparable order rows: Unknown'));assert.ok(textOf(detail).includes('not zero'));
@@ -1232,6 +1261,136 @@ async function test(name,fn){await fn();console.log('PASS '+name);count++;}
   await test('02CJ fourth read failure or permission revoked during third read suppresses all locations',async()=>{movementPermission=true;const fixture=await cjFixture();try{reportOverride=p=>{const r=fixture(p);if(p.get('location')==='Fixture fourth')r.location='Outside';return r;};let n=calls.length;let tree=await chApprove(await naturalStart(cjQuestion));assert.equal(chReads(n).length,4);assert.ok(!textOf(tree).includes('Recorded consumption comparison'));tree=await naturalNext(tree,'Compare consumption');assert.ok(!flatten(tree).some(x=>x.type==='button'&&textOf(x)==='Run approved natural comparison'));reportOverride=fixture;tree=await naturalStart(cjQuestion);n=calls.length;let count=0;activityAfterRead=()=>{if(++count===3)movementPermission=false;};tree=await chApprove(tree);assert.equal(chReads(n).length,4);assert.ok(!textOf(tree).includes('Recorded consumption comparison'));movementPermission=true;tree=render();tree=render();assert.ok(!textOf(tree).includes('Recorded consumption comparison'));}finally{reportOverride=null;activityAfterRead=null;movementPermission=true;}});
   await test('02CJ named and button procurement for additional warehouses uses separate all-date review, rejects outsider',async()=>{movementPermission=shipmentPermission=purchasePermission=true;const fixture=await cjFixture();try{for(const [q,location] of [['Current procurement for warehouse: Fixture third','Fixture third'],[null,'Fixture fourth']]){reportOverride=fixture;let tree=await chApprove(await naturalStart(cjQuestion));const n=calls.length;if(q)tree=await naturalNext(tree,q);else{button(tree,'Prepare current procurement review: Fixture fourth').props.onClick();tree=render();}assert.ok(textOf(tree).includes('Exact warehouse: '+location));assert.ok(textOf(tree).includes('Expected dates: All'));assert.equal(chReads(n).length,0);reportOverride=null;dependentFixture={scope:'shortage_procurement',status:'ok',positions:[],orders:[],warehouse:location,product:'Fixture towels',conditional_need:'1'};button(tree,'Run approved dependent reads').props.onClick();tree=await settle();const reads=calls.slice(n).filter(c=>c.url.includes('/shortage-procurement?'));assert.equal(reads.length,1);const params=new URLSearchParams(reads[0].url.split('?')[1]);assert.equal(params.get('warehouse'),location);assert.equal(params.get('from_date'),null);}reportOverride=fixture;let tree=await chApprove(await naturalStart(cjQuestion));tree=await naturalNext(tree,'Current procurement for warehouse: Outside');assert.ok(!textOf(tree).includes('Review dependent read scopes'));}finally{reportOverride=null;dependentFixture=null;}});
   await test('02CJ full activity all locations and directional transfer review with no duplicate incoming leg or write',async()=>{movementPermission=shipmentPermission=transferPermission=purchasePermission=true;const fixture=await cjFixture();const stock=await apiRequest('/stock-agent/natural-operations?operation=stock_activity&product=Fixture+towels&location=Fixture+store&period=fixed&start_date=2026-12-01&end_date_exclusive=2026-12-13');try{reportOverride=p=>{const r=fixture(p),location=p.get('location'),outgoing=location===cjNames[0],incoming=location===cjNames[2];return {...stock,location,sections:stock.sections.map(x=>{const base={...r.sections.find(y=>y.kind===x.kind)??x,location};if(x.kind==='transfers'){const id=i=>`10000000-0000-4000-8000-${String(i).padStart(12,'0')}`;return {...base,rows:outgoing||incoming?[['2026-12-02T00:00:00.000Z',outgoing?'outgoing':'incoming','draft','Old source name','Old destination name','3','pcs']]:[],truncated:false,transfer_identity:{product_id:id(90),storage_location_id:id(cjNames.indexOf(location)+1),lines:outgoing||incoming?[{line_id:id(91),transfer_id:id(92),from_storage_location_id:id(1),to_storage_location_id:id(3)}]:[]}};}if(x.kind==='transfer_totals')return {...base,rows:outgoing||incoming?[[outgoing?'outgoing':'incoming','draft','pcs','3',1]]:[],matched_rows:outgoing||incoming?1:0,unknown_unit_rows:0,truncated:false};return base;})};};let tree=await naturalStart(cjQuestion);const n=calls.length;button(tree,'Run approved full warehouse activity comparison').props.onClick();tree=await settle();assert.deepEqual(chReads(n).map(p=>[p.get('operation'),p.get('location')]),cjNames.map(l=>['stock_activity',l]));const t=textOf(tree);assert.ok(t.includes('Internal transfer review (read only)'));assert.ok(t.includes('Fixture store → Fixture third'));assert.ok(t.includes('Source available / minimum'));assert.equal((t.match(/Recorded outgoing transfer lines in selected period \(not summed\): 1/g)||[]).length,1);assert.ok(t.includes('No transfer is created.'));assert.ok(t.includes('Pairs use exact warehouse IDs'));assert.ok(t.includes('Available minus minimum (source / destination)'));assert.ok(flatten(tree).some(n=>n.props?.to==='/stock-transfers?transfer_id=10000000-0000-4000-8000-000000000092'));assert.ok(!calls.slice(n).some(c=>c.options?.method==='POST'||c.method==='POST'));const stale=button(tree,'Prepare current procurement review: Fixture third').props.onClick;transferPermission=false;stale();tree=render();tree=render();assert.ok(!textOf(tree).includes('Internal transfer review'));assert.ok(!textOf(tree).includes('Review dependent read scopes'));}finally{reportOverride=null;transferPermission=true;}});
+  await test('02CO commercial report rejects mismatched supplier, status, date, linked receipt, quantities and omitted groups',async()=>{
+    const order=(await bqFixture()).orders[0];
+    const filter={commercial_period:'fixed',commercial_status:'open',from_date:'2026-12-01',through_date:'2026-12-11',supplier:'Fixture supplier'};
+    const good={...order,commercial:{...order.commercial,from_date:filter.from_date,through_date:filter.through_date,supplier:filter.supplier},sections:structuredClone(order.sections)};
+    const row=(report,kind)=>report.sections.find(s=>s.kind===kind).rows[0];
+    row(good,'orders')[3]='2026-12-01';
+    const valid=o=>validOperationalAnswer(o,'read_purchase_order_lines',undefined,filter);
+    assert.ok(valid(good));
+    for(const [kind,index,value] of [['orders',1,'Other'],['orders',2,'cancelled'],['orders',3,'2026-12-12'],['orders',5,'10'],['orders',6,'0'],['orders',7,'0'],['linked_receipts',0,'PO-2'],['linked_receipts',4,'0'],['linked_receipts',4,'5'],['order_totals',2,'0'],['order_totals',5,1]]){
+      const mutated=structuredClone(good);row(mutated,kind)[index]=value;
+      assert.equal(valid(mutated),false,kind+' field '+index+' must be checked');
+    }
+    const missing=structuredClone(good);missing.sections.find(s=>s.kind==='order_totals').rows=[];
+    assert.equal(valid(missing),false);
+    const kg=structuredClone(good);
+    row(kg,'linked_receipts')[3]='kg';row(kg,'orders').splice(5,3,null,null,null);row(kg,'order_totals').splice(2,4,null,null,null,1);
+    assert.ok(valid(kg));row(kg,'order_totals')[2]='0';assert.equal(valid(kg),false);
+  });
+  await test('02CO missing shipment subtotal and overstated receipt, open and overdue amounts cannot appear as complete',async()=>{
+    const ship=(await bqFixture()).positions[0].shipments;
+    const valid=a=>validOperationalAnswer(a,'read_shipment_lines',undefined,{commercial_status:'open',commercial_period:'all'});
+    assert.ok(valid(ship));
+    for(const [section,index,value] of [[0,4,'10'],[0,5,'2'],[1,2,'10'],[1,3,'2'],[1,4,'5']]){
+      const mutated=structuredClone(ship);mutated.sections[section].rows[0][index]=value;assert.equal(valid(mutated),false);
+    }
+    const missing=structuredClone(ship);missing.sections[1].rows=[];assert.equal(valid(missing),false);
+  });
+  const coPrompt='U kojim je skladištima dnevna potrošnja ručnika porasla i gdje smo sada ispod minimalne zalihe?';
+  const coDates='Od 2026-12-01 do 2026-12-10 s od 2026-11-01 do 2026-11-05';
+  const coPeriods={start:'2026-12-01',end:'2026-12-11',previousStart:'2026-11-01',previousEnd:'2026-11-06'};
+  const coEvidence=(outbound,inbound='0',unit='pcs',unit_source='historical_snapshot')=>({matched_rows:1,unclassified_rows:0,by_unit:[{outbound,inbound,unit,unit_source}]});
+  const coRates=(a,b,p=coPeriods,asOf='2026-12-11')=>Daily.dailyRates(p,a,b,asOf);
+  await test('02CO net rates normalize five versus ten days and do not rank raw totals',()=>{
+    const r=coRates(coEvidence('11','1'),coEvidence('30'));
+    assert.equal(r.previous,'2');assert.equal(r.selected,'3');assert.equal(r.direction,'up');assert.equal(r.percent,'50');
+    assert.equal(coRates(coEvidence('10'),coEvidence('15')).percent,'-25');
+    assert.equal(coRates(coEvidence('2.25'),coEvidence('4.500')).direction,'same');
+    assert.equal(coRates(coEvidence('9.5'),coEvidence('0')).percent,'-100');
+  });
+  await test('02CO a measured zero baseline has direction but no numeric percentage',()=>{
+    for(const [qty,direction] of [['0','same'],['1','up']]){
+      const r=coRates(coEvidence('3','3'),coEvidence(qty));
+      assert.equal(r.previous,'0');assert.equal(r.direction,direction);assert.equal(r.percent,null);
+    }
+  });
+  await test('02CO compare exact unrounded decimal rates even beyond Number precision',()=>{
+    const a=coEvidence('9007199254740993');
+    const up=coRates(a,coEvidence('18014398509481986.0001'));
+    const down=coRates(a,coEvidence('18014398509481985.9999'));
+    assert.equal(up.direction,'up');assert.equal(up.percent,'<0.01');
+    assert.equal(down.direction,'down');assert.equal(down.percent,'>−0.01');
+    assert.equal(coRates(coEvidence('0.00001'),coEvidence('0.00003')).percent,'50');
+  });
+  await test('02CO missing, unclassified, mixed or fallback units and negative net never yield a daily conclusion',()=>{
+    const ok=coEvidence('10');
+    for(const [bad,reason] of [[{...ok,matched_rows:0,by_unit:[]},'missing'],[{...ok,unclassified_rows:1},'missing'],
+      [coEvidence('10','0','kg'),'units'],[coEvidence('10','0','pcs','current_catalog'),'units'],
+      [{...ok,by_unit:[...ok.by_unit,...coEvidence('1','0','kg').by_unit]},'units'],[coEvidence('1','2'),'negative']]){
+      for(const row of [coRates(bad,ok),coRates(ok,bad)]){assert.equal(row.reason,reason);assert.equal(row.direction,undefined);assert.equal(row.percent,undefined);}
+    }
+  });
+  await test('02CO unfinished, overlapping or reversed calendar windows do not imply growth',()=>{
+    const ok=coEvidence('1');
+    assert.equal(coRates(ok,ok,coPeriods,'2026-12-10').reason,'unfinished');
+    for(const [previousStart,previousEnd] of [['2026-11-30','2026-12-02'],['2026-12-20','2026-12-22']]){
+      assert.equal(coRates(ok,ok,{...coPeriods,previousStart,previousEnd},'2026-12-31').reason,'order');
+    }
+    const leap=Daily.dailyPlan('Compare daily consumption of Towels from 2024-02-28 to 2024-03-01 with from 2024-02-20 to 2024-02-20');
+    assert.equal(coRates(ok,coEvidence('3'),leap.scope.periods).percent,'0');
+  });
+  await test('02CO exact clarification, named filter revisions, new product, explicit expansion and invalid dates',()=>{
+    const first=Daily.dailyPlan(coPrompt);
+    assert.equal(first.scope.periods,undefined);assert.equal(first.scope.product,'ručnika');assert.equal(first.scope.locations,null);
+    const dates=Daily.dailyPlan(coDates,first.scope).scope;
+    assert.deepEqual({...dates.periods},coPeriods);
+    const local=Daily.dailyPlan('A samo u skladištu Pomoćno?',dates).scope;
+    const updated=Daily.dailyPlan('Referentno od 2026-10-01 do 2026-10-31',local).scope;
+    assert.deepEqual([...updated.locations],['Pomoćno']);assert.equal(updated.periods.previousEnd,'2026-11-01');assert.equal(updated.periods.start,coPeriods.start);
+    assert.equal(Daily.dailyPlan('Za proizvod Plahte',updated).scope.product,'Plahte');
+    assert.equal(Daily.dailyPlan('Sva skladišta',updated).scope.locations,null);
+    assert.equal(Daily.dailyPlan('U skladištima Spa; spa',dates).kind,'invalid');
+    assert.equal(Daily.dailyPlan('In warehouses Main; Second; Third; Fourth; Fifth',dates).kind,'invalid');
+    assert.equal(Daily.dailyPlan('Selected from 2026-02-29 to 2026-03-02',dates).kind,'invalid');
+    assert.equal(Daily.dailyPlan('Which warehouses have overdue shipments?',dates),null);
+    assert.equal(Daily.dailyPlan('And only?',dates).kind,'invalid');
+  });
+  await test('02CO exact HR prompt asks for dates, one approved GET, subsequent warehouse and date revisions need new consent',async()=>{
+    movementPermission=true;reportOverride=await cjFixture();
+    const start=calls.length,requests=()=>calls.slice(start).filter(c=>c.url.includes('/natural-operations?')).map(c=>new URLSearchParams(c.url.split('?')[1]));
+    try{
+      let tree=await naturalStart(coPrompt);assert.ok(textOf(tree).includes('Which two periods?'));
+      tree=await naturalNext(tree,coDates);assert.equal(requests().length,0);
+      tree=await chApprove(tree);assert.equal(requests().length,1);assert.equal(requests()[0].get('locations'),'all_active');
+      assert.ok(textOf(tree).includes('Daily consumption and current minimum'));assert.ok(textOf(tree).includes('Both confirmed'));
+      const links=flatten(tree).filter(n=>n.type==='Link'&&n.props.to.startsWith('/stock-movements?')).map(n=>new URLSearchParams(n.props.to.split('?')[1]));
+      assert.equal(links.length,4);assert.equal(new Set(links.map(p=>p.get('storage_location_id'))).size,2);
+      assert.equal(new Set(links.map(p=>p.get('product_id'))).size,1);
+      assert.deepEqual(links.map(p=>p.get('end_date')),['2026-11-05','2026-12-10','2026-11-05','2026-12-10']);
+      tree=await naturalNext(tree,'A samo u skladištu Pomoćno?');assert.equal(requests().length,1);
+      tree=await chApprove(tree);assert.equal(requests()[1].get('locations'),'["Pomoćno"]');assert.equal(requests()[1].get('include_minimum'),'1');
+      tree=await naturalNext(tree,'Referentno od 2026-10-01 do 2026-10-07');assert.equal(requests().length,2);
+      tree=await chApprove(tree);assert.equal(requests().length,3);assert.equal(requests()[2].get('reference_end_date_exclusive'),'2026-10-08');
+      assert.equal(requests()[2].get('start_date'),coPeriods.start);assert.equal(requests()[2].get('locations'),'["Pomoćno"]');
+    }finally{reportOverride=null;}
+  });
+  await test('02CO missing position stays unknown but foreign IDs, inconsistent minimums and incomplete snapshots suppress the whole result',async()=>{
+    movementPermission=true;reportOverride=await cjFixture();
+    const run=async()=>chApprove(await naturalNext(await naturalStart(coPrompt),coDates));
+    try{
+      const change=fn=>answer=>({...answer,reports:answer.reports.map((r,i)=>i?r:{...r,current_minimum:fn(r.current_minimum)})});
+      snapshotOverride=change(()=>null);const t=textOf(await run());assert.ok(t.includes('Current stock unknown'));assert.ok(t.includes('Incomplete evidence'));
+      for(const mutate of [change(()=>undefined),change(x=>({...x,product_id:randomUUID()})),change(x=>({...x,storage_location_id:randomUUID()})),change(x=>({...x,shortage:'0'})),
+        a=>({...a,warehouse_count:1}),a=>({...a,warehouse_scope:'named'}),a=>({...a,requested_product:'Other'}),a=>({...a,reports:a.reports.slice(0,-1)})]){
+        snapshotOverride=mutate;
+        const output=textOf(await run());assert.ok(!output.includes('Daily consumption and current minimum'));assert.ok(!output.includes('Recorded consumption comparison'));
+      }
+    }finally{reportOverride=null;snapshotOverride=null;}
+  });
+  await test('02CO failed all-location review narrows safely without losing dates and stale confirmation cannot run',async()=>{
+    movementPermission=true;reportOverride=await cjFixture();
+    const before=calls.length,reads=()=>calls.slice(before).filter(c=>c.url.includes('/natural-operations?'));
+    try{
+      snapshotOverride=a=>({scope:a.scope,status:'narrow_warehouses'});
+      let tree=await chApprove(await naturalNext(await naturalStart(coPrompt),coDates));assert.ok(textOf(tree).includes('More than four'));
+      snapshotOverride=null;tree=await naturalNext(tree,'U skladištima Glavno; Spa');
+      const stale=button(tree,'Run approved natural comparison');
+      node(tree,n=>n.type==='textarea').props.onChange({target:{value:'Current orders'}});render();stale.props.onClick();await settle();
+      assert.equal(reads().length,1);
+    }finally{reportOverride=null;snapshotOverride=null;}
+  });
   await test('02CN combined four warehouses and two periods one GET, per-location comparison and fail closed',async()=>{movementPermission=true;const fixture=await cjFixture();reportOverride=fixture;const prompt=cjQuestion+' with from 2026-11-19 to 2026-11-30';try{let tree=await naturalStart(prompt);let n=calls.length;tree=await chApprove(tree);assert.equal(calls.slice(n).filter(c=>c.url.includes('/natural-operations?')).length,1);assert.ok(textOf(tree).includes('Recorded consumption comparison'));for(const name of cjNames)assert.ok(textOf(tree).includes(name));for(const mutate of [a=>({...a,reports:a.reports.slice(1)}),a=>({...a,reports:a.reports.map((r,i)=>i===1?{...r,target_identity:{...r.target_identity,storage_location_id:'10000000-0000-4000-8000-000000000099'}}:r)}),a=>({...a,reports:a.reports.map((r,i)=>i===3?{...r,as_of:'2026-12-11'}:r)})]){snapshotOverride=mutate;tree=await chApprove(await naturalStart(prompt));assert.ok(!textOf(tree).includes('Recorded consumption comparison'));}}finally{snapshotOverride=null;reportOverride=null;}});
   await test('02CN Croatian matrix, changing reference dates, replacing locations and procurement review preserve scope',async()=>{movementPermission=shipmentPermission=purchasePermission=true;reportOverride=await cjFixture();try{let tree=await chApprove(await naturalStart('Usporedi potrošnju za Fixture towels u skladištima Fixture store; Fixture annex od 2026-12-01 do 2026-12-12 s od 2026-11-19 do 2026-11-30'));assert.ok(textOf(tree).includes('Recorded consumption comparison'));for(const [q,locations,start,ref] of [['Compare consumption reference from 2026-10-01 to 2026-10-07',['Fixture store','Fixture annex'],'2026-12-01','2026-10-01'],['Compare consumption in warehouses Fixture annex; Fixture third',['Fixture annex','Fixture third'],'2026-12-01','2026-10-01'],['Compare consumption from 2026-12-01 to 2026-12-12 with from 2026-11-19 to 2026-11-30',['Fixture annex','Fixture third'],'2026-12-01','2026-11-19']]){const n=calls.length;tree=await naturalNext(tree,q);assert.equal(calls.slice(n).filter(c=>c.url.includes('/natural-operations?')).length,0);tree=await chApprove(tree);const requests=calls.slice(n).filter(c=>c.url.includes('/natural-operations?'));assert.equal(requests.length,1);const p=new URLSearchParams(requests[0].url.split('?')[1]);assert.deepEqual(JSON.parse(p.get('locations')),locations);assert.equal(p.get('start_date'),start);assert.equal(p.get('reference_start_date'),ref);assert.ok(textOf(tree).includes('Recorded consumption comparison'));}tree=await naturalNext(tree,'Current procurement for warehouse: Fixture third');assert.ok(textOf(tree).includes('Exact warehouse: Fixture third'));assert.ok(textOf(tree).includes('Expected dates: All'));}finally{reportOverride=null;}});
   await test('02CN selected full activity and reference consumption, permission loss hides whole matrix',async()=>{movementPermission=shipmentPermission=transferPermission=purchasePermission=true;const fixture=await cjFixture();const stock=await apiRequest('/stock-agent/natural-operations?operation=stock_activity&product=Fixture+towels&location=Fixture+store&period=fixed&start_date=2026-12-01&end_date_exclusive=2026-12-13');try{reportOverride=p=>{const r=fixture(p),location=p.get('location');if(p.get('operation')==='read_stock_movements')return r;const id=i=>`10000000-0000-4000-8000-${String(i).padStart(12,'0')}`;return {...stock,location,sections:stock.sections.map(x=>({...r.sections.find(y=>y.kind===x.kind)??x,location,...(x.kind==='transfers'?{rows:[],transfer_identity:{product_id:id(90),storage_location_id:id(cjNames.indexOf(location)+1),lines:[]}}:x.kind==='transfer_totals'?{rows:[],matched_rows:0,unknown_unit_rows:0}:{})}))};};const prompt=cjQuestion+' with from 2026-11-19 to 2026-11-30';let tree=await naturalStart(prompt);const n=calls.length;button(tree,'Run approved full warehouse activity comparison').props.onClick();tree=await settle();assert.equal(calls.slice(n).filter(c=>c.url.includes('/natural-operations?')).length,1);assert.equal((textOf(tree).match(/Current stock \(not historical\)/g)||[]).length,4);assert.ok(textOf(tree).includes('Internal transfer review (read only)'));let count=0;activityAfterRead=()=>{if(++count===6)transferPermission=false;};button(tree,'Run approved full warehouse activity comparison').props.onClick();tree=await settle();assert.ok(!textOf(tree).includes('Recorded consumption comparison'));transferPermission=true;tree=render();tree=render();assert.ok(!textOf(tree).includes('Recorded consumption comparison'));}finally{reportOverride=null;activityAfterRead=null;transferPermission=true;}});
